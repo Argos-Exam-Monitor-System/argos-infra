@@ -1,0 +1,13 @@
+# Local environment configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Local IDE and operating-system files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# Local logs and generated files
+*.log
