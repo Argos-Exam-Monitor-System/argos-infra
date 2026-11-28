@@ -1,81 +1,151 @@
-# ARGOS local infrastructure
+# Infraestrutura local do ARGOS
 
-This repository provides the reproducible local services used by ARGOS: PostgreSQL, RabbitMQ,
-MinIO, and Keycloak. They communicate over the internal `argos-local` Docker network; their
-development ports are bound only to `127.0.0.1`.
+Este repositório fornece os serviços locais e reproduzíveis usados pelo ARGOS: PostgreSQL,
+RabbitMQ, MinIO e Keycloak. Eles se comunicam pela rede Docker interna `argos-local` e todas as
+portas de desenvolvimento são vinculadas somente a `127.0.0.1`.
 
-## Prerequisites
+Os quatro serviços permanentes são PostgreSQL, RabbitMQ, MinIO e Keycloak. O `minio-init` é um
+job temporário: ele configura o bucket de evidências e encerra com sucesso. Nenhuma conta externa
+precisa ser criada; todas as credenciais deste repositório existem apenas na máquina local.
 
-- Docker Engine with Docker Compose v2 or newer.
-- A free local port for each service listed below.
-- An ARGOS backend checkout to use PostgreSQL from Spring Boot.
+## Pré-requisitos
 
-## Configure and start
+- Docker Engine com Docker Compose v2 ou mais recente.
+- Uma porta local livre para cada serviço listado abaixo.
+- Um clone do [`argos-backend`](../argos-backend) para usar o PostgreSQL com o Spring Boot.
 
-From this repository's root, create the local configuration and replace every example password
-with credentials that are only used on your development machine:
+## Configurar e iniciar
+
+Na raiz deste repositório, crie a configuração local, edite as senhas de exemplo e inicie os
+serviços:
 
 ```bash
 cp .env.example .env
-docker compose config
-docker compose up -d
-docker compose ps
-docker compose logs
+# Edite .env e substitua todas as senhas de exemplo.
+docker compose config --quiet
+docker compose up -d --build
+docker compose ps -a
 ```
 
-`docker compose config` resolves the variables and checks the Compose file before containers are
-started. The `minio-init` container is expected to finish successfully after it creates or confirms
-the evidence bucket. The four long-running services should report `healthy` in `docker compose ps`.
+`docker compose config --quiet` valida a resolução das variáveis sem imprimir a configuração nem
+as senhas. Depois da inicialização, os quatro serviços permanentes devem aparecer como `healthy`;
+`minio-init` deve aparecer como `Exited (0)` depois de criar ou confirmar o bucket.
 
-## Local endpoints
+### Variáveis do `.env`
 
-| Service | Address | Notes |
+Copie `.env.example` para `.env`. Os valores de senha abaixo precisam ser substituídos antes do
+primeiro uso: `POSTGRES_PASSWORD`, `KEYCLOAK_DB_PASSWORD`, `KEYCLOAK_ADMIN_PASSWORD`,
+`RABBITMQ_DEFAULT_PASS` e `MINIO_ROOT_PASSWORD`. Os nomes de usuário, bancos, bucket e portas
+possuem valores locais utilizáveis, mas podem ser alterados quando necessário.
+
+| Variáveis | Finalidade | Preenchimento necessário |
 | --- | --- | --- |
-| PostgreSQL | `127.0.0.1:${POSTGRES_PORT}` | Application database `${POSTGRES_DB}`. |
-| RabbitMQ AMQP | `amqp://127.0.0.1:${RABBITMQ_PORT}` | Uses the configured RabbitMQ credentials. |
-| RabbitMQ Management | `http://127.0.0.1:${RABBITMQ_MANAGEMENT_PORT}` | Administrative console. |
-| MinIO S3 API | `http://127.0.0.1:${MINIO_API_PORT}` | S3-compatible storage endpoint. |
-| MinIO Console | `http://127.0.0.1:${MINIO_CONSOLE_PORT}` | Administrative console. |
-| Keycloak | `http://127.0.0.1:${KEYCLOAK_PORT}` | Administrative console at `/admin/`. |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT` | Banco, usuário e porta usados pelo backend. | Troque `POSTGRES_PASSWORD`; se alterar os demais, replique os valores no backend. |
+| `KEYCLOAK_DB_NAME`, `KEYCLOAK_DB_USER`, `KEYCLOAK_DB_PASSWORD` | Banco e credencial exclusivos do Keycloak no mesmo PostgreSQL. | Troque `KEYCLOAK_DB_PASSWORD`; mantenha nome do banco e usuário diferentes dos valores `POSTGRES_*`. |
+| `KEYCLOAK_ADMIN`, `KEYCLOAK_ADMIN_PASSWORD`, `KEYCLOAK_PORT` | Administrador inicial e porta do console do Keycloak. | Troque a senha; altere a porta apenas se `8081` estiver ocupada. |
+| `RABBITMQ_DEFAULT_USER`, `RABBITMQ_DEFAULT_PASS`, `RABBITMQ_PORT`, `RABBITMQ_MANAGEMENT_PORT` | Credencial e portas do RabbitMQ. | Troque a senha; altere portas somente em caso de conflito. |
+| `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `MINIO_API_PORT`, `MINIO_CONSOLE_PORT`, `MINIO_EVIDENCE_BUCKET` | Credencial, portas e bucket de evidências do MinIO. | Troque a senha; o bucket pode manter `argos-evidence`. |
 
-The addresses above use the values in `.env`; the defaults are `5432`, `5672`, `15672`, `9000`,
-`9001`, and `8081` respectively. Keycloak uses its own `${KEYCLOAK_DB_NAME}` database on the
-shared PostgreSQL instance, so it is logically separate from `${POSTGRES_DB}`.
+O `.env` é ignorado pelo Git e não deve ser versionado. Use senhas locais diferentes por serviço;
+elas não são contas do PostgreSQL gerenciado, MinIO Cloud, Keycloak hospedado ou qualquer serviço
+externo.
 
-## Evidence bucket
+## Endereços locais e consoles
 
-The MinIO server and temporary client are built from pinned official source releases in `minio/`.
-This avoids relying on the withdrawn public MinIO images while retaining a reproducible build.
-`minio-init` waits for a healthy server, creates `${MINIO_EVIDENCE_BUCKET}` with
-`mc mb --ignore-existing`, and explicitly sets its anonymous policy to `private`. The operation is
-idempotent: restarts retain the bucket and its contents, without granting public access.
+| Serviço | Endereço | Autenticação |
+| --- | --- | --- |
+| PostgreSQL | `127.0.0.1:${POSTGRES_PORT}` | `POSTGRES_USER` e `POSTGRES_PASSWORD` no banco `POSTGRES_DB`. |
+| RabbitMQ AMQP | `amqp://127.0.0.1:${RABBITMQ_PORT}` | `RABBITMQ_DEFAULT_USER` e `RABBITMQ_DEFAULT_PASS`. |
+| RabbitMQ Management | `http://127.0.0.1:${RABBITMQ_MANAGEMENT_PORT}` | `RABBITMQ_DEFAULT_USER` e `RABBITMQ_DEFAULT_PASS`. |
+| MinIO S3 API | `http://127.0.0.1:${MINIO_API_PORT}` | `MINIO_ROOT_USER` e `MINIO_ROOT_PASSWORD`. |
+| MinIO Console | `http://127.0.0.1:${MINIO_CONSOLE_PORT}` | `MINIO_ROOT_USER` e `MINIO_ROOT_PASSWORD`. |
+| Keycloak | `http://127.0.0.1:${KEYCLOAK_PORT}/admin/` | `KEYCLOAK_ADMIN` e `KEYCLOAK_ADMIN_PASSWORD`. |
 
-## Verify health and persistence
+Os valores padrão das portas são `5432`, `5672`, `15672`, `9000`, `9001` e `8081`, nessa ordem.
+O backend usa `8080` por padrão, portanto não há conflito com o Keycloak em `8081`.
+
+## Usar PostgreSQL no backend
+
+O backend deve usar exatamente a credencial `POSTGRES_*`, e não a credencial `KEYCLOAK_DB_*`.
+Configure as variáveis do profile `local` do `argos-backend` conforme este mapeamento:
+
+| Variável do backend | Variável da infraestrutura |
+| --- | --- |
+| `DB_HOST` | `127.0.0.1` |
+| `DB_PORT` | `POSTGRES_PORT` |
+| `DB_NAME` | `POSTGRES_DB` |
+| `DB_USERNAME` | `POSTGRES_USER` |
+| `DB_PASSWORD` | `POSTGRES_PASSWORD` |
+
+Por exemplo, mantendo os nomes e portas padrão, defina no shell usado para iniciar o backend:
 
 ```bash
-docker compose ps
-docker compose logs postgres rabbitmq minio minio-init keycloak
-docker compose exec postgres pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
-curl --fail http://127.0.0.1:9000/minio/health/live
-curl --fail --location http://127.0.0.1:8081/admin/
-docker compose stop
-docker compose start
-docker compose ps
+export DB_HOST=127.0.0.1
+export DB_PORT=5432
+export DB_NAME=argos
+export DB_USERNAME=argos
+export DB_PASSWORD='<o valor local de POSTGRES_PASSWORD>'
 ```
 
-For non-default ports, replace `9000` and `8081` with `MINIO_API_PORT` and `KEYCLOAK_PORT` from
-your `.env`. `docker compose ps` reports the container healthchecks, including Keycloak's internal
-management health endpoint. `docker compose start` restarts the existing containers and named
-volumes; it does not delete persisted PostgreSQL, RabbitMQ, MinIO, or Keycloak data.
+Consulte também a seção de execução local do [README do backend](../argos-backend/README.md).
 
-## Stop or reset
+## PostgreSQL e Keycloak
+
+O script `postgres/init-keycloak-db.sh` cria o banco `KEYCLOAK_DB_NAME`, o usuário
+`KEYCLOAK_DB_USER`, sua senha e as permissões necessárias. Esse usuário não é superusuário e é
+proprietário somente do banco e do schema público usados pelo Keycloak. O backend continua usando
+`POSTGRES_USER` e `POSTGRES_PASSWORD`.
+
+Scripts em `/docker-entrypoint-initdb.d` são executados automaticamente somente durante a criação
+inicial do diretório de dados do PostgreSQL. Reiniciar, recriar o contêiner ou executar `docker
+compose up` com um volume existente não os executa novamente. Os volumes existentes não devem ser
+apagados para aplicar esta atualização. Depois de incluir as novas variáveis `KEYCLOAK_DB_USER` e
+`KEYCLOAK_DB_PASSWORD` em um `.env` já existente, execute uma única vez:
 
 ```bash
-docker compose stop
-docker compose start
-docker compose down
+docker compose up -d --force-recreate postgres
+docker compose exec -T postgres sh /docker-entrypoint-initdb.d/10-create-keycloak-database.sh
+docker compose up -d keycloak
 ```
 
-`docker compose down` removes containers and the network but keeps named volumes. Do not append
-`--volumes` unless you intentionally want to remove all local service data. The `.env` file is
-ignored by Git, while `.env.example` remains versioned as the required configuration template.
+O script é idempotente: esse procedimento pode ser repetido sem criar outro banco ou outro usuário.
+
+## MinIO e bucket de evidências
+
+Os estágios `server` e `client` em `minio/Dockerfile` compilam, respectivamente, o MinIO e o MinIO
+Client (`mc`) a partir de releases oficiais fixadas no código-fonte. Essa compilação é necessária
+porque as imagens públicas comunitárias do MinIO e do cliente não estão mais disponíveis. O release
+do servidor requer Go 1.24.2 e o do cliente requer Go 1.22; a imagem de compilação fixa Go 1.24.6,
+compatível com ambos.
+
+`minio-init` espera o MinIO ficar saudável, executa `mc mb --ignore-existing` e aplica
+explicitamente a política anônima `private` a `MINIO_EVIDENCE_BUCKET`. Como é um job com
+`restart: "no"`, ele termina após a configuração; a operação é idempotente e não remove objetos
+nem torna o bucket público.
+
+## Verificar saúde, consoles e persistência
+
+Carregue as portas do `.env` sem mostrá-las e execute as verificações:
+
+```bash
+set -a
+. ./.env
+set +a
+
+docker compose ps -a
+docker compose exec -T postgres sh -ec 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+curl --fail "http://127.0.0.1:${MINIO_API_PORT}/minio/health/live"
+curl --fail --location "http://127.0.0.1:${KEYCLOAK_PORT}/admin/"
+docker compose run --rm --no-deps --entrypoint /bin/sh minio-init -ec 'mc alias set local http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null; mc anonymous get "local/$MINIO_EVIDENCE_BUCKET"'
+docker compose stop
+docker compose start
+docker compose ps -a
+```
+
+O último comando do `mc` deve informar que o acesso do bucket é `private`. `docker compose ps -a`
+informa os healthchecks e o estado final do `minio-init`. Os consoles administrativos estão nos
+endereços da tabela anterior e usam somente as credenciais locais do `.env`.
+
+`docker compose stop` e `docker compose start` preservam os contêineres e os volumes nomeados. Para
+remover somente contêineres e a rede, use `docker compose down`; não acrescente `--volumes`, pois
+isso removeria os dados persistidos de PostgreSQL, RabbitMQ, MinIO e Keycloak.
