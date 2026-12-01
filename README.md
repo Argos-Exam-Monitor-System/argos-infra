@@ -22,6 +22,7 @@ serviços:
 ```bash
 cp .env.example .env
 # Edite .env e substitua todas as senhas de exemplo.
+chmod +x postgres/init-keycloak-db.sh
 docker compose config --quiet
 docker compose up -d --build
 docker compose ps -a
