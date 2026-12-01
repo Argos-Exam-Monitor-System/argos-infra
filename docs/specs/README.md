@@ -1,0 +1,38 @@
+# Especificações por issue
+
+SDD começa por uma spec revisada e aprovada, que estabelece o escopo verificável antes da implementação. Copie [TEMPLATE.md](TEMPLATE.md) para `NNN-descricao-curta.md`, usando o número da issue de infra com zeros à esquerda (por exemplo `006-realm-keycloak.md`). A SPEC-006 será fornecida pelo responsável; o exemplo não é uma spec.
+
+Fluxo: identificar issue; criar spec; relacionar requisitos e casos; revisar e aprovar; versionar no Git; solicitar implementação ao agente; elaborar plano técnico; implementar apenas escopo aprovado; testar e registrar evidências; abrir PR; obter revisão de outro integrante; confirmar CI; integrar ao `develop`; atualizar issue e spec. Se fontes divergirem, pedir decisão à equipe. Uma spec retrospectiva documenta evidências posteriores e não comprova aprovação histórica.
+
+Prompt futuro: “Implemente a issue indicada seguindo o AGENTS.md e sua especificação em docs/specs/.” O agente deve verificar a aprovação antes de iniciar. Status de teste (PASS, FAIL, BLOCKED, A EXECUTAR) é independente do status da spec/implementação.
+
+Status permitidos: AGUARDANDO ESPECIFICAÇÃO, RASCUNHO, APROVADA, EM IMPLEMENTAÇÃO, EM TESTES, EM REVISÃO, CONCLUÍDA, BLOQUEADA. A tabela registra situação documental conhecida em 01/12/2026; issue fechada não prova critérios ou testes. Consultar issue para detalhes e dependências externas completas. `—` significa não informada na issue.
+
+| Issue | Tarefa | Título | Spec | Status | Dependências | Pendências |
+| --- | --- | --- | --- | --- | --- | --- |
+| [#1](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/1) | — | Provisionar serviços locais | [001](001-servicos-locais.md) | CONCLUÍDA | — | Testes históricos não comprovados |
+| [#2](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/2) | — | Variáveis e segredos locais | [002](002-variaveis-locais.md) | CONCLUÍDA | #1 | Testes históricos não comprovados |
+| [#3](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/3) | — | Realm e clients para desenvolvimento | — | CONCLUÍDA | #1, #2 | Fechada no GitHub; artefatos não localizados; #6 |
+| [#4](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/4) | — | Execução local e troubleshooting | [004](004-documentacao-local.md) | CONCLUÍDA | #1, #2, #3 | Cobertura integral não comprovada |
+| [#5](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/5) | — | Arquitetura e contratos semana 1 | — | CONCLUÍDA | Infra #1 e outros repositórios #1 | Artefato não localizado; escopo antigo diverge de fontes atuais |
+| [#6](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/6) | T02 | Realm versionado do Keycloak | — | AGUARDANDO ESPECIFICAÇÃO | — | Spec fornecida futuramente pelo responsável |
+| [#7](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/7) | T03-infra | Merge e proteção do main | — | AGUARDANDO ESPECIFICAÇÃO | — | Aprovação e detalhamento |
+| [#8](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/8) | T04 | Reunião divisão | — | CONCLUÍDA | — | Evidência de reunião não localizada |
+| [#9](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/9) | T45 | Pendências do Plano de Testes | — | AGUARDANDO ESPECIFICAÇÃO | — | Plano e decisões a revisar |
+| [#10](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/10) | T50 | Domínio, máquina e cadastro SUAP | — | AGUARDANDO ESPECIFICAÇÃO | — | Definições externas |
+| [#11](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/11) | T08 | Filas DLQ e buckets | — | AGUARDANDO ESPECIFICAÇÃO | — | Contratos e retenção |
+| [#12](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/12) | T34 | Compose do sistema e deploy | — | AGUARDANDO ESPECIFICAÇÃO | #7 | Deploy e segurança |
+| [#13](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/13) | T44 | Artefatos de gerência | — | AGUARDANDO ESPECIFICAÇÃO | — | Fontes de planejamento |
+| [#14](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/14) | T33 | Federação SUAP | — | AGUARDANDO ESPECIFICAÇÃO | #6, #12, #10 | Cadastro e integração |
+| [#15](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/15) | T35-infra | Observabilidade | — | AGUARDANDO ESPECIFICAÇÃO | #12 | Detalhamento |
+| [#16](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/16) | T40-infra | Validação no CI | — | AGUARDANDO ESPECIFICAÇÃO | #7 | Workflow inexistente |
+| [#17](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/17) | T36 | Ensaio 1 | — | CONCLUÍDA | Dashboard #12, client #15, report #1 | Execução não verificada |
+| [#18](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/18) | T38 | Carga LOAD-001 a LOAD-004 | — | AGUARDANDO ESPECIFICAÇÃO | #12 | Plano v5.5 |
+| [#19](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/19) | T39 | Escala de relatórios | — | AGUARDANDO ESPECIFICAÇÃO | report #1, #15 | Plano v5.5 |
+| [#20](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/20) | T37 | Executar Plano 5.5 | — | CONCLUÍDA | #17 | Resultados não verificados; plano indisponível |
+| [#21](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/21) | T42 | Relatórios de testes | — | AGUARDANDO ESPECIFICAÇÃO | T41 nos outros repositórios | Resultados e relatórios |
+| [#22](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/22) | T43-infra | LGPD e README | — | AGUARDANDO ESPECIFICAÇÃO | #12 | Plano v5.5 |
+| [#23](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/23) | T46 | Kanban e diário de bordo | — | CONCLUÍDA | — | Evidências não verificadas |
+| [#24](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/24) | T47 | Tag v1.0 nos seis repositórios | — | AGUARDANDO ESPECIFICAÇÃO | #22 e T43 nos outros repositórios | Publicação e revisão |
+
+Issues abertas não fornecem evidência suficiente para distinguir implementação, testes ou revisão: não se infere progresso da ausência de labels. Fechadas sem evidência técnica suficiente não receberam spec retrospectiva.

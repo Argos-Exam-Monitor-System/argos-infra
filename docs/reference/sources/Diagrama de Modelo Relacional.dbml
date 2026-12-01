@@ -1,0 +1,233 @@
+Table CatalogoItensBlacklist {
+  id uuid [pk]
+  nome varchar(150) [not null]
+  categoria categoria_item_blacklist [not null]
+  regras json [not null]
+  ativo boolean [not null]
+  criado_em datetime [not null]
+}
+
+Table ItensPreset {
+  id uuid [pk]
+  preset_id uuid [not null]
+  catalogo_item_id uuid
+  tipo_item_livre tipo_item_livre
+  valor_livre varchar(255)
+}
+
+Table PresetsBlacklist {
+  id uuid [pk]
+  nome varchar(150) [not null]
+  autor_tipo tipo_autor_preset [not null]
+  autor_id uuid
+  origem_preset_id uuid
+  criado_em datetime [not null]
+  atualizado_em datetime
+}
+
+Table VersoesBlacklistSessao {
+  id uuid [pk]
+  sessao_id uuid [not null]
+  versao int [not null]
+  conteudo json [not null]
+  assinatura varchar(512) [not null]
+  criado_em datetime [not null]
+
+  indexes {
+    (sessao_id, versao) [unique]
+  }
+}
+
+Table SessoesAvaliacao {
+  id uuid [pk]
+  professor_id uuid [not null]
+  preset_id uuid [not null]
+  titulo_avaliacao varchar(200) [not null]
+  turma varchar(100) [not null]
+  descricao text
+  status status_sessao_avaliacao [not null]
+  horario_limite datetime [not null]
+  tipo_encerramento tipo_encerramento_sessao
+  codigo_acesso_hash varchar(255) [not null, unique]
+  codigo_acesso_gerado_em datetime [not null]
+  blacklist_versao_atual int [not null]
+  criado_em datetime [not null]
+  iniciado_em datetime
+  finalizado_em datetime
+}
+
+Table Relatorios {
+  id uuid [pk]
+  sessao_id uuid [not null]
+  participacao_id uuid
+  tipo_relatorio tipo_relatorio [not null]
+  solicitado_por_id uuid [not null]
+  status_geracao status_geracao_relatorio [not null]
+  solicitado_em datetime [not null]
+  processamento_iniciado_em datetime
+  gerado_em datetime
+  storage_key varchar(500)
+  mensagem_erro varchar(500)
+}
+
+Table Usuarios {
+  id uuid [pk]
+  identity_subject varchar(100) [not null, unique]
+  matricula varchar(30) [not null, unique]
+  nome_completo varchar(150) [not null]
+  email varchar(150) [unique]
+  criado_em datetime [not null]
+}
+
+Table Participacoes {
+  id uuid [pk]
+  sessao_id uuid [not null]
+  participante_id uuid [not null]
+  status_participacao tipo_status_participacao [not null]
+  aviso_aceito_em datetime [not null]
+  ingresso_tardio boolean [not null]
+  verificado_por_id uuid
+  verificado_em datetime
+  criado_em datetime [not null]
+  encerrado_em datetime
+}
+
+Table Computadores {
+  id uuid [pk]
+  identificador_hash varchar(100) [not null, unique]
+  nome_host varchar(100) [not null]
+  criado_em datetime [not null]
+}
+
+Table Conexoes {
+  id uuid [pk]
+  participacao_id uuid [not null]
+  computador_id uuid [not null]
+  sistema_operacional varchar(50) [not null]
+  conta_so varchar(100) [not null]
+  conta_so_divergente boolean [not null]
+  situacao_inicial json
+  status_conexao tipo_status_conexao [not null]
+  troca_autorizada_por_id uuid
+  ingressado_em datetime [not null]
+  visto_por_ultimo_em datetime
+  ultimo_numero_sequencia bigint [not null]
+  encerrado_em datetime
+}
+
+Table Eventos {
+  id uuid [pk]
+  conexao_id uuid [not null]
+  numero_sequencia bigint [not null]
+  tipo_evento varchar(80) [not null]
+  gravidade tipo_gravidade_evento [not null]
+  item_blacklist varchar(150)
+  blacklist_versao int
+  dados_evento json [not null]
+  ocorrido_em datetime [not null]
+  recebido_em datetime [not null]
+  assinatura char(64) [not null]
+  divergencia_classificacao boolean [not null]
+  analisado_em datetime
+  analisado_por_id uuid
+
+  indexes {
+    (conexao_id, numero_sequencia) [unique]
+  }
+}
+
+Table Evidencias {
+  id uuid [pk]
+  evento_id uuid [not null]
+  sha256 char(64) [not null, unique]
+  storage_key varchar(500) [not null]
+  status_evidencia status_evidencia [not null]
+  tamanho_bytes int
+  recebida_em datetime
+  criado_em datetime [not null]
+}
+
+Ref: ItensPreset.preset_id > PresetsBlacklist.id
+Ref: ItensPreset.catalogo_item_id > CatalogoItensBlacklist.id
+Ref: PresetsBlacklist.origem_preset_id > PresetsBlacklist.id
+Ref: PresetsBlacklist.autor_id > Usuarios.id
+Ref: VersoesBlacklistSessao.sessao_id > SessoesAvaliacao.id
+Ref: SessoesAvaliacao.preset_id > PresetsBlacklist.id
+Ref: SessoesAvaliacao.professor_id > Usuarios.id
+Ref: Relatorios.sessao_id > SessoesAvaliacao.id
+Ref: Relatorios.participacao_id > Participacoes.id
+Ref: Relatorios.solicitado_por_id > Usuarios.id
+Ref: Participacoes.sessao_id > SessoesAvaliacao.id
+Ref: Participacoes.participante_id > Usuarios.id
+Ref: Participacoes.verificado_por_id > Usuarios.id
+Ref: Conexoes.participacao_id > Participacoes.id
+Ref: Conexoes.computador_id > Computadores.id
+Ref: Conexoes.troca_autorizada_por_id > Usuarios.id
+Ref: Eventos.conexao_id > Conexoes.id
+Ref: Eventos.analisado_por_id > Usuarios.id
+Ref: Evidencias.evento_id > Eventos.id
+
+Enum status_sessao_avaliacao {
+  criada
+  em_andamento
+  finalizada
+}
+
+Enum tipo_encerramento_sessao {
+  professor
+  horario_limite
+}
+
+Enum tipo_status_participacao {
+  pendente
+  confirmado
+  rejeitado
+  encerrado
+}
+
+Enum tipo_status_conexao {
+  online
+  offline
+  encerrada
+}
+
+Enum tipo_gravidade_evento {
+  registro
+  alerta
+}
+
+Enum status_evidencia {
+  pendente
+  recebida
+  inconsistente
+  nao_recebida
+}
+
+Enum status_geracao_relatorio {
+  pendente
+  processando
+  pronto
+  falhou
+}
+
+Enum tipo_relatorio {
+  geral
+  individual
+}
+
+Enum tipo_autor_preset {
+  sistema
+  professor
+}
+
+Enum categoria_item_blacklist {
+  programa
+  site
+  extensao
+  sinal_geral
+}
+
+Enum tipo_item_livre {
+  programa
+  dominio_url
+}
