@@ -1,0 +1,55 @@
+{
+  "realm": "argos-dev",
+  "enabled": true,
+  "registrationAllowed": false,
+  "roles": {
+    "realm": [
+      { "name": "professor" },
+      { "name": "coordenador" },
+      { "name": "participante" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "argos-dashboard",
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:5173/sessoes", "http://localhost:5173/login"],
+      "webOrigins": ["http://localhost:5173"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/login"
+      },
+      "protocolMappers": [
+        { "name": "matricula", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-attribute-mapper", "config": { "user.attribute": "matricula", "claim.name": "matricula", "jsonType.label": "String", "access.token.claim": "true", "id.token.claim": "false", "userinfo.token.claim": "false" } }
+      ]
+    },
+    {
+      "clientId": "argos-client",
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://127.0.0.1/*"],
+      "webOrigins": [],
+      "attributes": { "pkce.code.challenge.method": "S256" },
+      "protocolMappers": [
+        { "name": "matricula", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-attribute-mapper", "config": { "user.attribute": "matricula", "claim.name": "matricula", "jsonType.label": "String", "access.token.claim": "true", "id.token.claim": "false", "userinfo.token.claim": "false" } }
+      ]
+    }
+  ],
+  "users": [
+    { "username": "professor-a", "firstName": "Professor", "lastName": "A", "email": "professor-a@example.invalid", "enabled": true, "attributes": { "matricula": ["90000001"] }, "realmRoles": ["professor"], "credentials": [{ "type": "password", "value": "${ARGOS_DEV_PASSWORD}", "temporary": false }] },
+    { "username": "professor-b", "firstName": "Professor", "lastName": "B", "email": "professor-b@example.invalid", "enabled": true, "attributes": { "matricula": ["90000002"] }, "realmRoles": ["professor"], "credentials": [{ "type": "password", "value": "${ARGOS_DEV_PASSWORD}", "temporary": false }] },
+    { "username": "coordenador", "firstName": "Coordenador", "lastName": "Teste", "email": "coordenador@example.invalid", "enabled": true, "attributes": { "matricula": ["90000003"] }, "realmRoles": ["coordenador", "professor"], "credentials": [{ "type": "password", "value": "${ARGOS_DEV_PASSWORD}", "temporary": false }] },
+    { "username": "participante-1", "firstName": "Participante", "lastName": "Um", "email": "participante-1@example.invalid", "enabled": true, "attributes": { "matricula": ["90000004"] }, "realmRoles": ["participante"], "credentials": [{ "type": "password", "value": "${ARGOS_DEV_PASSWORD}", "temporary": false }] },
+    { "username": "participante-2", "firstName": "Participante", "lastName": "Dois", "email": "participante-2@example.invalid", "enabled": true, "attributes": { "matricula": ["90000005"] }, "realmRoles": ["participante"], "credentials": [{ "type": "password", "value": "${ARGOS_DEV_PASSWORD}", "temporary": false }] },
+    { "username": "participante-3", "firstName": "Participante", "lastName": "Tres", "email": "participante-3@example.invalid", "enabled": true, "attributes": { "matricula": ["90000006"] }, "realmRoles": ["participante"], "credentials": [{ "type": "password", "value": "${ARGOS_DEV_PASSWORD}", "temporary": false }] }
+  ]
+}

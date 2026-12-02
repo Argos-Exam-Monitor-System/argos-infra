@@ -8,7 +8,8 @@
 | Issue | #6 |
 | Tarefa | T02 |
 | Tipo | Feature |
-| Status | RASCUNHO |
+| Status | APROVADA |
+| Progresso da implementação | EM TESTES — incompleta |
 | Versão | 1.0 |
 | Responsável | @vix-git |
 | Sprint | Sprint 4 |
@@ -520,10 +521,10 @@ Não habilitar Direct Access Grants apenas para facilitar testes automatizados.
 
 | Caso | Validação da base | Resultado integral |
 |---|---|---|
-| CT-001 | A EXECUTAR | Pendente T33 |
-| CT-003 | A EXECUTAR | Pendente T33 |
-| CT-070 | A EXECUTAR | Verificar integração com consumidores |
-| TRN-23 | A EXECUTAR | A EXECUTAR |
+| CT-001 | PASS — login local dos dois professores | BLOCKED — T33/SUAP |
+| CT-003 | PASS — login local dos três participantes com PKCE | BLOCKED — T33/SUAP e cliente Rust |
+| CT-070 | PASS parcial — papéis do coordenador no token | BLOCKED — integração com consumidores e alteração administrativa não testadas |
+| TRN-23 | BLOCKED — atribuição administrativa não testada | BLOCKED |
 
 Somente registrar PASS após execução e obtenção de evidência.
 
@@ -535,61 +536,61 @@ Não utilizar um teste isolado do Keycloak como comprovação de integração co
 
 ### Etapa 1 — Diagnóstico
 
-- [ ] Ler AGENTS.md.
-- [ ] Analisar a estrutura do argos-infra.
-- [ ] Inspecionar o Docker Compose.
-- [ ] Identificar a versão atual do Keycloak.
-- [ ] Verificar variáveis de ambiente e configuração de rede.
-- [ ] Identificar os contratos existentes de autenticação.
-- [ ] Identificar a URL pública da dashboard.
+- [x] Ler AGENTS.md.
+- [x] Analisar a estrutura do argos-infra.
+- [x] Inspecionar o Docker Compose.
+- [x] Identificar a versão atual do Keycloak.
+- [x] Verificar variáveis de ambiente e configuração de rede.
+- [x] Identificar os contratos existentes de autenticação.
+- [ ] Identificar a URL pública da dashboard. O planejamento atribui a definição do domínio à T50.
 - [ ] Identificar o callback do cliente Rust.
-- [ ] Verificar os workflows do CI.
+- [x] Verificar os workflows do CI.
 
 ### Etapa 2 — Configuração do realm
 
-- [ ] Criar o arquivo realm-argos.json.
-- [ ] Configurar o realm argos-dev.
-- [ ] Criar os papéis de negócio.
+- [x] Criar o arquivo realm-argos.json.
+- [x] Configurar o realm argos-dev.
+- [x] Criar os papéis de negócio.
 - [ ] Configurar argos-dashboard.
-- [ ] Configurar argos-client.
-- [ ] Configurar PKCE S256.
+- [x] Configurar argos-client.
+- [x] Configurar PKCE S256.
 - [ ] Configurar redirects e origens autorizadas.
-- [ ] Configurar usuários fictícios.
-- [ ] Configurar o atributo matrícula.
-- [ ] Configurar o mapeamento da claim.
+- [x] Configurar usuários fictícios.
+- [x] Configurar o atributo matrícula.
+- [x] Configurar o mapeamento da claim.
 - [ ] Validar a atribuição administrativa de papéis.
 
 ### Etapa 3 — Docker Compose
 
-- [ ] Configurar a montagem do JSON.
-- [ ] Configurar --import-realm.
-- [ ] Validar a nomenclatura do arquivo importado.
-- [ ] Preservar os volumes e serviços existentes.
-- [ ] Validar a configuração do Compose.
+- [x] Configurar a montagem do JSON.
+- [x] Configurar --import-realm.
+- [x] Validar a nomenclatura do arquivo importado.
+- [x] Preservar os volumes e serviços existentes.
+- [x] Validar a configuração do Compose.
 
 ### Etapa 4 — Testes
 
-- [ ] Inicializar ambiente descartável.
-- [ ] Confirmar a importação automática.
+- [x] Inicializar ambiente descartável.
+- [x] Confirmar a importação automática.
 - [ ] Validar os dois clients.
-- [ ] Validar os seis usuários.
-- [ ] Verificar os papéis nos tokens.
-- [ ] Verificar a matrícula nos tokens.
+- [x] Validar os seis usuários.
+- [x] Verificar os papéis nos tokens.
+- [x] Verificar a matrícula nos tokens.
 - [ ] Executar testes negativos de autenticação e autorização.
-- [ ] Validar reinicialização.
+- [x] Validar reinicialização.
 - [ ] Validar dashboard e cliente, quando disponíveis.
 - [ ] Executar regressão da infraestrutura.
-- [ ] Registrar evidências.
+- [x] Registrar evidências.
 
 ### Etapa 5 — Documentação
 
-- [ ] Atualizar o README de desenvolvimento.
-- [ ] Documentar as contas fictícias.
-- [ ] Documentar o processo de inicialização.
-- [ ] Documentar as limitações da importação.
-- [ ] Atualizar resultados dos casos oficiais.
-- [ ] Registrar pendências para T33 e T42.
-- [ ] Atualizar o índice das specs.
+- [x] Atualizar o README de desenvolvimento.
+- [x] Documentar as contas fictícias.
+- [x] Documentar o processo de inicialização.
+- [x] Documentar as limitações da importação.
+- [x] Atualizar resultados dos casos oficiais.
+- [x] Registrar pendências para T33 e T42.
+- [x] Atualizar o índice das specs.
 
 ### Etapa 6 — Revisão humana
 
@@ -630,56 +631,98 @@ Nenhuma dessas tarefas deverá ser implementada antecipadamente nesta issue.
 
 | Item | Valor |
 |---|---|
-| Keycloak | A definir após inspeção |
+| Keycloak | 26.0.7 |
 | Realm | argos-dev |
 | Client dashboard | argos-dashboard |
 | Client nativo | argos-client |
 | PKCE | S256 |
-| Claim matrícula | A confirmar |
-| URL pública | A confirmar |
+| Claim matrícula | `matricula`, textual; proposta sujeita a revisão |
+| URL pública | Pendente T50; planejamento define um domínio, mas não seu nome |
 | Usuários fictícios | 6 |
 
 ### Resultados
 
 | Caso | Status | Evidência |
 |---|---|---|
-| VT-001 a VT-018 | A EXECUTAR | Pendente |
+| VT-001 | PASS | `jq -e . keycloak/realm-argos.json` |
+| VT-002 | PASS | `ARGOS_DEV_PASSWORD=test-only docker compose --env-file .env.example config --quiet` |
+| VT-003 | PASS | Dois projetos isolados iniciaram e importaram o realm; o segundo usou o JSON corrigido. |
+| VT-004 | PASS | Endpoint de descoberta do primeiro projeto respondeu HTTP 200. |
+| VT-005 | PASS | Authorization Code + S256 dos dois professores no segundo projeto. |
+| VT-006 | PASS | Coordenador autenticou com ambos os papéis no access token. |
+| VT-007 | PASS | Três participantes autenticaram via client nativo, callback loopback com porta 18123. |
+| VT-008 | PASS | As seis matrículas textuais conferidas nos access tokens, sem registrá-los. |
+| VT-009 | PASS | Os dois clients rejeitaram pedidos sem PKCE e com `plain`. |
+| VT-010 | PASS | Os dois clients rejeitaram redirect externo não autorizado. |
+| VT-011 | BLOCKED | Atribuição e remoção administrativa não executadas. |
+| VT-012 | BLOCKED | Tentativa de elevação não executada. |
+| VT-013 | PASS parcial | Após `docker restart argos-t02-isolated-2-keycloak-1`, os seis logins e verificações de claims e rejeições passaram novamente. Não foi feita inspeção de duplicação. |
+| VT-014 | A EXECUTAR | Revisão completa de credenciais não realizada. |
+| VT-015 | BLOCKED | Somente PostgreSQL e Keycloak iniciados; regressão dos demais serviços não executada. |
+| VT-016 | BLOCKED | Nenhum workflow de CI encontrado neste repositório. |
+| VT-017 | BLOCKED | Dashboard disponível no workspace, mas login integrado não executado. |
+| VT-018 | BLOCKED | Cliente Rust não disponível no workspace. |
 
-Registrar individualmente os resultados após a execução.
+Em 01/12/2026, ambiente local isolado com Compose v5.5.1, Keycloak 26.0.7 e
+PostgreSQL 16.6. Os projetos `argos-t02-isolated` e `argos-t02-isolated-2`
+usaram redes próprias, volumes novos, portas 18081/18082 e credenciais fictícias.
+O segundo teste usou um script temporário de Authorization Code com PKCE S256;
+verificou os valores esperados sem imprimir tokens ou senhas. Falhas negativas
+foram identificadas por HTTP 400 ou redirecionamento com parâmetro de erro.
+O script temporário não é uma suíte versionada. A segunda execução após
+`docker restart argos-t02-isolated-2-keycloak-1` repetiu os mesmos resultados.
+Os quatro contêineres de teste foram parados; seus volumes foram preservados.
+Não se trata de evidência de SUAP ou de autorização do backend. Guardar este
+registro para T42 e complementar os casos bloqueados antes do relatório final.
 
 ### Arquivos modificados
 
-A preencher durante a implementação.
+`compose.yaml`, `.env.example`, `README.md`, `docs/specs/README.md`, esta spec;
+criado `keycloak/realm-argos.json`. A aprovação existente na spec foi preservada.
 
 ### Defeitos encontrados
 
-A preencher durante a implementação.
+No primeiro ambiente, o Keycloak exigiu atualização do perfil devido a campos
+ausentes. Foram adicionados nomes e e-mails sintéticos ao JSON; o segundo ambiente
+novo autenticou os seis usuários. O primeiro realm não foi sobrescrito ou apagado.
 
 ### Limitações
 
-A preencher durante a implementação.
+URL pública não informada no planejamento: T50 define o domínio. Não há contrato
+de papéis ou audiência aprovado no backend; usa-se a representação padrão do
+Keycloak, sem presumir compatibilidade. O callback real do cliente Rust e a
+integração dashboard permanecem a validar. Não houve teste de regressão completo,
+CI, verificação de atribuição administrativa ou integração SUAP.
+O planejamento `ARGOS — Planejamento do argos-infra.pdf`, páginas 3 e 5,
+prevê dashboard na raiz de um domínio único, mas não informa o domínio. A
+dashboard local usa `/sessoes` para login e `/login` para logout. A conta local
+de coordenador recebe ambos os papéis diretamente; quando um administrador
+atribuir `coordenador` a outro usuário, deverá também atribuir `professor`.
+Não foi comprovada a atribuição administrativa nem a proteção contra elevação.
+
+Fonte específica da versão: [importação Keycloak 26.0.7](https://raw.githubusercontent.com/keycloak/keycloak/26.0.7/docs/guides/server/importExport.adoc).
 
 As evidências não deverão conter tokens completos, credenciais administrativas ou dados pessoais reais.
 
 ## 13. Definition of Done
 
-- [ ] Realm argos-dev versionado.
-- [ ] Importação automática pelo Compose.
-- [ ] Ambiente novo inicializado com sucesso.
+- [x] Realm argos-dev versionado.
+- [x] Importação automática pelo Compose.
+- [x] Ambiente novo inicializado com sucesso.
 - [ ] Client argos-dashboard configurado.
-- [ ] Client argos-client configurado.
-- [ ] PKCE S256 validado.
-- [ ] Três papéis de negócio configurados.
-- [ ] Seis usuários fictícios disponíveis.
-- [ ] Matrícula disponibilizada nos tokens.
+- [x] Client argos-client configurado.
+- [x] PKCE S256 validado.
+- [x] Três papéis de negócio configurados.
+- [x] Seis usuários fictícios disponíveis.
+- [x] Matrícula disponibilizada nos tokens.
 - [ ] Atribuição administrativa do papel coordenador validada.
 - [ ] Login integrado na dashboard validado.
 - [ ] Login integrado no cliente validado.
-- [ ] README de desenvolvimento atualizado.
-- [ ] Casos de teste registrados com cobertura real.
-- [ ] Evidências disponíveis para T42.
+- [x] README de desenvolvimento atualizado.
+- [x] Casos de teste registrados com cobertura real.
+- [x] Evidências disponíveis para T42.
 - [ ] CI aprovado.
-- [ ] Nenhuma implementação antecipada da T33.
+- [x] Nenhuma implementação antecipada da T33.
 - [ ] PR revisado por outro integrante.
 - [ ] Alterações integradas ao develop.
 
