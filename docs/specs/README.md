@@ -15,7 +15,7 @@ Status permitidos: AGUARDANDO ESPECIFICAÇÃO, RASCUNHO, APROVADA, EM IMPLEMENTA
 | [#3](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/3) | — | Realm e clients para desenvolvimento | — | CONCLUÍDA | #1, #2 | Fechada no GitHub; artefatos não localizados; #6 |
 | [#4](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/4) | — | Execução local e troubleshooting | [004](004-documentacao-local.md) | CONCLUÍDA | #1, #2, #3 | Cobertura integral não comprovada |
 | [#5](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/5) | — | Arquitetura e contratos semana 1 | — | CONCLUÍDA | Infra #1 e outros repositórios #1 | Artefato não localizado; escopo antigo diverge de fontes atuais |
-| [#6](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/6) | T02 | Realm versionado do Keycloak | — | AGUARDANDO ESPECIFICAÇÃO | — | Spec fornecida futuramente pelo responsável |
+| [#6](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/6) | T02 | Realm versionado do Keycloak | [SPEC-006](006-realm-keycloak.md) | EM TESTES | — | URL pública T50; contratos e integrações pendentes |
 | [#7](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/7) | T03-infra | Merge e proteção do main | — | AGUARDANDO ESPECIFICAÇÃO | — | Aprovação e detalhamento |
 | [#8](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/8) | T04 | Reunião divisão | — | CONCLUÍDA | — | Evidência de reunião não localizada |
 | [#9](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/9) | T45 | Pendências do Plano de Testes | — | AGUARDANDO ESPECIFICAÇÃO | — | Plano e decisões a revisar |
