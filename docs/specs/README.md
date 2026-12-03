@@ -20,7 +20,7 @@ Status permitidos: AGUARDANDO ESPECIFICAÇÃO, RASCUNHO, APROVADA, EM IMPLEMENTA
 | [#8](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/8) | T04 | Reunião divisão | — | CONCLUÍDA | — | Evidência de reunião não localizada |
 | [#9](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/9) | T45 | Pendências do Plano de Testes | — | AGUARDANDO ESPECIFICAÇÃO | — | Plano e decisões a revisar |
 | [#10](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/10) | T50 | Domínio, máquina e cadastro SUAP | — | AGUARDANDO ESPECIFICAÇÃO | — | Definições externas |
-| [#11](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/11) | T08 | Filas DLQ e buckets | — | AGUARDANDO ESPECIFICAÇÃO | — | Contratos e retenção |
+| #11 | T08 — Filas com DLQ e buckets com Object Lock e retenção | [SPEC-011](011-filas-dlq-object-lock-retencao.md) | APROVADA | Nenhuma |
 | [#12](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/12) | T34 | Compose do sistema e deploy | — | AGUARDANDO ESPECIFICAÇÃO | #7 | Deploy e segurança |
 | [#13](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/13) | T44 | Artefatos de gerência | — | AGUARDANDO ESPECIFICAÇÃO | — | Fontes de planejamento |
 | [#14](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/14) | T33 | Federação SUAP | — | AGUARDANDO ESPECIFICAÇÃO | #6, #12, #10 | Cadastro e integração |
