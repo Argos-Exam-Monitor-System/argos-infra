@@ -8,7 +8,7 @@
 | Issue | #11 |
 | Tarefa | T08 |
 | Tipo | Feature |
-| Status | RASCUNHO |
+| Status | EM TESTES |
 | Versão | 1.0 |
 | Responsável | @vix-git |
 | Sprint | Sprint 5 |
@@ -601,10 +601,10 @@ Então os testes e a análise estática deverão ser aprovados.
 
 | Caso oficial | Status inicial | Evidência |
 |---|---|---|
-| EVD-017 | A EXECUTAR | Pendente |
-| NFR-25 | A EXECUTAR | Pendente |
-| NFR-32 | A EXECUTAR | Pendente |
-| MQ-009 | A EXECUTAR | Pendente |
+| EVD-017 | BLOCKED (integral) | Versão sintética protegida contra exclusão; remoção temporal não observada. |
+| NFR-25 | BLOCKED (integral) | Proteção de versões demonstrada na infraestrutura; integração das aplicações não testada. |
+| NFR-32 | BLOCKED (integral) | Regras configuradas; exclusão temporal não observada e banco pertence à T29. |
+| MQ-009 | BLOCKED (integral) | Quatro rejeições chegam às DLQs; três tentativas no consumidor não foram testadas. |
 
 Registrar separadamente o resultado da cobertura de infraestrutura e o resultado integral do caso oficial.
 
@@ -616,73 +616,73 @@ A existência de uma regra de lifecycle não comprova que a remoção temporal j
 
 ### Etapa 1 — Diagnóstico
 
-- [ ] Ler AGENTS.md.
-- [ ] Ler os documentos oficiais aplicáveis.
-- [ ] Conferir a issue #11.
-- [ ] Inspecionar Docker Compose.
-- [ ] Identificar versão do RabbitMQ.
-- [ ] Identificar versão do MinIO.
-- [ ] Identificar versão do mc.
-- [ ] Analisar mecanismos existentes de inicialização.
-- [ ] Verificar contratos de mensageria.
-- [ ] Inspecionar workflows de CI.
-- [ ] Verificar situação dos buckets existentes.
+- [x] Ler AGENTS.md.
+- [x] Ler os documentos oficiais aplicáveis disponíveis.
+- [x] Conferir a issue #11.
+- [x] Inspecionar Docker Compose.
+- [x] Identificar versão do RabbitMQ.
+- [x] Identificar versão do MinIO.
+- [x] Identificar versão do mc.
+- [x] Analisar mecanismos existentes de inicialização.
+- [x] Verificar contratos de mensageria (nomes de exchanges ainda a confirmar).
+- [x] Inspecionar workflows de CI.
+- [x] Verificar situação dos buckets existentes.
 
 ### Etapa 2 — RabbitMQ
 
-- [ ] Criar definitions.json.
-- [ ] Configurar importação automática.
-- [ ] Criar filas principais.
-- [ ] Criar DLQs.
-- [ ] Configurar exchanges.
-- [ ] Configurar bindings.
-- [ ] Configurar dead-letter routing.
-- [ ] Provisionar usuários individuais.
-- [ ] Aplicar permissões mínimas.
-- [ ] Documentar topologia.
+- [x] Criar definitions.json.
+- [x] Configurar importação automática.
+- [x] Criar filas principais.
+- [x] Criar DLQs.
+- [x] Configurar exchanges.
+- [x] Configurar bindings.
+- [x] Configurar dead-letter routing.
+- [x] Provisionar usuários individuais.
+- [x] Aplicar permissões mínimas.
+- [x] Documentar topologia.
 
 ### Etapa 3 — MinIO
 
-- [ ] Adaptar provisionamento automático.
-- [ ] Configurar argos-evidence.
-- [ ] Configurar argos-relatorios.
-- [ ] Habilitar Object Lock.
-- [ ] Configurar GOVERNANCE.
-- [ ] Configurar retenção de 180 dias.
-- [ ] Configurar lifecycle.
-- [ ] Provisionar usuários individuais.
-- [ ] Aplicar políticas mínimas.
-- [ ] Validar proteção contra acesso anônimo.
-- [ ] Documentar migração segura de buckets existentes.
+- [x] Adaptar provisionamento automático.
+- [x] Configurar argos-evidence.
+- [x] Configurar argos-relatorios.
+- [x] Habilitar Object Lock.
+- [x] Configurar GOVERNANCE.
+- [x] Configurar retenção de 180 dias.
+- [x] Configurar lifecycle.
+- [x] Provisionar usuários individuais.
+- [x] Aplicar políticas mínimas.
+- [x] Validar proteção contra acesso anônimo.
+- [x] Documentar migração segura de buckets existentes.
 
 ### Etapa 4 — Testes
 
-- [ ] Criar ambiente de teste isolado.
-- [ ] Validar importação de definições.
-- [ ] Validar as quatro DLQs.
-- [ ] Validar usuários RabbitMQ.
-- [ ] Executar testes negativos de permissões.
-- [ ] Validar criação dos buckets.
-- [ ] Validar retenção padrão.
-- [ ] Validar retenção efetiva dos objetos.
-- [ ] Testar exclusão de versões protegidas.
-- [ ] Validar regras de lifecycle.
+- [x] Criar ambiente de teste isolado.
+- [x] Validar importação de definições.
+- [x] Validar as quatro DLQs.
+- [x] Validar usuários RabbitMQ.
+- [x] Executar testes negativos de permissões.
+- [x] Validar criação dos buckets.
+- [x] Validar retenção padrão.
+- [x] Validar retenção efetiva dos objetos.
+- [x] Testar exclusão de versões protegidas.
+- [x] Validar regras de lifecycle.
 - [ ] Testar expiração efetiva quando possível.
-- [ ] Validar credenciais MinIO.
-- [ ] Validar operações não autorizadas.
-- [ ] Validar reinicialização e idempotência.
-- [ ] Executar regressão da infraestrutura.
+- [x] Validar credenciais MinIO.
+- [x] Validar operações não autorizadas.
+- [x] Validar reinicialização e idempotência.
+- [x] Executar regressão da infraestrutura.
 - [ ] Executar verificações de qualidade.
 
 ### Etapa 5 — Documentação
 
-- [ ] Atualizar README.
-- [ ] Atualizar .env.example.
-- [ ] Registrar decisões técnicas.
-- [ ] Atualizar SPEC-011.
-- [ ] Atualizar índice de specs.
-- [ ] Registrar casos oficiais para T42.
-- [ ] Preparar evidências de teste.
+- [x] Atualizar README.
+- [x] Atualizar .env.example.
+- [x] Registrar decisões técnicas.
+- [x] Atualizar SPEC-011.
+- [x] Atualizar índice de specs.
+- [x] Registrar casos oficiais para T42.
+- [x] Preparar evidências de teste.
 
 ### Etapa 6 — Revisão
 
@@ -724,10 +724,10 @@ Registrar decisões sem antecipar funcionalidades de outras issues.
 
 | Tecnologia | Versão |
 |---|---|
-| RabbitMQ | A verificar |
-| MinIO Server | A verificar |
-| MinIO Client (mc) | A verificar |
-| Docker Compose | A verificar |
+| RabbitMQ | 3.13.7-management-alpine |
+| MinIO Server | `RELEASE.2025-09-06T17-38-46Z` (build local informa `DEVELOPMENT.GOGET`) |
+| MinIO Client (mc) | `RELEASE.2024-10-29T15-34-59Z` (build local informa `DEVELOPMENT.GOGET`) |
+| Docker Compose | v5.5.1; Docker Engine 29.8.2 |
 
 ### Configuração adotada
 
@@ -743,57 +743,106 @@ Registrar decisões sem antecipar funcionalidades de outras issues.
 
 ### Resultados
 
-Registrar individualmente:
+Em 02/12/2026, testes com dados sintéticos nos projetos isolados `argos-t08` e
+`argos-t08-clean3`, redes próprias e sem portas publicadas. Scripts reprodutíveis em
+`tests/t08/`. As saídas e os volumes de teste ficaram locais; este registro resume os
+resultados sem credenciais.
 
-- Identificador do teste.
-- Ambiente.
-- Comando executado.
-- Resultado esperado.
-- Resultado observado.
-- Status.
-- Evidência.
-- Limitações.
+| Teste | Resultado observado e evidência | Status |
+|---|---|---|
+| VT-001 | `jq empty rabbitmq/definitions.json minio/policies/*.json`: JSON válido. | PASS |
+| VT-002–003 | `docker compose ... up -d` no projeto limpo; job `rabbitmq-init` saiu 0, oito filas duráveis e bindings inspecionados. | PASS |
+| VT-004–007 | `tests/t08/rabbitmq-dlq-validate.sh`: quatro publicações e rejeições sem requeue, cada DLQ recebeu mensagem. | PASS |
+| VT-008–011 | `tests/t08/rabbitmq-amqp-permissions.go`: operações autorizadas e recusas AMQP 403; configuração recusada. | PASS |
+| VT-012 | Reinício do broker isolado; `rabbitmqctl list_queues name messages durable` mostrou filas e mensagens persistentes nas quatro DLQs. | PASS |
+| VT-013–016 | `tests/t08/minio-validate.sh`: dois buckets, acesso anônimo recusado, versionamento e GOVERNANCE 180 dias. | PASS |
+| VT-017 | Objetos sintéticos nos dois buckets: metadados GOVERNANCE e data de retenção igual a 180 dias após gravação. | PASS |
+| VT-018 | `mc rm --version-id` com root, sem bypass, recusado para versões protegidas de evidência e relatório. | PASS |
+| VT-019 | `tests/t08/minio-retention-denial.go`: operação S3 `PutObjectRetention` direta com as três identidades retornou `AccessDenied`. O `mc` havia sido recusado antes dessa chamada. | PASS |
+| VT-020 | `mc ilm export`: regras habilitadas para versão atual, não corrente e marcador; não prova expiração temporal. | PASS |
+| VT-021 | Nenhum objeto atingiu o prazo e foi observado sendo removido pelo scanner. | BLOCKED |
+| VT-022–025 | `tests/t08/minio-validate.sh`: leituras e escritas da matriz e recusas de acesso/exclusão; integrações futuras não testadas. | PASS |
+| VT-026 | Reexecução dos jobs no ambiente isolado; MinIO reexecutado com objetos sintéticos e sem adicionar regras. | PASS |
+| VT-027 | `docker compose ... config --quiet` com variáveis preenchidas: configuração válida. | PASS |
+| VT-028 | Após reiniciar os quatro serviços isolados, todos reportaram `healthy`; não é teste ponta a ponta das aplicações. | PASS |
+| VT-029 | Inspeção dos arquivos versionados: apenas exemplos fictícios; `.env` ignorado. | PASS |
+| VT-030 | Nenhum workflow CI existente; execução e análise estática no CI dependem da T40. | BLOCKED |
 
-Status permitidos: PASS, FAIL, BLOCKED e A EXECUTAR.
+### Casos oficiais para T42
 
-Não registrar PASS para testes não realizados.
+| Caso | Cobertura de infraestrutura | Validação integral |
+|---|---|---|
+| EVD-017 | PASS parcial: retenção e recusa de exclusão de versão; lifecycle configurado. | BLOCKED: exclusão temporal e fluxo da aplicação não demonstrados. |
+| NFR-25 | PASS parcial: versões de evidência/relatório herdam GOVERNANCE; exclusão antecipada recusada para ambas. | BLOCKED: falta validar todos os fluxos de alteração/exclusão nas aplicações. |
+| NFR-32 | PASS parcial: configuração de retenção e das três ações lifecycle. | BLOCKED: remoção temporal efetiva não observada; expurgo no banco é T29. |
+| MQ-009 | PASS parcial: encaminhamento de rejeição definitiva nas quatro filas. | BLOCKED: três falhas/tentativas do consumidor e ausência de bloqueio da fila não foram demonstradas. |
+
+`PASS parcial` descreve somente a evidência de infraestrutura; não altera o status BLOCKED
+do caso oficial completo. O Plano v5.5 não foi localizado; a issue e os casos disponíveis
+do v5.4 foram conferidos sem extrapolar a versão ausente.
+
+### Divergências e decisões
+
+- A issue pede recriação; a spec exige preservar dados. O bucket local `argos-evidence`
+  não tinha versões listadas e o servidor recusou adicionar lock em teste isolado. Após
+  autorização explícita do usuário, foi recriado vazio com lock e 180 dias. Nenhum volume
+  ou objeto foi removido; outros buckets existentes não foram recriados.
+- A topologia usa vhost `/`, exchanges `direct` por publicador, DLX interna e routing key
+  igual à fila (sufixo `.dlq` para falhas). Estes nomes adicionais são proposta de contrato.
+- Fila durável não comprova três tentativas. O dead-letter de filas clássicas não garante
+  entrega em todas as falhas do broker; avaliar garantias adicionais em outra tarefa.
+- O `mc` fixado suporta expiração corrente, não corrente e marker. Um dia de não-corrência
+  mais retenção GOVERNANCE permite expurgo assíncrono após elegibilidade; isso não comprova
+  que o scanner já apagou dados.
+- O job usa API de management após healthcheck, pois importar definitions no boot de um
+  nó vazio impediria a criação automática do administrador padrão. A topologia e os usuários
+  são provisionados sem senhas no JSON.
 
 ### Arquivos modificados
 
-A preencher durante a implementação.
+`compose.yaml`, `.env.example`, `README.md`, `minio/Dockerfile`, `minio/provision.sh`,
+`minio/policies/*.json`, `rabbitmq/Dockerfile`, `rabbitmq/definitions.json`,
+`rabbitmq/provision.sh`, `tests/compose.t08-isolated.yaml`, `tests/t08/*`, esta spec e
+`docs/specs/README.md`.
 
 ### Defeitos encontrados
 
-A preencher durante a implementação.
+Um regex RabbitMQ inicialmente tinha escape duplicado: a publicação autorizada retornou 403.
+Foi corrigido e os testes AMQP repetidos com sucesso. A primeira verificação imediata de DLQ
+observou contagem anterior à atualização assíncrona; o teste passou a aguardar o incremento.
+Uma execução de diagnóstico com rastreamento exibiu a credencial administrativa RabbitMQ local
+na saída da sessão. A credencial não foi registrada no Git; recomenda-se sua rotação.
 
 ### Limitações
 
-A preencher durante a implementação.
+Expiração temporal, contratos finais de integração, CI T40, Plano v5.5, revisão e merge
+seguem pendentes. O job altera usuários nomeados: confira
+colisões e permissões preexistentes antes de aplicá-lo em ambiente compartilhado.
 
 ## 13. Definition of Done
 
-- [ ] definitions.json versionado.
-- [ ] Importação automática validada.
-- [ ] Quatro filas principais disponíveis.
-- [ ] Quatro DLQs disponíveis.
-- [ ] Exchanges e bindings configurados.
-- [ ] Mensagens rejeitadas encaminhadas às DLQs corretas.
-- [ ] Usuários individuais RabbitMQ configurados.
-- [ ] Permissões RabbitMQ validadas.
-- [ ] Dois buckets provisionados.
-- [ ] Object Lock GOVERNANCE habilitado.
-- [ ] Retenção de 180 dias configurada.
-- [ ] Exclusão antecipada de versão protegida recusada.
-- [ ] Regras de lifecycle configuradas.
-- [ ] Cobertura da expiração efetiva registrada.
-- [ ] Credenciais individuais MinIO configuradas.
-- [ ] Permissões MinIO validadas.
-- [ ] Nenhum segredo real versionado.
-- [ ] Nenhum dado existente removido sem autorização.
-- [ ] Regressão executada.
-- [ ] README atualizado.
-- [ ] Casos oficiais registrados com resultados reais.
-- [ ] Evidências disponíveis para T42.
+- [x] definitions.json versionado.
+- [x] Importação automática validada.
+- [x] Quatro filas principais disponíveis.
+- [x] Quatro DLQs disponíveis.
+- [x] Exchanges e bindings configurados.
+- [x] Mensagens rejeitadas encaminhadas às DLQs corretas.
+- [x] Usuários individuais RabbitMQ configurados.
+- [x] Permissões RabbitMQ validadas.
+- [x] Dois buckets provisionados em ambiente limpo isolado.
+- [x] Object Lock GOVERNANCE habilitado.
+- [x] Retenção de 180 dias configurada.
+- [x] Exclusão antecipada de versão protegida recusada.
+- [x] Regras de lifecycle configuradas.
+- [x] Cobertura da expiração efetiva registrada como BLOCKED.
+- [x] Credenciais individuais MinIO configuradas.
+- [x] Permissões MinIO validadas.
+- [x] Nenhum segredo real versionado.
+- [x] Nenhum dado existente removido sem autorização.
+- [x] Regressão de saúde executada.
+- [x] README atualizado.
+- [x] Casos oficiais registrados com resultados reais.
+- [x] Evidências disponíveis para T42.
 - [ ] CI aprovado.
 - [ ] PR revisado por outro integrante.
 - [ ] Alterações integradas ao develop.
@@ -812,7 +861,9 @@ Não marcar a issue como concluída enquanto existirem critérios obrigatórios 
 - https://www.rabbitmq.com/docs/3.13/definitions
 - https://www.rabbitmq.com/docs/3.13/dlx
 - https://www.rabbitmq.com/docs/3.13/access-control
-- https://github.com/minio/minio/blob/master/docs/bucket/retention/README.md
-- https://github.com/minio/minio/blob/master/docs/bucket/versioning/README.md
+- https://github.com/minio/minio/blob/RELEASE.2025-09-06T17-38-46Z/docs/bucket/retention/README.md
+- https://github.com/minio/minio/blob/RELEASE.2025-09-06T17-38-46Z/docs/bucket/versioning/README.md
+- https://github.com/minio/mc/tree/RELEASE.2024-10-29T15-34-59Z
+- `mc retention set --help`, `mc ilm rule add --help` e `mc ilm export --help` na imagem local do release fixado.
 
 Utilizar documentação compatível com as versões efetivamente instaladas.

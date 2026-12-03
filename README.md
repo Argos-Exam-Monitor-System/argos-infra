@@ -4,9 +4,10 @@ Este repositório fornece os serviços locais e reproduzíveis usados pelo ARGOS
 RabbitMQ, MinIO e Keycloak. Eles se comunicam pela rede Docker interna `argos-local` e todas as
 portas de desenvolvimento são vinculadas somente a `127.0.0.1`.
 
-Os quatro serviços permanentes são PostgreSQL, RabbitMQ, MinIO e Keycloak. O `minio-init` é um
-job temporário: ele configura o bucket de evidências e encerra com sucesso. Nenhuma conta externa
-precisa ser criada; todas as credenciais deste repositório existem apenas na máquina local.
+Os quatro serviços permanentes são PostgreSQL, RabbitMQ, MinIO e Keycloak. `rabbitmq-init` e
+`minio-init` são jobs temporários de provisionamento: importam a topologia/identidades e
+configuram armazenamento/identidades, respectivamente, encerrando com sucesso. Nenhuma conta
+externa precisa ser criada; todas as credenciais deste repositório existem apenas na máquina local.
 
 ## Pré-requisitos
 
@@ -31,14 +32,15 @@ docker compose ps -a
 
 `docker compose config --quiet` valida a resolução das variáveis sem imprimir a configuração nem
 as senhas. Depois da inicialização, os quatro serviços permanentes devem aparecer como `healthy`;
-`minio-init` deve aparecer como `Exited (0)` depois de criar ou confirmar o bucket.
+`rabbitmq-init` e `minio-init` devem aparecer como `Exited (0)` depois do provisionamento.
 
 ### Variáveis do `.env`
 
 Copie `.env.example` para `.env`. Os valores de senha abaixo precisam ser substituídos antes do
 primeiro uso: `POSTGRES_PASSWORD`, `KEYCLOAK_DB_PASSWORD`, `KEYCLOAK_ADMIN_PASSWORD`,
-`RABBITMQ_DEFAULT_PASS` e `MINIO_ROOT_PASSWORD`. Os nomes de usuário, bancos, bucket e portas
-possuem valores locais utilizáveis, mas podem ser alterados quando necessário.
+`RABBITMQ_DEFAULT_PASS`, as três senhas `RABBITMQ_*_PASSWORD`, `MINIO_ROOT_PASSWORD` e as três
+chaves `MINIO_*_SECRET_KEY`. Os nomes de usuário, bancos e portas possuem valores locais
+utilizáveis.
 
 | Variáveis | Finalidade | Preenchimento necessário |
 | --- | --- | --- |
@@ -46,8 +48,11 @@ possuem valores locais utilizáveis, mas podem ser alterados quando necessário.
 | `KEYCLOAK_DB_NAME`, `KEYCLOAK_DB_USER`, `KEYCLOAK_DB_PASSWORD` | Banco e credencial exclusivos do Keycloak no mesmo PostgreSQL. | Troque `KEYCLOAK_DB_PASSWORD`; mantenha nome do banco e usuário diferentes dos valores `POSTGRES_*`. |
 | `KEYCLOAK_ADMIN`, `KEYCLOAK_ADMIN_PASSWORD`, `KEYCLOAK_PORT` | Administrador inicial e porta do console do Keycloak. | Troque a senha; altere a porta apenas se `8081` estiver ocupada. |
 | `ARGOS_DEV_PASSWORD` | Senha inicial das contas fictícias do realm de desenvolvimento. | Preencha conforme a seção abaixo; não use senha real. |
-| `RABBITMQ_DEFAULT_USER`, `RABBITMQ_DEFAULT_PASS`, `RABBITMQ_PORT`, `RABBITMQ_MANAGEMENT_PORT` | Credencial e portas do RabbitMQ. | Troque a senha; altere portas somente em caso de conflito. |
-| `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `MINIO_API_PORT`, `MINIO_CONSOLE_PORT`, `MINIO_EVIDENCE_BUCKET` | Credencial, portas e bucket de evidências do MinIO. | Troque a senha; o bucket pode manter `argos-evidence`. |
+| `RABBITMQ_DEFAULT_USER`, `RABBITMQ_DEFAULT_PASS`, `RABBITMQ_PORT`, `RABBITMQ_MANAGEMENT_PORT` | Administração local e portas do RabbitMQ. | Troque a senha; ela não é para aplicações. |
+| `RABBITMQ_API_USER`, `RABBITMQ_API_PASSWORD`, `RABBITMQ_EVIDENCIAS_USER`, `RABBITMQ_EVIDENCIAS_PASSWORD`, `RABBITMQ_RELATORIOS_USER`, `RABBITMQ_RELATORIOS_PASSWORD` | Três identidades AMQP de serviço. | Mantenha nomes distintos e troque todas as senhas. |
+| `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `MINIO_API_PORT`, `MINIO_CONSOLE_PORT` | Administração e portas do MinIO. | Troque a senha; ela não é para aplicações. |
+| `MINIO_EVIDENCE_BUCKET`, `MINIO_REPORTS_BUCKET` | Buckets oficiais `argos-evidence` e `argos-relatorios`. | Preserve os nomes de contrato. |
+| `MINIO_API_ACCESS_KEY`, `MINIO_API_SECRET_KEY`, `MINIO_EVIDENCIAS_ACCESS_KEY`, `MINIO_EVIDENCIAS_SECRET_KEY`, `MINIO_RELATORIOS_ACCESS_KEY`, `MINIO_RELATORIOS_SECRET_KEY` | Três identidades S3 de serviço. | Mantenha chaves distintas e troque as três chaves secretas. |
 
 O `.env` é ignorado pelo Git e não deve ser versionado. Use senhas locais diferentes por serviço;
 elas não são contas do PostgreSQL gerenciado, MinIO Cloud, Keycloak hospedado ou qualquer serviço
@@ -58,9 +63,9 @@ externo.
 | Serviço | Endereço | Autenticação |
 | --- | --- | --- |
 | PostgreSQL | `127.0.0.1:${POSTGRES_PORT}` | `POSTGRES_USER` e `POSTGRES_PASSWORD` no banco `POSTGRES_DB`. |
-| RabbitMQ AMQP | `amqp://127.0.0.1:${RABBITMQ_PORT}` | `RABBITMQ_DEFAULT_USER` e `RABBITMQ_DEFAULT_PASS`. |
+| RabbitMQ AMQP | `amqp://127.0.0.1:${RABBITMQ_PORT}` | Credenciais individuais `RABBITMQ_API_*`, `RABBITMQ_EVIDENCIAS_*` ou `RABBITMQ_RELATORIOS_*`. |
 | RabbitMQ Management | `http://127.0.0.1:${RABBITMQ_MANAGEMENT_PORT}` | `RABBITMQ_DEFAULT_USER` e `RABBITMQ_DEFAULT_PASS`. |
-| MinIO S3 API | `http://127.0.0.1:${MINIO_API_PORT}` | `MINIO_ROOT_USER` e `MINIO_ROOT_PASSWORD`. |
+| MinIO S3 API | `http://127.0.0.1:${MINIO_API_PORT}` | Credenciais individuais `MINIO_API_*`, `MINIO_EVIDENCIAS_*` ou `MINIO_RELATORIOS_*`. |
 | MinIO Console | `http://127.0.0.1:${MINIO_CONSOLE_PORT}` | `MINIO_ROOT_USER` e `MINIO_ROOT_PASSWORD`. |
 | Keycloak | `http://127.0.0.1:${KEYCLOAK_PORT}/admin/` | `KEYCLOAK_ADMIN` e `KEYCLOAK_ADMIN_PASSWORD`. |
 
@@ -177,7 +182,48 @@ existem antes de iniciar. Ele testa apenas PostgreSQL e Keycloak. A rede é nome
 no override porque `argos-local` possui nome fixo. Preserve os volumes existentes;
 `stop` preserva também os volumes de teste. Não execute `down -v` no ambiente habitual.
 
-## MinIO e bucket de evidências
+## RabbitMQ: topologia e permissões
+
+`rabbitmq/definitions.json` versiona somente a topologia. Na subida, `rabbitmq-init` aguarda a
+Management API, cria ou atualiza as três identidades com senhas vindas do `.env`, aplica suas
+permissões e importa esse arquivo pela API de definitions do RabbitMQ 3.13. Isso mantém senhas e
+hashes fora do Git. O job é idempotente e não dá tags administrativas às contas de serviço.
+
+Como não há contrato formal versionado para nomes de exchanges e routing keys, a seguinte proposta
+é a convenção desta infra: exchanges `direct` por publicador, routing key igual ao nome da fila e
+uma exchange interna `argos.dlx` para o broker encaminhar falhas. Qualquer consumidor futuro deve
+confirmar esse contrato antes de implementá-lo.
+
+| Responsabilidade | Exchange de publicação | Routing key / fila principal | DLQ |
+| --- | --- | --- | --- |
+| Eventos | `argos.api` | `api.eventos.processar` | `api.eventos.processar.dlq` |
+| Aviso de evidência | `argos.evidencias` | `api.evidencias.recebidas` | `api.evidencias.recebidas.dlq` |
+| Pedido de relatório | `argos.api` | `api.relatorios.gerar` | `api.relatorios.gerar.dlq` |
+| Conclusão de relatório | `argos.relatorios` | `api.relatorios.concluidos` | `api.relatorios.concluidos.dlq` |
+
+As oito filas são duráveis. Cada fila principal declara `argos.dlx` e a routing key exclusiva de
+sua DLQ como argumentos de dead letter. Assim, `basic.reject` ou `basic.nack` com `requeue=false`
+encaminha a mensagem somente à DLQ correspondente; a topologia não implementa nem comprova três
+tentativas de um consumidor.
+
+| Identidade | Configure | Publica em | Consome de |
+| --- | --- | --- | --- |
+| API | Nenhum recurso | `argos.api` | `api.eventos.processar`, `api.evidencias.recebidas`, `api.relatorios.concluidos` |
+| Evidências | Nenhum recurso | `argos.evidencias` | Nenhuma fila |
+| Relatórios | Nenhum recurso | `argos.relatorios` | `api.relatorios.gerar` |
+
+O usuário administrativo continua separado. Não use as credenciais administrativas nas aplicações.
+Se uma biblioteca tentar declarar exchanges ou filas, ela será recusada deliberadamente; o contrato
+deve ser revisado antes de ampliar `configure`.
+
+Para reaplicar explicitamente o job após alterar a topologia ou as variáveis, sem apagar dados:
+
+```bash
+docker compose up -d --build --force-recreate rabbitmq-init
+docker compose logs rabbitmq-init
+```
+
+## MinIO: Object Lock, retenção e identidades
 
 Os estágios `server` e `client` em `minio/Dockerfile` compilam, respectivamente, o MinIO e o MinIO
 Client (`mc`) a partir de releases oficiais fixadas no código-fonte. Essa compilação é necessária
@@ -185,10 +231,47 @@ porque as imagens públicas comunitárias do MinIO e do cliente não estão mais
 do servidor requer Go 1.24.2 e o do cliente requer Go 1.22; a imagem de compilação fixa Go 1.24.6,
 compatível com ambos.
 
-`minio-init` espera o MinIO ficar saudável, executa `mc mb --ignore-existing` e aplica
-explicitamente a política anônima `private` a `MINIO_EVIDENCE_BUCKET`. Como é um job com
-`restart: "no"`, ele termina após a configuração; a operação é idempotente e não remove objetos
-nem torna o bucket público.
+`minio-init` espera o MinIO ficar saudável e provisiona os dois buckets abaixo. Na criação limpa,
+`mc mb --with-lock` habilita Object Lock e versionamento; a retenção padrão GOVERNANCE de 180 dias
+é aplicada a cada nova versão. Ambos permanecem privados.
+
+| Bucket | Object Lock e versionamento | Retenção padrão | Lifecycle |
+| --- | --- | --- | --- |
+| `argos-evidence` | Habilitados | GOVERNANCE, 180 dias | Expira versão corrente aos 180 dias, versões não correntes após 1 dia de não-corrência e marcadores órfãos. |
+| `argos-relatorios` | Habilitados | GOVERNANCE, 180 dias | Igual ao bucket de evidências. |
+
+Em bucket versionado, expirar a versão corrente cria um delete marker; isso não apaga a versão
+protegida. A regra de versão não corrente em um dia permite que o scanner a remova assim que a
+retenção de 180 dias deixar de bloqueá-la. A remoção é assíncrona e pode acontecer depois da
+elegibilidade. Object Lock protege a versão, não impede que uma escrita na mesma chave crie outra
+versão: aplicações devem guardar a referência imutável, incluindo o version ID, quando necessário.
+
+| Identidade | `argos-evidence` | `argos-relatorios` |
+| --- | --- | --- |
+| API | Listar e ler objetos | Listar e ler objetos |
+| Evidências | Gravar objetos | Sem acesso |
+| Relatórios | Listar e ler objetos | Gravar objetos |
+
+Nenhuma identidade de serviço recebe exclusão, alteração de retenção, administração de bucket,
+políticas ou `s3:BypassGovernanceRetention`.
+
+### Atualização segura de bucket existente
+
+Object Lock não pode ser considerado habilitado em um bucket antigo apenas porque o comando de
+criação foi repetido. Antes de iniciar a atualização, inspecione dados e Object Lock com uma
+credencial administrativa local. Se um bucket existente não suportar lock, `minio-init` falha de
+forma explícita depois de preservá-lo; ele não remove objetos, volumes ou buckets.
+
+Em 02/12/2026, o bucket local `argos-evidence` foi inspecionado, estava vazio e foi recriado com
+Object Lock após autorização explícita. Não remova outros buckets ou volumes sem autorização.
+O job recusa aplicar lifecycle a um bucket não vazio sem as regras esperadas, pois versões antigas
+podem não estar protegidas. Inventarie e migre esses objetos com aprovação da equipe antes de
+prosseguir. Não reduza a retenção de 180 dias para testes. Após uma migração aprovada, reexecute:
+
+```bash
+docker compose up -d --build --force-recreate minio-init
+docker compose logs minio-init
+```
 
 ## Verificar saúde, consoles e persistência
 
@@ -203,15 +286,38 @@ docker compose ps -a
 docker compose exec -T postgres sh -ec 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 curl --fail "http://127.0.0.1:${MINIO_API_PORT}/minio/health/live"
 curl --fail --location "http://127.0.0.1:${KEYCLOAK_PORT}/admin/"
-docker compose run --rm --no-deps --entrypoint /bin/sh minio-init -ec 'mc alias set local http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null; mc anonymous get "local/$MINIO_EVIDENCE_BUCKET"'
+docker compose exec -T rabbitmq rabbitmqctl list_queues name durable arguments
+docker compose exec -T rabbitmq rabbitmqctl list_bindings source_name destination_name routing_key
+docker compose run --rm --no-deps --entrypoint /bin/sh minio-init -ec 'mc alias set local http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null; mc retention info "local/$MINIO_EVIDENCE_BUCKET"; mc ilm export "local/$MINIO_EVIDENCE_BUCKET"; mc anonymous get "local/$MINIO_EVIDENCE_BUCKET"'
 docker compose stop
 docker compose start
 docker compose ps -a
 ```
 
-O último comando do `mc` deve informar que o acesso do bucket é `private`. `docker compose ps -a`
-informa os healthchecks e o estado final do `minio-init`. Os consoles administrativos estão nos
-endereços da tabela anterior e usam somente as credenciais locais do `.env`.
+O comando do `mc` deve informar GOVERNANCE por 180 dias, lifecycle e acesso `private`. `docker
+compose ps -a` informa os healthchecks e o estado final dos jobs. Os consoles administrativos estão
+nos endereços da tabela anterior e usam somente as credenciais locais do `.env`.
+
+Para repetir a validação de instalação limpa sem tocar no ambiente habitual, use
+`tests/compose.t08-isolated.yaml` com um project name e uma rede que ainda não existam.
+O arquivo remove as portas publicadas; os volumes recebem o prefixo do projeto. Os exemplos
+abaixo usam somente credenciais fictícias de `.env.example` e dados sintéticos:
+
+```bash
+export ARGOS_DEV_PASSWORD=ArgosDev-2026 T08_TEST_NETWORK=argos-t08-validation
+docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f tests/compose.t08-isolated.yaml up -d --build
+docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f tests/compose.t08-isolated.yaml ps -a
+docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f tests/compose.t08-isolated.yaml run --rm --no-deps -v "$PWD/tests/t08/rabbitmq-dlq-validate.sh:/test.sh:ro" --entrypoint /bin/sh rabbitmq-init /test.sh
+docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f tests/compose.t08-isolated.yaml --profile test run --rm rabbitmq-amqp-test
+docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f tests/compose.t08-isolated.yaml run --rm --no-deps -v "$PWD/tests/t08/minio-validate.sh:/test.sh:ro" --entrypoint /bin/sh minio-init /test.sh
+docker run --rm --network argos-t08-validation --env-file .env.example -v "$PWD/tests/t08/minio-retention-denial.go:/test.go:ro" --entrypoint /bin/sh golang:1.24.6-alpine3.21 -ec 'mkdir /tmp/s3test; cd /tmp/s3test; cp /test.go main.go; go mod init argos-t08-s3 >/dev/null; go get github.com/minio/minio-go/v7@v7.0.91 >/dev/null; go run .'
+docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f tests/compose.t08-isolated.yaml stop
+```
+
+Os testes Go baixam dependências oficiais para contêineres temporários e precisam de rede.
+Preserve os volumes de teste para evidência ou remova-os apenas com autorização explícita.
+Os testes de remoção temporal precisam de observação posterior ao prazo de uma política
+descartável compatível; os comandos acima verificam configuração e proteção, não expiração real.
 
 `docker compose stop` e `docker compose start` preservam os contêineres e os volumes nomeados. Para
 remover somente contêineres e a rede, use `docker compose down`; não acrescente `--volumes`, pois

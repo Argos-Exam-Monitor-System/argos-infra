@@ -45,6 +45,33 @@ services:
     networks:
       - argos
 
+  rabbitmq-init:
+    build:
+      context: ./rabbitmq
+      target: init
+    image: argos-local-rabbitmq-init:3.13.7
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER in .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS in .env}
+      RABBITMQ_API_USER: ${RABBITMQ_API_USER:?Set RABBITMQ_API_USER in .env}
+      RABBITMQ_API_PASSWORD: ${RABBITMQ_API_PASSWORD:?Set RABBITMQ_API_PASSWORD in .env}
+      RABBITMQ_EVIDENCIAS_USER: ${RABBITMQ_EVIDENCIAS_USER:?Set RABBITMQ_EVIDENCIAS_USER in .env}
+      RABBITMQ_EVIDENCIAS_PASSWORD: ${RABBITMQ_EVIDENCIAS_PASSWORD:?Set RABBITMQ_EVIDENCIAS_PASSWORD in .env}
+      RABBITMQ_RELATORIOS_USER: ${RABBITMQ_RELATORIOS_USER:?Set RABBITMQ_RELATORIOS_USER in .env}
+      RABBITMQ_RELATORIOS_PASSWORD: ${RABBITMQ_RELATORIOS_PASSWORD:?Set RABBITMQ_RELATORIOS_PASSWORD in .env}
+    volumes:
+      - ./rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+      - ./rabbitmq/provision.sh:/usr/local/bin/provision-rabbitmq.sh:ro
+    entrypoint:
+      - /bin/sh
+      - /usr/local/bin/provision-rabbitmq.sh
+    restart: "no"
+    networks:
+      - argos
+
   minio:
     build:
       context: ./minio
@@ -84,13 +111,19 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in .env}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}
       MINIO_EVIDENCE_BUCKET: ${MINIO_EVIDENCE_BUCKET:?Set MINIO_EVIDENCE_BUCKET in .env}
+      MINIO_REPORTS_BUCKET: ${MINIO_REPORTS_BUCKET:?Set MINIO_REPORTS_BUCKET in .env}
+      MINIO_API_ACCESS_KEY: ${MINIO_API_ACCESS_KEY:?Set MINIO_API_ACCESS_KEY in .env}
+      MINIO_API_SECRET_KEY: ${MINIO_API_SECRET_KEY:?Set MINIO_API_SECRET_KEY in .env}
+      MINIO_EVIDENCIAS_ACCESS_KEY: ${MINIO_EVIDENCIAS_ACCESS_KEY:?Set MINIO_EVIDENCIAS_ACCESS_KEY in .env}
+      MINIO_EVIDENCIAS_SECRET_KEY: ${MINIO_EVIDENCIAS_SECRET_KEY:?Set MINIO_EVIDENCIAS_SECRET_KEY in .env}
+      MINIO_RELATORIOS_ACCESS_KEY: ${MINIO_RELATORIOS_ACCESS_KEY:?Set MINIO_RELATORIOS_ACCESS_KEY in .env}
+      MINIO_RELATORIOS_SECRET_KEY: ${MINIO_RELATORIOS_SECRET_KEY:?Set MINIO_RELATORIOS_SECRET_KEY in .env}
     entrypoint:
       - /bin/sh
-      - -ec
-      - |
-        mc alias set local http://minio:9000 "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}"
-        mc mb --ignore-existing "local/$${MINIO_EVIDENCE_BUCKET}"
-        mc anonymous set private "local/$${MINIO_EVIDENCE_BUCKET}"
+      - /usr/local/bin/provision-minio.sh
+    volumes:
+      - ./minio/provision.sh:/usr/local/bin/provision-minio.sh:ro
+      - ./minio/policies:/policies:ro
     restart: "no"
     networks:
       - argos
