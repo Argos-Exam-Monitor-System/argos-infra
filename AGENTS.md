@@ -1,6 +1,6 @@
 # Orientações permanentes — ARGOS Infra
 
-O ARGOS apoia o acompanhamento de avaliações presenciais, com análise humana dos alertas. Este repositório organiza a infraestrutura local dos componentes; o backend e os demais componentes ficam em repositórios próprios. A arquitetura planejada e o estado atual estão em [architecture.md](docs/reference/architecture.md). As fontes oficiais, sua versão e limitações estão em [reference](docs/reference/README.md); specs em [specs](docs/specs/README.md), template em [TEMPLATE](docs/specs/TEMPLATE.md) e decisões em [adr](docs/adr/README.md).
+O ARGOS apoia o acompanhamento de avaliações presenciais, com análise humana dos alertas. Este repositório organiza a infraestrutura local dos componentes; o backend e os demais componentes ficam em repositórios próprios. A fonte de verdade de todo o projeto (escopo, requisitos, registro de decisões, contratos comuns, arquitetura, modelo de dados e testes) está em [docs/project](docs/project/README.md) e vale sobre qualquer outro documento, issue ou cópia no Drive. Documentos internos da infraestrutura: [serviços locais](docs/infra/servicos-locais.md), specs em [specs](docs/specs/README.md), template em [TEMPLATE](docs/specs/TEMPLATE.md) e ADRs em [adr](docs/adr/README.md).
 
 Hoje há Compose com PostgreSQL, RabbitMQ, MinIO, `minio-init` e Keycloak. `compose.yaml` define serviços; `postgres/` inicializa o banco do Keycloak; `minio/` constrói servidor e cliente; `.env.example` documenta variáveis. O README descreve uso local. Não suponha que outros componentes planejados estejam provisionados.
 
@@ -8,9 +8,9 @@ Hoje há Compose com PostgreSQL, RabbitMQ, MinIO, `minio-init` e Keycloak. `comp
 
 1. Leia este arquivo; identifique a issue e sua spec `docs/specs/NNN-descricao-curta.md` e leia-a integralmente.
 2. Confirme aprovação explícita da spec antes de implementar. Se ausente, não aprovada ou bloqueada, não implemente; registre a pendência para a equipe.
-3. Consulte fontes oficiais relevantes, dependências e decisões pendentes; analise infraestrutura, serviços e arquivos afetados.
+3. Consulte `docs/project`, em especial o [registro de decisões](docs/project/decisoes.md) e os [contratos comuns](docs/project/contratos/README.md), além das dependências; analise infraestrutura, serviços e arquivos afetados.
 4. Elabore plano técnico, implemente apenas o escopo autorizado, execute verificações aplicáveis e registre comandos, resultados, evidências e limitações.
-5. Atualize o progresso da spec e prepare alterações para revisão humana. Em conflitos entre issue, spec, arquitetura e fontes oficiais, registre a divergência para a equipe; não altere requisitos ou critérios para acomodar falhas.
+5. Atualize o progresso da spec e prepare alterações para revisão humana. Em conflitos entre issue, spec e `docs/project`, vale `docs/project`; registre a divergência para a equipe e não altere requisitos ou critérios para acomodar falhas. Mudanças em `docs/project` entram por PR próprio, com revisão do Murilo.
 
 ## Infraestrutura, segurança e dados
 
