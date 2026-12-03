@@ -58,6 +58,29 @@ O `.env` é ignorado pelo Git e não deve ser versionado. Use senhas locais dife
 elas não são contas do PostgreSQL gerenciado, MinIO Cloud, Keycloak hospedado ou qualquer serviço
 externo.
 
+## Validação de infraestrutura no CI
+
+O workflow `Infra CI` executa em PRs abertos, atualizados ou reabertos para `main` e `develop`, sem filtro de caminhos. O job `validate-infrastructure` verifica os dois Compose e os objetos JSON do realm e do RabbitMQ, sem iniciar serviços. A verificação JSON é sintática e de tipo de raiz; não comprova a operação dos serviços.
+
+**Bloqueador:** `compose.sistema.yaml` ainda não existe nesta árvore. A [issue #12](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/12) descreve sua execução isolada, adotada provisoriamente abaixo; confirme a forma e as variáveis quando a entrega for integrada. Até então, essa etapa e o job falham por arquivo ausente. Não configure o check como obrigatório antes de obter uma execução verde e confirmar seu nome no GitHub.
+
+Para reproduzir na raiz, instale Docker Compose v2 e jq. `.env.example` contém valores fictícios para PostgreSQL, Keycloak, RabbitMQ e MinIO (incluindo identidades de serviço); `ARGOS_DEV_PASSWORD=ci-only-fake-password` preenche o único exemplo vazio. O ambiente isolado evita que variáveis do shell ou o `.env` local interfiram:
+
+```bash
+docker compose version
+jq --version
+env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=ci-only-fake-password docker compose --env-file .env.example -f compose.yaml config --quiet
+jq -se 'length == 1 and (.[0] | type == "object")' keycloak/realm-argos.json > /dev/null
+jq -se 'length == 1 and (.[0] | type == "object")' rabbitmq/definitions.json > /dev/null
+env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=ci-only-fake-password docker compose --env-file .env.example -f compose.sistema.yaml config --quiet
+```
+
+Para verificar falhas, use cópias em um diretório temporário: insira `services: [invalid` em uma cópia de um Compose e passe seu caminho com `-f`; insira `{ invalid json` em uma cópia de cada JSON e passe seu caminho ao mesmo comando `jq`. Ambos devem retornar código diferente de zero (`echo $?`). Para testar ausência, passe um caminho inexistente; para testar variável ausente, crie uma cópia temporária de `.env.example`, deixe `POSTGRES_PASSWORD=` e use-a em `--env-file` com o mesmo ambiente isolado. Preserve os originais. O teste de uma cópia real de `compose.sistema.yaml` aguarda a entrega do arquivo.
+
+No GitHub, após entregar o arquivo e obter um PR válido com CI verde, crie um PR de teste separado para `develop` (e repita para `main` se necessário), introduza YAML inválido em um Compose e confirme no Actions que a etapa falha. Com o check obrigatório configurado, verifique que o GitHub impede o merge; corrija o YAML e confirme nova execução verde. Não integre a alteração inválida.
+
+O check esperado é `validate-infrastructure` (workflow `Infra CI`); confirme o nome efetivamente apresentado após a primeira execução. Um responsável com acesso administrativo deve editar os Rulesets existentes em **Settings → Rules → Rulesets**, para `main` e `develop`, habilitar **Require status checks to pass**, selecionar o check confirmado e salvar. Preserve PR obrigatório, uma aprovação de outra pessoa, proibição de push direto e de force-push, e confira regras de bypass. Essa alteração administrativa e o teste remoto são pendências humanas.
+
 ## Endereços locais e consoles
 
 | Serviço | Endereço | Autenticação |

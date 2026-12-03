@@ -362,23 +362,23 @@ O teste remoto com YAML inválido deverá ser realizado em um PR de teste contro
 
 ## 9. Plano de implementação
 
-- [ ] Ler AGENTS.md.
-- [ ] Conferir a descrição original da issue #16.
-- [ ] Verificar a entrega da issue #7.
+- [x] Ler AGENTS.md.
+- [x] Conferir a descrição original da issue #16.
+- [x] Verificar a entrega da issue #7.
 - [ ] Inspecionar os dois arquivos Compose.
-- [ ] Inspecionar os arquivos JSON.
-- [ ] Identificar variáveis de ambiente obrigatórias.
-- [ ] Inspecionar workflows existentes.
-- [ ] Criar ou adaptar o workflow.
-- [ ] Configurar ambiente fictício de validação.
-- [ ] Implementar validação do Compose principal.
-- [ ] Implementar validação do Compose do sistema.
-- [ ] Implementar validação JSON do Keycloak.
-- [ ] Implementar validação JSON do RabbitMQ.
+- [x] Inspecionar os arquivos JSON.
+- [x] Identificar variáveis de ambiente obrigatórias.
+- [x] Inspecionar workflows existentes.
+- [x] Criar ou adaptar o workflow.
+- [x] Configurar ambiente fictício de validação.
+- [x] Implementar validação do Compose principal.
+- [x] Implementar validação do Compose do sistema.
+- [x] Implementar validação JSON do Keycloak.
+- [x] Implementar validação JSON do RabbitMQ.
 - [ ] Executar testes positivos locais.
-- [ ] Executar testes negativos locais.
-- [ ] Atualizar README.
-- [ ] Registrar resultados na SPEC-016.
+- [x] Executar testes negativos locais.
+- [x] Atualizar README.
+- [x] Registrar resultados na SPEC-016.
 - [ ] Abrir PR para develop.
 - [ ] Confirmar execução remota do CI.
 - [ ] Configurar status check obrigatório.
@@ -406,35 +406,47 @@ Não inventar o estado dessas entregas.
 
 ## 11. Registro de implementação e validação
 
+Consulta em 03/12/2026: issue #16 aberta, escopo original integralmente mapeado; #7 fechada; consulta de leitura encontrou o Ruleset ativo `protect-main-and-develop` para ambas as branches, com PR, uma aprovação, bloqueio de force-push e sem bypass ou status check obrigatório. O bloqueio efetivo de push e merge não foi testado. A #12 está aberta e descreve execução independente de `compose.sistema.yaml`; o arquivo está ausente e sua forma final e variáveis precisam ser confirmadas na entrega. O realm (#6 fechada) e as definições (#11 aberta) estão presentes. Nenhum workflow anterior foi encontrado. A ausência do Compose do sistema bloqueia um CI verde e o atendimento integral dos critérios.
+
+Plano: validar ferramentas e Compose principal, verificar ambos JSONs e finalmente validar o Compose do sistema conforme o comando independente documentado na #12. Usar `.env.example` e `ARGOS_DEV_PASSWORD=ci-only-fake-password` em ambiente isolado; rever as variáveis quando #12 for integrada. Todas as etapas obrigatórias propagam erros.
+
 | Item | Valor |
 |---|---|
-| Workflow | A definir |
-| Nome do job | A definir |
-| Status check | A confirmar no GitHub |
-| Runner | A definir |
-| Versão Docker Compose | A verificar |
-| Validador JSON | A definir |
+| Workflow | `.github/workflows/infra-ci.yml` — Infra CI |
+| Nome do job | `validate-infrastructure` |
+| Status check | `validate-infrastructure` esperado; confirmar no GitHub |
+| Runner | `ubuntu-latest` |
+| Ferramentas locais | Docker Compose v5.5.1; jq 1.8.1 |
 
 ### Resultados
 
-Registrar individualmente VT-001 a VT-015, incluindo comando, resultado esperado, resultado observado, evidência e status.
+Executados localmente em 03/12/2026. Os comandos positivos são os do README. Negativos usaram diretório temporário e retornos conferidos; arquivos originais foram preservados. `docker compose` recebeu `--env-file .env.example` e ambiente isolado; `jq -se` exige exatamente um objeto JSON.
 
-Status permitidos:
-
-- PASS
-- FAIL
-- BLOCKED
-- A EXECUTAR
-
-Não registrar PASS para testes remotos não realizados.
+| ID | Comando ou evidência | Resultado observado | Status |
+|---|---|---|---|
+| VT-001 | `docker compose ... -f compose.yaml config --quiet` | saída 0 | PASS |
+| VT-002 | `docker compose ... -f compose.sistema.yaml config --quiet` | saída 1: arquivo ausente | BLOCKED |
+| VT-003 | `jq -se 'length == 1 and (.[0] | type == "object")' keycloak/realm-argos.json` | saída 0 | PASS |
+| VT-004 | mesmo jq em `rabbitmq/definitions.json` | saída 0 | PASS |
+| VT-005 | Compose com YAML inválido temporário em `-f` | saída 1 | PASS |
+| VT-006 | YAML inválido temporário nomeado `compose.sistema.yaml` em `-f` | saída 1; não é cópia do arquivo real ausente | PASS |
+| VT-007 | jq em JSON inválido temporário | saída 5; raiz array também recusada (1) | PASS |
+| VT-008 | jq em JSON inválido temporário | saída 5; raiz array também recusada (1) | PASS |
+| VT-009 | Compose principal com cópia de `.env.example` e `POSTGRES_PASSWORD=` | saída 1, variável obrigatória ausente | PASS |
+| VT-010 | caminhos inexistentes para cada Compose e JSON | Compose saída 1; jq saída 2 | PASS |
+| VT-011 | PR com arquivos válidos no GitHub | arquivo do sistema ausente; execução remota não realizada | BLOCKED |
+| VT-012 | PR com YAML inválido no GitHub | execução remota não realizada | A EXECUTAR |
+| VT-013 | tentativa de merge com check obrigatório | requer Ruleset e execução remota | A EXECUTAR |
+| VT-014 | correção de PR de teste | execução remota não realizada | A EXECUTAR |
+| VT-015 | inspeção do workflow e `.env.example` | exemplos fictícios e senha fictícia; sem secrets no workflow | PASS |
 
 ### Arquivos modificados
 
-A preencher durante a implementação.
+`.github/workflows/infra-ci.yml`, `README.md`, `docs/specs/016-validacao-compose-ci.md` e `docs/specs/README.md`.
 
 ### Pendências
 
-A preencher durante a implementação.
+Integrar o Compose do sistema da #12, confirmar composição e valores fictícios necessários e repetir VT-002 e VT-006 com cópia real. Abrir PR, confirmar ferramentas e status check no runner, executar os testes remotos, configurar Rulesets por responsável humano, revisar e integrar. O workflow falhará enquanto o arquivo obrigatório estiver ausente. O bloqueio efetivo de push e merge ainda precisa de verificação remota.
 
 ## 12. Definition of Done
 

@@ -1,0 +1,29 @@
+name: Infra CI
+
+on:
+  pull_request:
+    branches: [main, develop]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  validate-infrastructure:
+    name: validate-infrastructure
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Verificar ferramentas
+        run: |
+          docker compose version
+          jq --version
+      - name: Validar compose.yaml
+        run: env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=ci-only-fake-password docker compose --env-file .env.example -f compose.yaml config --quiet
+      - name: Validar realm do Keycloak
+        run: jq -se 'length == 1 and (.[0] | type == "object")' keycloak/realm-argos.json > /dev/null
+      - name: Validar definições do RabbitMQ
+        run: jq -se 'length == 1 and (.[0] | type == "object")' rabbitmq/definitions.json > /dev/null
+      - name: Validar compose.sistema.yaml
+        run: env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=ci-only-fake-password docker compose --env-file .env.example -f compose.sistema.yaml config --quiet
