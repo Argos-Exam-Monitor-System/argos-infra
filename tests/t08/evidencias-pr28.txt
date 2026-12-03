@@ -1,0 +1,194 @@
+T08 / PR #28 — excertos de saídas finais em 03/12/2026
+Dados sintéticos, sem credenciais. Suítes finais concluídas com exit 0.
+
+[AMQP retries e permissões]
+PASS: api.eventos.processar attempt=1 x-delivery-count=0 raw=<nil>
+PASS: api.eventos.processar attempt=2 x-delivery-count=1 raw=1
+PASS: api.eventos.processar attempt=3 x-delivery-count=2 raw=2
+PASS: api.eventos.processar -> api.eventos.processar.dlq x-death.reason=delivery_limit
+PASS: api.eventos.processar exactly 3 attempts, no fourth delivery or incorrect DLQ
+PASS: api.eventos.processar -> api.eventos.processar.dlq x-death.reason=rejected
+PASS: api.eventos.processar ack at attempt 1, no dead letter
+PASS: api.eventos.processar ack at attempt 2, no dead letter
+PASS: api.eventos.processar ack at attempt 3, no dead letter
+PASS: api.evidencias.recebidas attempt=1 x-delivery-count=0 raw=<nil>
+PASS: api.evidencias.recebidas attempt=2 x-delivery-count=1 raw=1
+PASS: api.evidencias.recebidas attempt=3 x-delivery-count=2 raw=2
+PASS: api.evidencias.recebidas -> api.evidencias.recebidas.dlq x-death.reason=delivery_limit
+PASS: api.evidencias.recebidas exactly 3 attempts, no fourth delivery or incorrect DLQ
+PASS: api.evidencias.recebidas -> api.evidencias.recebidas.dlq x-death.reason=rejected
+PASS: api.evidencias.recebidas ack at attempt 1, no dead letter
+PASS: api.evidencias.recebidas ack at attempt 2, no dead letter
+PASS: api.evidencias.recebidas ack at attempt 3, no dead letter
+PASS: api.relatorios.gerar attempt=1 x-delivery-count=0 raw=<nil>
+PASS: api.relatorios.gerar attempt=2 x-delivery-count=1 raw=1
+PASS: api.relatorios.gerar attempt=3 x-delivery-count=2 raw=2
+PASS: api.relatorios.gerar -> api.relatorios.gerar.dlq x-death.reason=delivery_limit
+PASS: api.relatorios.gerar exactly 3 attempts, no fourth delivery or incorrect DLQ
+PASS: api.relatorios.gerar -> api.relatorios.gerar.dlq x-death.reason=rejected
+PASS: api.relatorios.gerar ack at attempt 1, no dead letter
+PASS: api.relatorios.gerar ack at attempt 2, no dead letter
+PASS: api.relatorios.gerar ack at attempt 3, no dead letter
+PASS: api.relatorios.concluidos attempt=1 x-delivery-count=0 raw=<nil>
+PASS: api.relatorios.concluidos attempt=2 x-delivery-count=1 raw=1
+PASS: api.relatorios.concluidos attempt=3 x-delivery-count=2 raw=2
+PASS: api.relatorios.concluidos -> api.relatorios.concluidos.dlq x-death.reason=delivery_limit
+PASS: api.relatorios.concluidos exactly 3 attempts, no fourth delivery or incorrect DLQ
+PASS: api.relatorios.concluidos -> api.relatorios.concluidos.dlq x-death.reason=rejected
+PASS: api.relatorios.concluidos ack at attempt 1, no dead letter
+PASS: api.relatorios.concluidos ack at attempt 2, no dead letter
+PASS: api.relatorios.concluidos ack at attempt 3, no dead letter
+PASS: t08.delivery-limit-3 -> t08.delivery-limit-3.dlq x-death.reason=delivery_limit
+PASS: comparison delivery-limit=3 produced 4 attempts (0,1,2,3); production uses 2
+PASS: api publishes its events
+PASS: api publishes report requests
+PASS: api consumes events
+PASS: api consumes evidence notices
+PASS: api consumes report completions
+PASS: api cannot publish evidence notices
+PASS: api cannot consume report requests
+PASS: api cannot declare queues
+PASS: evidence service publishes notices
+PASS: evidence service cannot publish API events
+PASS: evidence service cannot consume notices
+PASS: reports service publishes completions
+PASS: reports service consumes requests
+PASS: reports service cannot republish report requests
+PASS: reports service cannot publish events
+PASS: reports service cannot consume evidence notices
+
+[Persistência antes do restart]
+PASS: restart persistence phase seed
+
+[Persistência depois do restart]
+PASS: restart persistence phase verify
+
+[Topologia e regressão DLQs]
+PASS: runtime Quorum/Classic types, delivery-limit=2, durability, exclusivity, exchanges and bindings
+PASS: api.eventos.processar -> api.eventos.processar.dlq (1 message(s))
+PASS: api.evidencias.recebidas -> api.evidencias.recebidas.dlq (1 message(s))
+PASS: api.relatorios.gerar -> api.relatorios.gerar.dlq (1 message(s))
+PASS: api.relatorios.concluidos -> api.relatorios.concluidos.dlq (1 message(s))
+
+[Classic e importação incompatível]
+Observed: raw Quorum definitions import over Classic returned HTTP 204
+PASS: Classic conflict refused before identity changes; all eight queues and synthetic persistent message preserved
+
+[MinIO prefixos e regressão]
+PASS: argos-evidence has private Object Lock, retention, versioning, and lifecycle configuration
+PASS: argos-relatorios has private Object Lock, retention, versioning, and lifecycle configuration
+PASS: new evidence version inherited GOVERNANCE retention
+PASS: MinIO positive permission matrix
+PASS: Evidence service writing outside sessoes/: evidencia.png was denied
+PASS: Evidence service writing outside sessoes/: outros/evidencia.png was denied
+PASS: Evidence service writing outside sessoes/: sessoes-invalido/evidencia.png was denied
+PASS: Reports service writing outside relatorios/: teste.pdf was denied
+PASS: Reports service writing outside relatorios/: outros/teste.pdf was denied
+PASS: Reports service writing outside relatorios/: relatorios-invalido/teste.pdf was denied
+PASS: Evidence service writing reports was denied
+PASS: Reports service writing evidence was denied
+PASS: API writing evidence was denied
+PASS: API writing reports was denied
+PASS: reading evidence/argos-evidence/sessoes/teste/evidencia.png was denied with 403
+PASS: reading reports/argos-relatorios/relatorios/teste.pdf was denied with 403
+PASS: Evidence service deleting evidence was denied
+PASS: Reports service deleting reports was denied
+PASS: API deleting evidence was denied
+PASS: API deleting reports was denied
+PASS: anonymous object access denied: argos-evidence/sessoes/teste/evidencia.png
+PASS: anonymous object access denied: argos-relatorios/relatorios/teste.pdf
+PASS: evidence retention command denied at bucket lock check (403); PutObjectRetention not reached
+PASS: Root deleting a protected version without bypass was denied
+PASS: Root deleting a protected report version without bypass was denied
+PASS: protected versions were not deleted; a new version and a delete marker were handled separately
+
+[MinIO migração de políticas]
+PASS: exact legacy policies narrowed; preexisting object/version preserved
+PASS: provisioning refused differs from both approved versions
+PASS: provisioning refused has other policies or groups
+PASS: provisioning refused has other policies or groups
+PASS: provisioning repeated without lifecycle duplication
+
+[Go vet e S3 direto final]
+PASS: go vet AMQP
+PASS: go vet S3
+PASS: API PutObjectRetention returned AccessDenied
+PASS: Evidencias PutObjectRetention returned AccessDenied
+PASS: Relatorios PutObjectRetention returned AccessDenied
+PASS: API retention argos-evidence AccessDenied
+PASS: API bypass delete version argos-evidence AccessDenied
+PASS: API delete version argos-evidence AccessDenied
+PASS: API bucket policy administration argos-evidence AccessDenied
+PASS: Evidencias retention argos-evidence AccessDenied
+PASS: Evidencias bypass delete version argos-evidence AccessDenied
+PASS: Evidencias delete version argos-evidence AccessDenied
+PASS: Evidencias bucket policy administration argos-evidence AccessDenied
+PASS: Relatorios retention argos-evidence AccessDenied
+PASS: Relatorios bypass delete version argos-evidence AccessDenied
+PASS: Relatorios delete version argos-evidence AccessDenied
+PASS: Relatorios bucket policy administration argos-evidence AccessDenied
+PASS: API retention argos-relatorios AccessDenied
+PASS: API bypass delete version argos-relatorios AccessDenied
+PASS: API delete version argos-relatorios AccessDenied
+PASS: API bucket policy administration argos-relatorios AccessDenied
+PASS: Evidencias retention argos-relatorios AccessDenied
+PASS: Evidencias bypass delete version argos-relatorios AccessDenied
+PASS: Evidencias delete version argos-relatorios AccessDenied
+PASS: Evidencias bucket policy administration argos-relatorios AccessDenied
+PASS: Relatorios retention argos-relatorios AccessDenied
+PASS: Relatorios bypass delete version argos-relatorios AccessDenied
+PASS: Relatorios delete version argos-relatorios AccessDenied
+PASS: Relatorios bucket policy administration argos-relatorios AccessDenied
+PASS: Evidencias multipart list (not granted) AccessDenied
+PASS: Evidencias multipart abort (not granted) AccessDenied
+PASS: Evidencias multipart create/put/complete inside prefix, GOVERNANCE 180d
+PASS: Evidencias multipart initiate multipart-root AccessDenied
+PASS: Evidencias multipart put part multipart-root AccessDenied
+PASS: Evidencias multipart complete multipart-root AccessDenied
+PASS: Evidencias multipart list multipart-root AccessDenied
+PASS: Evidencias multipart abort multipart-root AccessDenied
+PASS: Evidencias multipart initiate outros/multipart AccessDenied
+PASS: Evidencias multipart put part outros/multipart AccessDenied
+PASS: Evidencias multipart complete outros/multipart AccessDenied
+PASS: Evidencias multipart list outros/multipart AccessDenied
+PASS: Evidencias multipart abort outros/multipart AccessDenied
+PASS: Evidencias multipart initiate sessoes-invalido/multipart AccessDenied
+PASS: Evidencias multipart put part sessoes-invalido/multipart AccessDenied
+PASS: Evidencias multipart complete sessoes-invalido/multipart AccessDenied
+PASS: Evidencias multipart list sessoes-invalido/multipart AccessDenied
+PASS: Evidencias multipart abort sessoes-invalido/multipart AccessDenied
+PASS: Relatorios multipart list (not granted) AccessDenied
+PASS: Relatorios multipart abort (not granted) AccessDenied
+PASS: Relatorios multipart create/put/complete inside prefix, GOVERNANCE 180d
+PASS: Relatorios multipart initiate multipart-root AccessDenied
+PASS: Relatorios multipart put part multipart-root AccessDenied
+PASS: Relatorios multipart complete multipart-root AccessDenied
+PASS: Relatorios multipart list multipart-root AccessDenied
+PASS: Relatorios multipart abort multipart-root AccessDenied
+PASS: Relatorios multipart initiate outros/multipart AccessDenied
+PASS: Relatorios multipart put part outros/multipart AccessDenied
+PASS: Relatorios multipart complete outros/multipart AccessDenied
+PASS: Relatorios multipart list outros/multipart AccessDenied
+PASS: Relatorios multipart abort outros/multipart AccessDenied
+PASS: Relatorios multipart initiate relatorios-invalido/multipart AccessDenied
+PASS: Relatorios multipart put part relatorios-invalido/multipart AccessDenied
+PASS: Relatorios multipart complete relatorios-invalido/multipart AccessDenied
+PASS: Relatorios multipart list relatorios-invalido/multipart AccessDenied
+PASS: Relatorios multipart abort relatorios-invalido/multipart AccessDenied
+
+[RabbitMQ reinit]
+RabbitMQ topology and least-privilege service identities provisioned.
+
+[Saúde após restart]
+/argos-t08-pr28-20261203-postgres-1 healthy
+/argos-t08-pr28-20261203-rabbitmq-1 healthy
+/argos-t08-pr28-20261203-minio-1 healthy
+/argos-t08-pr28-20261203-keycloak-1 healthy
+
+[Permissões runtime RabbitMQ]
+Listing permissions for vhost "/" ...
+user	configure	write	read
+argos-api	^$	^argos\.api$	^(api\.eventos\.processar|api\.evidencias\.recebidas|api\.relatorios\.concluidos)$
+argos-evidencias	^$	^argos\.evidencias$	^$
+argos-relatorios	^$	^argos\.relatorios$	^api\.relatorios\.gerar$
+argos	.*	.*	.*

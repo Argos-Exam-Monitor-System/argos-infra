@@ -15,7 +15,9 @@
       "auto_delete": false,
       "arguments": {
         "x-dead-letter-exchange": "argos.dlx",
-        "x-dead-letter-routing-key": "api.eventos.processar.dlq"
+        "x-dead-letter-routing-key": "api.eventos.processar.dlq",
+        "x-queue-type": "quorum",
+        "x-delivery-limit": 2
       }
     },
     {
@@ -25,7 +27,9 @@
       "auto_delete": false,
       "arguments": {
         "x-dead-letter-exchange": "argos.dlx",
-        "x-dead-letter-routing-key": "api.evidencias.recebidas.dlq"
+        "x-dead-letter-routing-key": "api.evidencias.recebidas.dlq",
+        "x-queue-type": "quorum",
+        "x-delivery-limit": 2
       }
     },
     {
@@ -35,7 +39,9 @@
       "auto_delete": false,
       "arguments": {
         "x-dead-letter-exchange": "argos.dlx",
-        "x-dead-letter-routing-key": "api.relatorios.gerar.dlq"
+        "x-dead-letter-routing-key": "api.relatorios.gerar.dlq",
+        "x-queue-type": "quorum",
+        "x-delivery-limit": 2
       }
     },
     {
@@ -45,7 +51,9 @@
       "auto_delete": false,
       "arguments": {
         "x-dead-letter-exchange": "argos.dlx",
-        "x-dead-letter-routing-key": "api.relatorios.concluidos.dlq"
+        "x-dead-letter-routing-key": "api.relatorios.concluidos.dlq",
+        "x-queue-type": "quorum",
+        "x-delivery-limit": 2
       }
     },
     {

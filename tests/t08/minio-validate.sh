@@ -5,8 +5,8 @@ set -eu
 readonly endpoint='http://minio:9000'
 readonly evidence_bucket='argos-evidence'
 readonly reports_bucket='argos-relatorios'
-readonly evidence_key='t08/evidence.txt'
-readonly report_key='t08/report.txt'
+readonly evidence_key='sessoes/teste/evidencia.png'
+readonly report_key='relatorios/teste.pdf'
 
 fail() {
   echo "FAIL: $*" >&2
@@ -74,14 +74,23 @@ report_version="$(printf '%s' "$report_metadata" | jq -r '.versionID // empty')"
 test -n "$report_version" || fail 'uploaded report did not expose a version ID'
 printf 'PASS: MinIO positive permission matrix\n'
 
+for key in evidencia.png outros/evidencia.png sessoes-invalido/evidencia.png; do
+  expect_denied "Evidence service writing outside sessoes/: $key" \
+    mc cp /tmp/t08-evidence-v1.txt "evidence/$evidence_bucket/$key"
+done
+for key in teste.pdf outros/teste.pdf relatorios-invalido/teste.pdf; do
+  expect_denied "Reports service writing outside relatorios/: $key" \
+    mc cp /tmp/t08-report.txt "reports/$reports_bucket/$key"
+done
+
 expect_denied 'Evidence service writing reports' \
-  mc cp /tmp/t08-report.txt "evidence/$reports_bucket/t08/forbidden.txt"
+  mc cp /tmp/t08-report.txt "evidence/$reports_bucket/relatorios/forbidden.txt"
 expect_denied 'Reports service writing evidence' \
-  mc cp /tmp/t08-evidence-v1.txt "reports/$evidence_bucket/t08/forbidden.txt"
+  mc cp /tmp/t08-evidence-v1.txt "reports/$evidence_bucket/sessoes/forbidden.txt"
 expect_denied 'API writing evidence' \
-  mc cp /tmp/t08-evidence-v1.txt "api/$evidence_bucket/t08/forbidden.txt"
+  mc cp /tmp/t08-evidence-v1.txt "api/$evidence_bucket/sessoes/forbidden.txt"
 expect_denied 'API writing reports' \
-  mc cp /tmp/t08-report.txt "api/$reports_bucket/t08/forbidden.txt"
+  mc cp /tmp/t08-report.txt "api/$reports_bucket/relatorios/forbidden.txt"
 for source in "evidence/$evidence_bucket/$evidence_key" "reports/$reports_bucket/$report_key"; do
   # mc may mask HEAD's 403 as "Unable to guess the type of copy operation".
   if mc --debug cp "$source" /tmp/t08-forbidden-read.txt 2>&1 | grep -Fq 'HTTP/1.1 403 Forbidden'; then
@@ -96,6 +105,14 @@ expect_denied 'Reports service deleting reports' \
   mc rm "reports/$reports_bucket/$report_key"
 expect_denied 'API deleting evidence' \
   mc rm "api/$evidence_bucket/$evidence_key"
+expect_denied 'API deleting reports' \
+  mc rm "api/$reports_bucket/$report_key"
+for target in "$evidence_bucket/$evidence_key" "$reports_bucket/$report_key"; do
+  if wget -q -O /dev/null "$endpoint/$target" 2>/dev/null; then
+    fail "$target unexpectedly allowed anonymous object access"
+  fi
+  printf 'PASS: anonymous object access denied: %s\n' "$target"
+done
 # mc performs a bucket lock check first and masks its 403 as "does not support
 # locking". Check the HTTP response without retaining the debug credentials.
 if mc --debug retention set governance 1d "evidence/$evidence_bucket/$evidence_key" --version-id "$first_version" 2>&1 |

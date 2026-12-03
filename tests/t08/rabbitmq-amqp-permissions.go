@@ -107,6 +107,10 @@ func run(operation operation) error {
 }
 
 func main() {
+	runQuorumTests()
+	if os.Getenv("T08_RABBITMQ_PHASE") != "" {
+		return
+	}
 	apiUser, apiPassword := os.Getenv("RABBITMQ_API_USER"), os.Getenv("RABBITMQ_API_PASSWORD")
 	evidenceUser, evidencePassword := os.Getenv("RABBITMQ_EVIDENCIAS_USER"), os.Getenv("RABBITMQ_EVIDENCIAS_PASSWORD")
 	reportUser, reportPassword := os.Getenv("RABBITMQ_RELATORIOS_USER"), os.Getenv("RABBITMQ_RELATORIOS_PASSWORD")
@@ -125,6 +129,7 @@ func main() {
 		{"evidence service cannot consume notices", evidenceUser, evidencePassword, false, get("api.evidencias.recebidas")},
 		{"reports service publishes completions", reportUser, reportPassword, true, publish("argos.relatorios", "api.relatorios.concluidos")},
 		{"reports service consumes requests", reportUser, reportPassword, true, get("api.relatorios.gerar")},
+		{"reports service cannot republish report requests", reportUser, reportPassword, false, publish("argos.api", "api.relatorios.gerar")},
 		{"reports service cannot publish events", reportUser, reportPassword, false, publish("argos.api", "api.eventos.processar")},
 		{"reports service cannot consume evidence notices", reportUser, reportPassword, false, get("api.evidencias.recebidas")},
 	}
@@ -136,4 +141,5 @@ func main() {
 		}
 		fmt.Printf("PASS: %s\n", operation.name)
 	}
+	drainPermissionFixtures()
 }

@@ -9,6 +9,20 @@ api() {
   curl --fail --silent --show-error --user "$admin_auth" "$@"
 }
 
+# Validate actual topology, including immutable type and bindings, before traffic.
+api "${base}/definitions" >/tmp/t08-actual-definitions.json
+api "${base}/queues/%2F" >/tmp/t08-actual-queues.json
+jq -ne --slurpfile expected /etc/rabbitmq/definitions.json \
+ --slurpfile actual /tmp/t08-actual-definitions.json --slurpfile queues /tmp/t08-actual-queues.json '
+ all($expected[0].queues[]; . as $q |
+  any($queues[0][]; .name == $q.name and .durable and (.auto_delete|not) and (.exclusive|not) and
+   .type == ($q.arguments["x-queue-type"] // "classic") and .arguments == $q.arguments)) and
+ all($expected[0].bindings[]; . as $b | any($actual[0].bindings[]; . == $b)) and
+ all($expected[0].exchanges[]; . as $e | any($actual[0].exchanges[];
+  .name == $e.name and .type == $e.type and .durable == $e.durable and .internal == $e.internal))
+' >/dev/null
+printf 'PASS: runtime Quorum/Classic types, delivery-limit=2, durability, exclusivity, exchanges and bindings\n'
+
 exchange_for() {
   case "$1" in
     api.eventos.processar|api.relatorios.gerar) printf '%s' 'argos.api' ;;

@@ -16,7 +16,7 @@
         "s3:PutObject"
       ],
       "Resource": [
-        "arn:aws:s3:::argos-evidence/*"
+        "arn:aws:s3:::argos-evidence/sessoes/*"
       ]
     }
   ]

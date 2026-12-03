@@ -9,7 +9,7 @@
 | Tarefa | T08 |
 | Tipo | Feature |
 | Status | EM TESTES |
-| Versão | 1.0 |
+| Versão | 1.1 |
 | Responsável | @vix-git |
 | Sprint | Sprint 5 |
 | Estimativa | 3 SP |
@@ -92,7 +92,7 @@ Disponibilizar a infraestrutura de mensageria e armazenamento do ARGOS com:
 - Exclusão não autorizada de dados existentes.
 - Criação de funcionalidades não solicitadas pela issue.
 
-A configuração da topologia de falhas faz parte desta entrega. A implementação das tentativas de processamento nos consumidores deverá ser tratada nas respectivas tarefas, conforme os contratos aprovados.
+A configuração da topologia de falhas faz parte desta entrega. A contagem e o limite das reentregas são do broker Quorum. O processamento real e a publicação de `failed` pelos consumidores continuam nas respectivas tarefas, conforme os contratos aprovados.
 
 ## 5. Rastreabilidade
 
@@ -120,7 +120,7 @@ As associações complementares representam cobertura de infraestrutura, não at
 | EVD-017 | Imutabilidade e retenção | Proteção da versão do objeto durante a retenção |
 | NFR-25 | Imutabilidade | Verificação da proteção de evidências e relatórios |
 | NFR-32 | Retenção | Configuração e validação do ciclo de vida no MinIO |
-| MQ-009 | Falha repetida de processamento | Topologia de encaminhamento para DLQ |
+| MQ-009 | Falha repetida de processamento | Broker: três tentativas e DLQ; consumidor real/failed pendentes |
 
 Os resultados deverão ser registrados para o Relatório de Resumo de Teste (T42).
 
@@ -181,7 +181,8 @@ Criar exatamente as filas principais solicitadas:
 - `api.relatorios.gerar`
 - `api.relatorios.concluidos`
 
-As filas deverão ser duráveis.
+As filas deverão ser Quorum (`x-queue-type: quorum`), duráveis, não exclusivas e sem auto-delete.
+O limite e o contrato de tentativas são detalhados na revisão 1.1 (seção 12.1).
 
 Preservar os nomes oficiais e os contratos existentes.
 
@@ -352,8 +353,8 @@ Configurar as seguintes permissões funcionais:
 | Serviço | argos-evidence | argos-relatorios |
 |---|---|---|
 | API | Leitura | Leitura |
-| Evidências | Escrita | Sem acesso |
-| Relatórios | Leitura | Escrita |
+| Evidências | Escrita somente `sessoes/*` | Sem acesso |
+| Relatórios | Leitura | Escrita somente `relatorios/*` |
 
 Não conceder permissões de exclusão, alteração de retenção, alteração de políticas ou administração dos buckets aos serviços.
 
@@ -672,7 +673,7 @@ A existência de uma regra de lifecycle não comprova que a remoção temporal j
 - [x] Validar operações não autorizadas.
 - [x] Validar reinicialização e idempotência.
 - [x] Executar regressão da infraestrutura.
-- [ ] Executar verificações de qualidade.
+- [x] Executar verificações locais de qualidade (JSON, Compose, shell, go vet e diff); CI T40 pendente.
 
 ### Etapa 5 — Documentação
 
@@ -686,7 +687,7 @@ A existência de uma regra de lifecycle não comprova que a remoção temporal j
 
 ### Etapa 6 — Revisão
 
-- [ ] Abrir PR para develop.
+- [x] PR #28 aberto para develop (alterações solicitadas na revisão).
 - [ ] Confirmar aprovação do CI.
 - [ ] Obter revisão de outro integrante.
 - [ ] Integrar ao develop.
@@ -818,6 +819,102 @@ na saída da sessão. A credencial não foi registrada no Git; recomenda-se sua 
 Expiração temporal, contratos finais de integração, CI T40, Plano v5.5, revisão e merge
 seguem pendentes. O job altera usuários nomeados: confira
 colisões e permissões preexistentes antes de aplicá-lo em ambiente compartilhado.
+
+## 12.1 Revisão do PR #28 — versão 1.1
+
+Origem: [revisão de 03/12/2026](https://github.com/Argos-Exam-Monitor-System/argos-infra/pull/28#pullrequestreview-6173911400).
+A solicitação explícita desta revisão autoriza as mudanças abaixo. Os resultados da seção 12
+são históricos da versão 1.0; não comprovam os novos critérios.
+
+### Requisitos adicionais aprovados
+
+- RT-17: as quatro filas principais serão Quorum, duráveis, não exclusivas e sem auto-delete;
+  DLQs continuam Classic. Preservar vhost `/`, exchanges, nomes, bindings e permissões mínimas.
+- RT-18: três tentativas totais, com `x-delivery-limit: 2` (candidato inicial confirmado experimentalmente). Validado em AMQP real (resultados abaixo); preservar teste
+  no RabbitMQ 3.13.7 a sequência inicial ausente/zero, 1 e 2, três falhas com requeue,
+  DLQ correspondente com motivo `delivery_limit` e ausência de quarta entrega. Comparar limite 3
+  em fila descartável para demonstrar a diferença, sem atualizar RabbitMQ.
+- RT-19: ack manual após sucesso; falha recuperável usa nack/reject com requeue; rejeição
+  definitiva sem requeue envia imediatamente à DLQ. O broker mantém `x-delivery-count`;
+  ausência significa zero. A última tentativa tem contador 2, se confirmado o candidato.
+  Retornos por perda de conexão também podem incrementar o contador; ele mede reentregas,
+  não atesta a execução de regras de negócio.
+- RT-20: Relatórios deverá, na última falha, publicar `failed` em `api.relatorios.concluidos`
+  pelo contrato oficial e devolver a original com requeue para o broker enviá-la à DLQ.
+  A implementação futura deverá tratar publisher confirms, falhas de publicação e idempotência.
+  Não receberá permissão para republicar em `api.relatorios.gerar`. Não implementar consumidor
+  nesta issue nem declarar validada a publicação real de `failed`.
+- RT-21: explicitar dead-lettering padrão at-most-once: o encaminhamento observado em condições
+  normais não garante entrega em falhas do broker/destino. Não prometer exactly-once.
+  A alternativa at-least-once em 3.13 exige estratégia explícita, overflow reject-publish,
+  DLX e feature flag stream_queue; altera uso de recursos e permite duplicatas. Não adotada
+  nesta revisão para preservar a estratégia existente. Nó único não oferece HA entre servidores.
+- RT-22: Evidências escreve só em `arn:aws:s3:::argos-evidence/sessoes/*`; Relatórios só em
+  `arn:aws:s3:::argos-relatorios/relatorios/*`, também nas operações auxiliares de escrita
+  multipart aplicáveis. Restringir Resource de objetos, sem substituir por condição s3:prefix.
+  Preservar leitura da API nos dois buckets e de Relatórios nas evidências; nenhuma leitura
+  nova para os escritores, exclusão, retenção, bypass, administração ou acesso anônimo.
+- RT-23: atualizar somente as políticas antigas conhecidas para a versão restrita; recusar
+  políticas divergentes, associações adicionais e grupos. Não mover nem excluir objetos.
+  Preservar lock, versionamento, GOVERNANCE 180 dias, lifecycle e credenciais individuais.
+- RT-24: detectar Classic existente antes de provisionar, falhar explicitamente e confirmar a
+  topologia importada; nunca apagar filas ou volumes automaticamente. Instalação nova usa
+  recursos isolados; ambientes descartáveis usam projeto/rede/volumes novos. Para dados
+  persistidos: pausar produtores/consumidores, inventariar ready/unacked e DLQs, exportar
+  definições (não exporta mensagens), drenar ou transferir mensagens com confirms e preservar
+  propriedades/identificadores; obter autorização para recriar apenas as quatro filas após
+  comprovar ausência de mensagens e consumidores. Reaplicar init e testes antes de retomar.
+  Não tocar PostgreSQL, Keycloak ou MinIO para migrar RabbitMQ; não executar down -v.
+
+### Contratos e impacto
+
+Fonte lida: `../argos-backend/docs/contracts/messaging.md`, contrato v1 aprovado, com revisão
+pendente dos responsáveis de Evidências e Relatórios. Define ack manual, três tentativas,
+idempotência por `report_id` + `status`, e `failed` com `report_id`, `status`, `error`.
+Evidências usa `sessoes/{session_id}/{participation_id}/{evidence_id}.jpg`; o subcaminho
+`relatorios/{sessao}/{relatorio}.pdf` está marcado Proposta. A infra obriga somente `sessoes/`
+e `relatorios/`. Escritores futuros devem respeitar esses prefixos; objetos antigos fora deles
+continuam legíveis conforme permissões anteriores, mas novas escritas ali serão recusadas.
+Nenhum outro repositório será alterado.
+
+### Critérios de aceitação e verificações da revisão
+
+| ID | Critério/teste positivo e negativo | Resultado em 03/12/2026 |
+|---|---|---|
+| RV-01 | Quatro Quorum, duráveis, não exclusivas, sem auto-delete, bindings/DLX e limite 2 | PASS (infra; evidências no relatório) |
+| RV-02 | Cada fila: contadores 0/1/2, três requeues, DLQ certa, delivery_limit, nenhuma quarta entrega nem DLQ errada | PASS (infra; evidências no relatório) |
+| RV-03 | Cada fila: rejeição definitiva imediata; ack antes do limite evita DLQ e permite progresso | PASS (infra; evidências no relatório) |
+| RV-04 | Permissões AMQP positivas/negativas, Relatórios conclui mas não republica pedidos | PASS (infra; evidências no relatório) |
+| RV-05 | Comparação descartável limites 2/3, restart e persistência da topologia/mensagens | PASS (infra; evidências no relatório) |
+| RV-06 | Provisionamento recusa Classic visivelmente sem excluir dados; import isolado mantém Classic; instalação nova funciona | PASS (infra; evidências no relatório) |
+| RV-07 | Evidências: upload sessoes/teste/evidencia.png; negar raiz, outros/, sessoes-invalido/, outro bucket, leitura e exclusão | PASS (infra; evidências no relatório) |
+| RV-08 | Relatórios: ler evidências, upload relatorios/teste.pdf; negar raiz, outros/, relatorios-invalido/, evidências, leitura própria e exclusão | PASS (infra; evidências no relatório) |
+| RV-09 | API: ler ambos; negar escrita, exclusão e administração; três serviços sem alteração de retenção/bypass | PASS (infra; evidências no relatório) |
+| RV-10 | Novos objetos: lock, GOVERNANCE 180d, versionamento, lifecycle, acesso anônimo negado; multipart dentro/fora dos prefixos | PASS (infra; evidências no relatório) |
+| RV-11 | Atualizar políticas v1.0 conhecidas; recusar política inesperada/grupo/permissão adicional; idempotência e objetos preservados | PASS (infra; evidências no relatório) |
+| RV-12 | JSON, Compose, scripts, suíte anterior T08, regressão de saúde e git diff --check | PASS (infra; evidências no relatório) |
+
+Novas verificações foram registradas como A EXECUTAR antes de implementar; após execução
+em 03/12/2026, RV-01–12 passaram no escopo de infraestrutura. Resultados efetivos, evidências
+individuais para T42, comandos e limitações estão em
+[RESULTADOS-PR28.md](../../tests/t08/RESULTADOS-PR28.md) e
+[evidencias-pr28.txt](../../tests/t08/evidencias-pr28.txt). MQ-009 deve distinguir broker de consumidor
+real/failed; EVD-017 e NFR-25 distinguem proteção das versões de integração; NFR-32 distingue
+configuração de expiração temporal observada. T40-infra #16 continua aberta e sem workflow
+remoto em 03/12/2026; não implementar CI nesta branch nem declarar sua aprovação.
+
+### Reavaliação dos casos oficiais em 03/12/2026 — T42
+
+| Caso | Cobertura atual de infraestrutura | Status integral |
+|---|---|---|
+| MQ-009 | PASS parcial: três falhas sintéticas em AMQP, headers 0/1/2, delivery_limit, DLQ certa, nenhuma quarta entrega e progresso com ack. | BLOCKED: consumidor real, regras de negócio e publicação de failed pendentes. |
+| EVD-017 | PASS parcial: objetos simples/multipart recebem GOVERNANCE 180d; exclusão e retenção não autorizadas recusadas; lifecycle configurado. | BLOCKED: integração e remoção temporal não comprovadas. |
+| NFR-25 | PASS parcial: versões protegidas nos dois buckets; três identidades sem exclusão, alteração de retenção ou bypass. | BLOCKED: fluxos completos das aplicações pendentes. |
+| NFR-32 | PASS parcial: 180d e ações corrente/não corrente/marker preservadas. | BLOCKED: expiração efetiva não observada; banco pertence à T29. |
+
+As seções AMQP, MinIO e S3 de `evidencias-pr28.txt` registram evidências individuais.
+Não confundir contagem do broker, execução do consumidor real e publicação de failed,
+nem configuração de retenção com expiração temporal efetivamente observada.
 
 ## 13. Definition of Done
 
