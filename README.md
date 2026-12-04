@@ -215,10 +215,13 @@ As evidências por fila estão em [Resultados da revisão](tests/t08/RESULTADOS-
 
 Usar acknowledgements manuais: sucesso recebe ack após persistir o resultado; falha recuperável
 recebe `basic.nack` ou `basic.reject` com `requeue=true`. O broker mantém o contador nativo;
-interpretar header ausente como zero, e contador 2 como última tentativa. Não republicar a
-mensagem para simular retry. Rejeição definitiva com `requeue=false` continua enviando
-imediatamente à DLQ. Quedas de conexão também podem provocar reentregas e consumir o limite;
-o contador não comprova que a aplicação executou três processamentos de negócio.
+interpretar header ausente como zero, e contador 2 como última tentativa. Antes do `nack`, o
+consumidor espera 5 s na primeira falha e 15 s na segunda, decidindo pelo `x-delivery-count`
+(`0412-espera`, de 04/12). Não republicar a mensagem para simular retry nem para atrasar a
+tentativa: quem espera é o consumidor, antes de devolver a mensagem ao broker. Rejeição
+definitiva com `requeue=false` continua enviando imediatamente à DLQ. Quedas de conexão também
+podem provocar reentregas e consumir o limite; o contador não comprova que a aplicação executou
+três processamentos de negócio.
 
 O futuro consumidor de Relatórios deve requeue nas falhas recuperáveis anteriores à última.
 Na última falha, deve publicar `failed` em `argos.relatorios`, routing key
