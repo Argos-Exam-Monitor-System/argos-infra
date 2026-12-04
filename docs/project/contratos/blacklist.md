@@ -17,7 +17,7 @@ Decidido depois da RN-19: navegador não suportado (Firefox, Opera, inclusive po
 
 ## Catálogo inicial
 
-Decisões `0312-C1` a `0312-C8`, de 03/12. Esta é a lista de itens. As regras de reconhecimento de cada um (nome original do executável, assinatura digital, linha de comando, domínios, ids de extensão) ainda serão definidas na T12.
+Decisões `0312-C1` a `0312-C8`, de 03/12. Esta é a lista de itens. As regras de reconhecimento de cada um (nome original do executável, assinatura digital, linha de comando, domínios, ids de extensão) foram escritas na T12, na migração `V3__load_blacklist_catalog.sql` do argos-backend. As regras de 13 itens ainda precisam ser confirmadas numa instalação real; veja "Em aberto" no [registro de decisões](../decisoes.md#em-aberto).
 
 | Grupo | Itens | Categoria |
 | --- | --- | --- |

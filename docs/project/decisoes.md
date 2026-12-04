@@ -111,7 +111,7 @@ Para mudar ou acrescentar uma decisão: abra PR no argos-infra alterando este ar
 | --- | --- | --- | --- |
 | `INF-I5` | 01/12 | A topologia (filas, DLQs, exchanges e bindings) é carregada pelo `definitions.json` do RabbitMQ. Os serviços não declaram filas; só conferem que existem. | T08 e consumidores |
 | `0412-espera` | 04/12 | Antes do `nack`, o consumidor espera 5 s na 1ª falha e 15 s na 2ª, decidindo pelo `x-delivery-count`. Na 3ª falha o broker manda a mensagem para a DLQ (`x-delivery-limit: 2`). Não se republica a mensagem para atrasar a tentativa. | T20, T23, T48 |
-| `MQ-RT-17` / `MQ-RT-18` | 03/12 | As quatro filas principais são quorum, com `x-delivery-limit: 2`, o que dá três tentativas no total; na terceira falha o broker manda a mensagem para a DLQ. As DLQs continuam classic. O consumidor lê `x-delivery-count` (ausente vale zero) e sabe que está na última tentativa quando o valor é 2; o Serviço de Relatórios publica `failed` nela. Em revisão no PR #28 do argos-infra. | T08, T20, T23, T48 |
+| `MQ-RT-17` / `MQ-RT-18` | 03/12 | As quatro filas principais são quorum, com `x-delivery-limit: 2`, o que dá três tentativas no total; na terceira falha o broker manda a mensagem para a DLQ. As DLQs continuam classic. O consumidor lê `x-delivery-count` (ausente vale zero) e sabe que está na última tentativa quando o valor é 2; o Serviço de Relatórios publica `failed` nela. Implementado no PR #28 do argos-infra (T08), integrado em 04/12. | T08, T20, T23, T48 |
 
 ## Dashboard
 
@@ -162,6 +162,6 @@ Para mudar ou acrescentar uma decisão: abra PR no argos-infra alterando este ar
 | Texto definitivo do aviso de monitoramento e base legal | Questão em aberto 4; o texto provisório está em uso (`0312-aviso`). | T10, T43 |
 | Detalhes da federação Keycloak–SUAP (protocolo, claims, expiração) | Questão em aberto 2; depende do cadastro no SUAP. | T33, T50 |
 | Confirmação das regras de reconhecimento de 13 itens do catálogo | As regras foram escritas no V3 da T12 (`0412-catalogo`). Faltam conferir, numa instalação real, o nome do executável de 9 itens (Copilot do Windows, LM Studio, GPT4All, Cursor, Windsurf, Aider, Slack, Messenger e Windows Sandbox) e os ids de loja das 4 extensões de navegador (Sider, Monica, Merlin e MaxAI), que entraram no catálogo sem regra e por isso ainda não são reconhecidas. | T12, T24 |
-| Arquivo `vetor-hmac.json` | Forma canônica fechada; falta gerar o vetor e copiá-lo nos três repositórios. | T16 |
+| Arquivo `vetor-hmac.json` | Vetor gerado em [contratos/vetor-hmac.json](contratos/vetor-hmac.json); falta copiá-lo nos três repositórios. | T16 |
 | Nomes dos eventos SSE em português (`API-Q-06`), limite de 100 eventos por lote (`API-Q-08`) e formato de `rules` (`API-Q-11`) | Propostas publicadas na spec 006 do backend e em uso; falta confirmação formal. | T05, T21 |
 | Layout dos relatórios geral e individual | Sem definição. | T48 |

@@ -31,7 +31,7 @@ Os documentos convertidos levam no topo a origem e o aviso de que decisões post
 | Onde | O quê |
 | --- | --- |
 | `argos-infra/docs/project` | Esta pasta: fonte de verdade universal |
-| `argos-infra/docs/infra` | Documentos internos da infraestrutura. Hoje as specs e ADRs da infra ainda estão em `docs/specs` e `docs/adr`; a mudança para `docs/infra` acontece depois da integração do PR #28, para não conflitar com ele |
+| `argos-infra/docs/infra` | Documentos internos da infraestrutura. Hoje as specs e ADRs da infra ainda estão em `docs/specs` e `docs/adr`; a mudança para `docs/infra` está na T43-infra (#22) |
 | `<repositório>/docs` | Specs de issue, ADRs e documentos internos de cada repositório, com link para cá |
 
 ## Para agentes
