@@ -17,6 +17,8 @@ Cada decisão mantém o identificador com que nasceu, precedido da origem, para 
 | `BCK`, `CLI` | Planejamentos do backend e do cliente, só as decisões que afetam outros repositórios |
 | `0312` | Rodada de decisões de 03/12 com o Murilo (`Q1` a `Q18` e catálogo `C1` a `C8`) |
 | `MQ` | Revisão do PR #28 do argos-infra (filas e prefixos do MinIO, `RT-17` a `RT-24`) |
+| `0412` | Decisões de 04/12 com o Murilo |
+| `007` | Spec 007 do backend, revisão 1.1.0 |
 
 Para mudar ou acrescentar uma decisão: abra PR no argos-infra alterando este arquivo, com a origem e a data; a revisão do Murilo aprova. Uma decisão substituída fica na tabela com o status "substituída" e a referência da nova.
 
@@ -30,6 +32,7 @@ Para mudar ou acrescentar uma decisão: abra PR no argos-infra alterando este ar
 | `API-R-01` | 02/12 | Nas rotas de stream, print e PDF, o token vai só no header `Authorization: Bearer`, nunca na URL. A dashboard usa `fetch` (no SSE, `@microsoft/fetch-event-source`) e mostra print e PDF a partir de um blob. | T21, T26, T30 |
 | `BCK-B6` / `API-Q-07` | 03/12 | O token da prova é um JWT assinado em ES256, com o `kid` publicado no JWKS (`/.well-known/jwks.json`). Ele vale até 10 min depois do fim da sessão, só para evidências pendentes (`PT-PD-02`). | T15, T22 |
 | `BCK-B5` | 01/12 | O Serviço de Relatórios busca os dados da sessão nas rotas internas da API com uma API key própria e não acessa o banco. | T48, T51 |
+| `007-R-02` | 04/12 | A API só aceita access tokens cujo `azp` seja `argos-dashboard` ou `argos-client`; token de qualquer outro client é recusado. Fora do profile `local`, a variável `KEYCLOAK_ISSUER_URI` é obrigatória e a aplicação não sobe sem ela (spec 007 do backend, revisão 1.1.0, PR #36). | T07, T34, T38, T39 |
 
 ## Sessão e participação
 
@@ -63,8 +66,10 @@ Para mudar ou acrescentar uma decisão: abra PR no argos-infra alterando este ar
 | ID | Data | Decisão | Afeta |
 | --- | --- | --- | --- |
 | `PT-PD-01` | 01/12 | Alertas gerados pelo sistema central ficam na tabela de eventos, com origem (cliente ou servidor) e classificação (registro ou alerta). Eventos do servidor não têm sequência nem assinatura do cliente. Não há tabela de alertas. | T06, T20 |
-| `T16` (forma canônica) | 03/12 | Forma canônica do HMAC encadeado, descrita em [eventos e integridade](contratos/eventos-e-integridade.md#forma-canônica-do-hmac). | T16, T20, T24 |
+| `T16` (forma canônica) | 03/12 | Forma canônica do HMAC encadeado, descrita em [eventos e integridade](contratos/eventos-e-integridade.md#forma-canônica-do-hmac). Desde 04/12 a forma canônica inclui `evidence_id` e `evidence_sha256` no fim da junção (`0412-HMAC`). | T16, T20, T24 |
 | `API-Q-10` | 03/12 | Catálogo dos valores de `type` dos eventos, descrito em [eventos e integridade](contratos/eventos-e-integridade.md#catálogo-de-type). A classificação não depende do `type`. | T11, T18, T20, T31 |
+| `0412-classification` | 04/12 | O campo `classification` dos eventos vai no JSON como `record` ou `alert`, como no OpenAPI. O banco continua guardando `registro` e `alerta`. O HMAC usa o valor do JSON. | T20, T24 |
+| `0412-HMAC` | 04/12 | A forma canônica do HMAC termina com `evidence_id` e `evidence_sha256`, depois de `data`, vazios quando o evento não tem print. Assim o hash do print também fica protegido pela cadeia. | T16, T20, T24, T25 |
 | `PT-PD-06` (rede) | 03/12 | Cada entrega da chave HMAC gera uma chave nova e o evento do servidor `hmac_key_reissued`. Depois de reinício do cliente sem rede, os eventos seguem sem HMAC, com a sequência contínua; a API aceita e registra `client_restarted_offline` com a quantidade de eventos sem assinatura. Lacuna de sequência continua gerando `event_chain_broken`. | T15, T20, T24, T32 |
 
 ## Blacklist
@@ -74,6 +79,7 @@ Para mudar ou acrescentar uma decisão: abra PR no argos-infra alterando este ar
 | `API-Q-07` | 03/12 | A blacklist é assinada em ES256 sobre o JSON canônico (RFC 8785) de `{version, items}`, com o `kid` no JWKS. | T15, T24 |
 | `PT-PD-13` / `0312-Q3` | 03/12 | Se a assinatura de uma blacklist nova for inválida, o cliente continua usando a última blacklist válida e gera alerta. Se não tiver nenhuma válida, usa só os sinais gerais embutidos nele. | T24 |
 | `0312-C1` a `0312-C8` | 03/12 | Composição inicial do catálogo e presets do sistema, em [blacklist](contratos/blacklist.md#catálogo-inicial). | T12 |
+| `0412-catalogo` | 04/12 | O catálogo inicial tem só os itens de `0312-C1` a `0312-C7`. Saem GitHub Copilot CLI, Mistral Le Chat, GitHub Copilot (web) e as extensões Claude Code, Codex e Gemini Code Assist do VS Code. As versões web de WhatsApp, Telegram e Discord fazem parte dos itens de comunicação (C4) e ficam no catálogo. | T12 |
 
 ## Evidências
 
@@ -104,6 +110,7 @@ Para mudar ou acrescentar uma decisão: abra PR no argos-infra alterando este ar
 | ID | Data | Decisão | Afeta |
 | --- | --- | --- | --- |
 | `INF-I5` | 01/12 | A topologia (filas, DLQs, exchanges e bindings) é carregada pelo `definitions.json` do RabbitMQ. Os serviços não declaram filas; só conferem que existem. | T08 e consumidores |
+| `0412-espera` | 04/12 | Antes do `nack`, o consumidor espera 5 s na 1ª falha e 15 s na 2ª, decidindo pelo `x-delivery-count`. Na 3ª falha o broker manda a mensagem para a DLQ (`x-delivery-limit: 2`). Não se republica a mensagem para atrasar a tentativa. | T20, T23, T48 |
 | `MQ-RT-17` / `MQ-RT-18` | 03/12 | As quatro filas principais são quorum, com `x-delivery-limit: 2`, o que dá três tentativas no total; na terceira falha o broker manda a mensagem para a DLQ. As DLQs continuam classic. O consumidor lê `x-delivery-count` (ausente vale zero) e sabe que está na última tentativa quando o valor é 2; o Serviço de Relatórios publica `failed` nela. Em revisão no PR #28 do argos-infra. | T08, T20, T23, T48 |
 
 ## Dashboard
@@ -155,7 +162,6 @@ Para mudar ou acrescentar uma decisão: abra PR no argos-infra alterando este ar
 | Texto definitivo do aviso de monitoramento e base legal | Questão em aberto 4; o texto provisório está em uso (`0312-aviso`). | T10, T43 |
 | Detalhes da federação Keycloak–SUAP (protocolo, claims, expiração) | Questão em aberto 2; depende do cadastro no SUAP. | T33, T50 |
 | Regras de reconhecimento de cada item do catálogo (nome original do executável, assinatura, domínios, ids de extensão) | Lista de itens fechada (`0312-C1` a `C7`); faltam as regras. | T12 |
-| Espera entre tentativas do consumidor | Proposta: esperar antes do `nack` (por exemplo 5 s e 15 s, pelo `x-delivery-count`), para manter a espera crescente sem republicar. Ainda não confirmada. | T20, T23, T48 |
 | Arquivo `vetor-hmac.json` | Forma canônica fechada; falta gerar o vetor e copiá-lo nos três repositórios. | T16 |
 | Nomes dos eventos SSE em português (`API-Q-06`), limite de 100 eventos por lote (`API-Q-08`) e formato de `rules` (`API-Q-11`) | Propostas publicadas na spec 006 do backend e em uso; falta confirmação formal. | T05, T21 |
 | Layout dos relatórios geral e individual | Sem definição. | T48 |

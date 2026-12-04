@@ -17,11 +17,12 @@ Mudança em contrato que afeta outro repositório: abra o PR no repositório don
 
 ## Regras comuns das filas
 
-Resumo do contrato de mensageria e das decisões `INF-I5`, `MQ-RT-17` e `MQ-RT-18`:
+Resumo do contrato de mensageria e das decisões `INF-I5`, `MQ-RT-17`, `MQ-RT-18` e `0412-espera`:
 
 - Filas duráveis, mensagens persistentes, publicação com confirmação do broker e ack manual depois de persistir.
 - A topologia vem do `definitions.json`; os serviços não declaram filas.
 - Três tentativas por mensagem. As filas principais são quorum com `x-delivery-limit: 2`; na terceira falha o broker manda para `<fila>.dlq`.
 - O consumidor lê `x-delivery-count` para saber se está na última tentativa (valor 2). Na última, o Serviço de Relatórios publica `failed`.
+- Antes do `nack`, o consumidor espera 5 s na 1ª falha e 15 s na 2ª, decidindo pelo `x-delivery-count` (`0412-espera`). A mensagem nunca é republicada para atrasar a tentativa; quem atrasa é o consumidor, antes de devolver a mensagem ao broker.
 - Consumo idempotente pela chave de cada fila: `id` do evento e (`connection_id`, `sequence`); `evidence_id`; `report_id`; `report_id` mais `status`.
 - JSON em snake_case, ids UUID e datas ISO-8601 em UTC.

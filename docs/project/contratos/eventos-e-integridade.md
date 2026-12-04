@@ -2,12 +2,13 @@
 
 Regras comuns ao cliente (que gera e assina os eventos), à API (que recebe, confere e reaplica a blacklist) e à dashboard (que mostra). O formato das rotas e dos campos JSON está no OpenAPI do backend; este documento fixa o que precisa ser igual dos dois lados.
 
-Decisões de origem: `PT-PD-01`, `PT-PD-06`, `API-Q-10` e `T16` no [registro de decisões](../decisoes.md).
+Decisões de origem: `PT-PD-01`, `PT-PD-06`, `API-Q-10`, `T16`, `0412-classification` e `0412-HMAC` no [registro de decisões](../decisoes.md).
 
 ## Classificação
 
-- Todo evento é `registro` ou `alerta` (RF-35, RN-13).
-- A classificação não depende do `type`: é `alerta` quando o evento bate com a blacklist da sessão. Os sinais gerais (RN-19) são sempre `alerta`.
+- Todo evento é registro ou alerta (RF-35, RN-13).
+- No JSON das rotas e das filas, o campo `classification` vale `record` para registro e `alert` para alerta, como no esquema `EventClassification` do OpenAPI (`0412-classification`). O banco continua guardando `registro` e `alerta`; a conversão é feita na borda da API.
+- A classificação não depende do `type`: é alerta quando o evento bate com a blacklist da sessão. Os sinais gerais (RN-19) são sempre alerta.
 - Todo alerta do cliente aciona uma captura de tela (RF-36). O print não é um `type`: vem no evento de alerta que o gerou, com `evidence_id` e `evidence_sha256`.
 - A API reaplica a blacklist da versão do evento e sinaliza a divergência de classificação (RF-39).
 
@@ -62,12 +63,13 @@ O alerta de print cujo evento não chega (`0312-Q2`) ainda não tem `type` nem p
 
 Decisão `T16`, de 03/12. Vale igual no Rust (cliente e argos-evidence) e no Java (API).
 
-1. A mensagem é a junção, nesta ordem e separados por `\n`, de: `hmac_anterior`, `id`, `connection_id`, `sequence`, `occurred_at`, `type`, `classification`, `blacklist_item`, `blacklist_version` e `data`.
-2. Campo ausente entra como texto vazio.
-3. `occurred_at` em UTC, com `Z` e sem milissegundos.
-4. `data` em JSON canônico (RFC 8785; no Rust, crate `serde_jcs`).
-5. A `sequence` começa em 1. No primeiro evento, `hmac_anterior` são 64 zeros.
-6. HMAC-SHA256 com a chave decodificada do base64; o resultado vai em hexadecimal minúsculo.
+1. A mensagem é a junção, nesta ordem e separados por `\n`, de: `hmac_anterior`, `id`, `connection_id`, `sequence`, `occurred_at`, `type`, `classification`, `blacklist_item`, `blacklist_version`, `data`, `evidence_id` e `evidence_sha256` (`0412-HMAC`). Terminar pelos campos do print deixa o hash da evidência protegido pela mesma cadeia.
+2. Campo ausente entra como texto vazio. `evidence_id` e `evidence_sha256` entram vazios quando o evento não tem print, o que vale para todo registro e para o alerta cuja captura ainda não saiu.
+3. `classification` entra com o valor do JSON, `record` ou `alert`, nunca com o valor guardado no banco (`0412-classification`).
+4. `occurred_at` em UTC, com `Z` e sem milissegundos.
+5. `data` em JSON canônico (RFC 8785; no Rust, crate `serde_jcs`).
+6. A `sequence` começa em 1. No primeiro evento, `hmac_anterior` são 64 zeros.
+7. HMAC-SHA256 com a chave decodificada do base64; o resultado vai em hexadecimal minúsculo.
 
 O arquivo `docs/vetor-hmac.json` (chave, 3 eventos e os HMACs esperados) é idêntico no cliente, no backend e no argos-evidence, e cada um roda o mesmo teste (T16).
 

@@ -24,10 +24,12 @@ Decisões `0312-C1` a `0312-C8`, de 03/12. Esta é a lista de itens. As regras d
 | C1 · Programas de IA | ChatGPT (app), Claude (app), Copilot (app do Windows), Ollama, LM Studio, GPT4All, Cursor, Windsurf; ferramentas de terminal Claude Code, Codex CLI, Gemini CLI e Aider | programa |
 | C2 · Sites de IA | chatgpt.com, claude.ai, gemini.google.com, copilot.microsoft.com, perplexity.ai, chat.deepseek.com, poe.com, grok.com, meta.ai, huggingface.co/chat | site |
 | C3 · Extensões de IA | VS Code: GitHub Copilot, GitHub Copilot Chat, Codeium, Continue, Tabnine, Cline e Amazon Q. Navegador: Sider, Monica, Merlin e MaxAI | extensão |
-| C4 · Comunicação | WhatsApp, Telegram, Discord, Slack, Messenger e Microsoft Teams | programa |
+| C4 · Comunicação | WhatsApp, Telegram, Discord, Slack, Messenger e Microsoft Teams. As versões web desses mensageiros (por exemplo `web.whatsapp.com`, `web.telegram.org` e `discord.com/app`) fazem parte do grupo | programa e site |
 | C5 · Acesso remoto | AnyDesk, TeamViewer, RustDesk, Chrome Remote Desktop, Parsec e clientes VNC | sinal geral |
 | C6 · Máquinas virtuais | VirtualBox, VMware, Hyper-V, QEMU e Windows Sandbox. O WSL fica de fora | sinal geral |
 | C7 · Buscadores e sites de código | Fora do catálogo (Google, Stack Overflow, GitHub, W3Schools e afins). O professor inclui como item livre, se quiser | — |
+
+O catálogo tem só os itens desta tabela (`0412-catalogo`). Ficaram de fora, por decisão de 04/12, o GitHub Copilot CLI, o Mistral Le Chat, o GitHub Copilot na versão web e as extensões Claude Code, Codex e Gemini Code Assist do VS Code. Item novo entra por PR neste arquivo.
 
 ## Presets do sistema
 

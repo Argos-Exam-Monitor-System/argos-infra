@@ -26,6 +26,14 @@ O coordenador herda o professor. O usuário é identificado pela matrícula do S
 | `argos-dashboard` | Público, Authorization Code com PKCE | `http://localhost:5173` no local e a URL pública no deploy |
 | `argos-client` | Público, Authorization Code com PKCE no navegador do sistema | `http://127.0.0.1:{porta livre}` |
 
+## Clients aceitos pela API
+
+Decisão `007-R-02`, de 04/12 (spec 007 do backend, revisão 1.1.0, PR #36):
+
+- A API só aceita access tokens cujo `azp` seja `argos-dashboard` ou `argos-client`. Token válido no realm, mas emitido para outro client, é recusado.
+- Fora do profile `local`, a variável de ambiente `KEYCLOAK_ISSUER_URI` é obrigatória: sem ela a aplicação não sobe, para não cair num emissor padrão por engano.
+- Os testes de carga LOAD (T38 e T39) precisam obter os tokens por um desses dois clients, com Authorization Code e PKCE, porque o login direto por senha (`Direct Access Grants`) está desligado no realm. Não há como pedir token com usuário e senha no corpo da requisição.
+
 ## Validade dos tokens
 
 Decisão `PT-PD-14`, de 03/12:
@@ -50,3 +58,5 @@ Decisão `PT-PD-14`, de 03/12:
 ## Em produção
 
 Keycloak servido em `/auth` do domínio único, com `KC_HTTP_RELATIVE_PATH=/auth`, `KC_HOSTNAME` com a URL pública e `KC_PROXY_HEADERS=xforwarded` (`INF-I2`, `INF-I3`).
+
+Com esse caminho e o realm de produção (`0312-Q13`), a `KEYCLOAK_ISSUER_URI` da API em produção é `https://<domínio>/auth/realms/argos` (`007-R-02`).
