@@ -111,7 +111,7 @@ Para mudar ou acrescentar uma decisão: abra PR no argos-infra alterando este ar
 | --- | --- | --- | --- |
 | `INF-I5` | 01/12 | A topologia (filas, DLQs, exchanges e bindings) é carregada pelo `definitions.json` do RabbitMQ. Os serviços não declaram filas; só conferem que existem. | T08 e consumidores |
 | `0412-espera` | 04/12 | Antes do `nack`, o consumidor espera 5 s na 1ª falha e 15 s na 2ª, decidindo pelo `x-delivery-count`. Na 3ª falha o broker manda a mensagem para a DLQ (`x-delivery-limit: 2`). Não se republica a mensagem para atrasar a tentativa. | T20, T23, T48 |
-| `MQ-RT-17` / `MQ-RT-18` | 03/12 | As quatro filas principais são quorum, com `x-delivery-limit: 2`, o que dá três tentativas no total; na terceira falha o broker manda a mensagem para a DLQ. As DLQs continuam classic. O consumidor lê `x-delivery-count` (ausente vale zero) e sabe que está na última tentativa quando o valor é 2; o Serviço de Relatórios publica `failed` nela. Em revisão no PR #28 do argos-infra. | T08, T20, T23, T48 |
+| `MQ-RT-17` / `MQ-RT-18` | 03/12 | As quatro filas principais são quorum, com `x-delivery-limit: 2`, o que dá três tentativas no total; na terceira falha o broker manda a mensagem para a DLQ. As DLQs continuam classic. O consumidor lê `x-delivery-count` (ausente vale zero) e sabe que está na última tentativa quando o valor é 2; o Serviço de Relatórios publica `failed` nela. Implementado no PR #28 do argos-infra (T08), integrado em 04/12. | T08, T20, T23, T48 |
 
 ## Dashboard
 
