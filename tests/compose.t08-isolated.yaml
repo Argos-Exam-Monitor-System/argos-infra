@@ -1,0 +1,43 @@
+# Uso exclusivo da validação descartável da T08. Não aplique este arquivo ao
+# ambiente local habitual: ele remove as portas publicadas para evitar colisões.
+services:
+  postgres:
+    ports: !reset []
+  rabbitmq:
+    ports: !reset []
+  minio:
+    ports: !reset []
+  keycloak:
+    ports: !reset []
+  rabbitmq-amqp-test:
+    image: golang:1.24.6-alpine3.21
+    profiles: ["test"]
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS}
+      T08_RABBITMQ_PHASE: ${T08_RABBITMQ_PHASE:-}
+      RABBITMQ_API_USER: ${RABBITMQ_API_USER:?Set RABBITMQ_API_USER in .env}
+      RABBITMQ_API_PASSWORD: ${RABBITMQ_API_PASSWORD:?Set RABBITMQ_API_PASSWORD in .env}
+      RABBITMQ_EVIDENCIAS_USER: ${RABBITMQ_EVIDENCIAS_USER:?Set RABBITMQ_EVIDENCIAS_USER in .env}
+      RABBITMQ_EVIDENCIAS_PASSWORD: ${RABBITMQ_EVIDENCIAS_PASSWORD:?Set RABBITMQ_EVIDENCIAS_PASSWORD in .env}
+      RABBITMQ_RELATORIOS_USER: ${RABBITMQ_RELATORIOS_USER:?Set RABBITMQ_RELATORIOS_USER in .env}
+      RABBITMQ_RELATORIOS_PASSWORD: ${RABBITMQ_RELATORIOS_PASSWORD:?Set RABBITMQ_RELATORIOS_PASSWORD in .env}
+    volumes:
+      - ./tests/t08/rabbitmq-quorum.go:/tests/rabbitmq-quorum.go:ro
+      - ./tests/t08/rabbitmq-amqp-permissions.go:/tests/rabbitmq-amqp-permissions.go:ro
+    working_dir: /tmp/rabbitmq-amqp-test
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        cp /tests/rabbitmq-amqp-permissions.go main.go
+        cp /tests/rabbitmq-quorum.go quorum.go
+        go mod init argos-t08-rabbitmq-test >/dev/null
+        go get github.com/rabbitmq/amqp091-go@v1.10.0 >/dev/null
+        go run .
+    networks:
+      - argos
+
+networks:
+  argos:
+    name: ${T08_TEST_NETWORK:-argos-t08-isolated}
