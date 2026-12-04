@@ -1,8 +1,10 @@
-# Arquitetura e implantação
+# Infraestrutura local
 
-Fontes: [C4 e modelo de dados](README.md), versões e datas não informadas; `compose.yaml`, `minio/Dockerfile`, `postgres/init-keycloak-db.sh` e README desta árvore. O contexto da tarefa cita API Java/Spring, Keycloak, PostgreSQL, RabbitMQ, MinIO, dashboard, cliente Windows Rust, serviços de evidências Rust e relatórios Java/JasperReports e SUAP. São componentes planejados; consulte o C4 e documentos oficiais para limites e integração. O cliente não deve acessar mensageria ou armazenamento diretamente conforme RNF-14 e RNF-20.
+Documento interno da infraestrutura. A visão do sistema inteiro (componentes, comunicação e produção) está em [docs/project/arquitetura](../project/arquitetura/README.md).
 
-## Implementação local observável
+Conteúdo trazido de `docs/reference/architecture.md`, que saiu na unificação da documentação em 03/12/2026.
+
+## Serviços do Compose local
 
 | Serviço | Imagem/build | Porta interna; variável de porta no host | Persistência/saúde |
 | --- | --- | --- | --- |

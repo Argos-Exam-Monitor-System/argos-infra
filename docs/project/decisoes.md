@@ -1,0 +1,167 @@
+# Registro de decisões
+
+Este é o registro único das decisões que valem para mais de um repositório do ARGOS. Quando um documento convertido (escopo, requisitos, plano ou estratégia de testes) ainda descrever um item como pendente ou de outro jeito, vale o que está aqui até a próxima revisão daquele documento.
+
+Decisões que só afetam um repositório (por exemplo, a abordagem code-first do backend ou o servidor relativo do Swagger) continuam nos documentos daquele repositório.
+
+## Como ler
+
+Cada decisão mantém o identificador com que nasceu, precedido da origem, para não confundir numerações diferentes (há um D2 no plano de tarefas e outro no planejamento da dashboard, por exemplo).
+
+| Prefixo | Origem |
+| --- | --- |
+| `PT` | Plano de Testes, seção 15 (itens `PD-xx`) |
+| `PL` | Plano de tarefas até 06/12 (decisões `D1` a `D6`) |
+| `INF` | Planejamento do argos-infra (decisões `I1` a `I7`) |
+| `API` | Spec 006 do backend (perguntas `Q-01` a `Q-12`) e revisão do PR #31 do backend (`R-01` a `R-04`) |
+| `BCK`, `CLI` | Planejamentos do backend e do cliente, só as decisões que afetam outros repositórios |
+| `0312` | Rodada de decisões de 03/12 com o Murilo (`Q1` a `Q18` e catálogo `C1` a `C8`) |
+| `MQ` | Revisão do PR #28 do argos-infra (filas e prefixos do MinIO, `RT-17` a `RT-24`) |
+| `0412` | Decisões de 04/12 com o Murilo |
+| `007` | Spec 007 do backend, revisão 1.1.0 |
+
+Para mudar ou acrescentar uma decisão: abra PR no argos-infra alterando este arquivo, com a origem e a data; a revisão do Murilo aprova. Uma decisão substituída fica na tabela com o status "substituída" e a referência da nova.
+
+## Identidade e acesso
+
+| ID | Data | Decisão | Afeta |
+| --- | --- | --- | --- |
+| `PL-D5` | 30/11 | O Keycloak é federado com o SUAP nesta entrega. Plano B, do planejamento da infra: se o cadastro no SUAP não sair até 04/12, a apresentação usa os usuários de teste do realm e a federação fica configurada esperando o cadastro. | T33, T50 |
+| `0312-Q13` | 03/12 | Em produção o realm se chama `argos`. O `argos-dev` existe só no ambiente local. | T02, T33, T34 |
+| `PT-PD-14` | 03/12 | O token do client `argos-client` vale 5 h e o SSO fica ocioso por até 5 h. O horário-limite da sessão é de no máximo 4 h depois do início, na criação e na alteração. Se o token vencer e não renovar (inclusive com SUAP ou Keycloak fora), o monitoramento continua, os eventos ficam na fila local e a bandeja pede novo login. | T02, T10, T13, T24 |
+| `API-R-01` | 02/12 | Nas rotas de stream, print e PDF, o token vai só no header `Authorization: Bearer`, nunca na URL. A dashboard usa `fetch` (no SSE, `@microsoft/fetch-event-source`) e mostra print e PDF a partir de um blob. | T21, T26, T30 |
+| `BCK-B6` / `API-Q-07` | 03/12 | O token da prova é um JWT assinado em ES256, com o `kid` publicado no JWKS (`/.well-known/jwks.json`). Ele vale até 10 min depois do fim da sessão, só para evidências pendentes (`PT-PD-02`). | T15, T22 |
+| `BCK-B5` | 01/12 | O Serviço de Relatórios busca os dados da sessão nas rotas internas da API com uma API key própria e não acessa o banco. | T48, T51 |
+| `007-R-02` | 04/12 | A API só aceita access tokens cujo `azp` seja `argos-dashboard` ou `argos-client`; token de qualquer outro client é recusado. Fora do profile `local`, a variável `KEYCLOAK_ISSUER_URI` é obrigatória e a aplicação não sobe sem ela (spec 007 do backend, revisão 1.1.0, PR #36). | T07, T34, T38, T39 |
+
+## Sessão e participação
+
+| ID | Data | Decisão | Afeta |
+| --- | --- | --- | --- |
+| `PT-PD-18` | 01/12 e 03/12 | O código de ingresso é único só entre sessões não finalizadas (índice único parcial). Fica guardado como SHA-256 do código normalizado (maiúsculas, sem espaços). O risco de força bruta com uma cópia do banco foi aceito, porque o ingresso depende da aprovação do professor. | T13 |
+| `API-Q-12` | 02/12 | O código em texto só aparece na resposta de `POST /sessions` e de `POST /sessions/{id}/code`. Se o professor perder o código, gera outro. | T13, T09 |
+| `API-Q-05` | 03/12 | Código inexistente ou de sessão finalizada: ingresso negado com `422`, com a mesma mensagem nos dois casos. | T14, T24 |
+| `PT-PD-09` | 01/12 | O participante recusado pode pedir ingresso de novo; a mesma participação volta a pendente, e a recusa anterior fica na auditoria. | T14 |
+| `PT-PD-05` | 03/12 | O participante pode sair antes do fim. Na bandeja, "Sair da sessão" pede confirmação; o cliente envia os pendentes e chama `POST /participations/{id}/leave`. A API encerra a participação e a conexão sem alerta de desconexão, registra o evento do servidor `participant_left` e avisa a dashboard. O cliente só para de monitorar depois da confirmação; sem rede, continua monitorando. Para voltar, o aluno pede ingresso de novo. | T14, T32, T26 |
+| `0312-Q9` | 03/12 | A saída voluntária chega à dashboard no evento SSE `participante` com `kind: left`, e a rota `leave` entra no contrato da API. | T05, T14, T21, T26 |
+| `API-Q-04` | 03/12 | Troca de computador: na máquina nova, o aluno faz login e chama `POST /enrollments` com o código; a API encontra a participação existente e cria uma conexão nova aguardando autorização. O professor autoriza em `POST /participations/{id}/connections/{connectionId}/authorize`; a conexão antiga é encerrada e fica o evento do servidor `computer_switch_authorized`. | T54, T24, T26 |
+| `PT-PD-10` | 03/12 | Cliente sem rede encerra a coleta no último horário-limite que recebeu (RNF-24). A alteração feita pelo professor só chega a ele quando a comunicação volta. | T32, CT-100 |
+| `PT-PD-11` | 30/11 | O coordenador acompanha sessões em andamento de outros professores em modo consulta, sem ações de condução. | T28, T30 |
+| `PT-PD-08` | 01/12 | Editar um preset não altera as sessões já criadas, que guardam a cópia das regras. Excluir um preset em uso é exclusão lógica e preserva o histórico. | T12, T13, T17 |
+
+## Cliente ARGOS
+
+| ID | Data | Decisão | Afeta |
+| --- | --- | --- | --- |
+| `PT-PD-06` (arquitetura) | 03/12 | O cliente tem duas partes. O serviço ARGOS roda numa conta virtual de serviço (`NT SERVICE\ArgosAgent`), sem privilégios de administrador e separada da conta do aluno; ele guarda a chave HMAC só em memória, a fila e o envio. A bandeja, o login, o aviso, o código e o agente de tela (print, janelas e navegador) rodam na conta do aluno, com DACL no processo; o encerramento deles gera alerta pelo serviço. A bandeja entrega o token ao serviço por um named pipe local. | T10, T24, T32 |
+| `0312-MSI` (substitui `CLI-C4`) | 03/12 | Instalador MSI por máquina (WiX `perMachine`), instalado pelo administrador. O serviço inicia com o Windows e a bandeja abre no login do aluno, que usa o cliente sem administrador. O programa fica em `Program Files` e os dados em `C:\ProgramData\Argos`, com permissão só para a conta do serviço e os administradores. | T32 |
+| `CLI-C1` | 01/12 | A interface do cliente (aviso, código e status) é servida pelo servidor local em `127.0.0.1` que recebe o retorno do login, aberta no navegador do sistema, com token aleatório na URL local. | T10 |
+| `0312-aviso` | 03/12 | O texto do aviso de monitoramento é provisório nesta entrega e aparece marcado como provisório. O texto definitivo e a base legal continuam pendentes (questão em aberto 4 dos requisitos). | T10, T43 |
+| `PT-PD-03` | 30/11 | O título da janela em foco é gravado como registro, inclusive em janelas de navegador; o aviso informa essa coleta. | T11, T10 |
+| `PT-PD-12` / `0312-Q4` | 30/11 e 03/12 | Monitor adicional, troca de rede e proxy são sinais gerais (RN-19). Navegador não suportado (Firefox, Opera, inclusive versões portáteis) gera alerta sempre, como sinal geral; deve entrar na lista da RN-19 na próxima revisão dos requisitos. | T18, T31, T12 |
+| `PT-PD-17` / `0312-Q6` | 03/12 | Os computadores do laboratório têm um monitor só. A captura mantém a largura máxima de 1920 px (RNF-28); monitor adicional continua sendo sinal geral. | T25, NFR-28 |
+
+## Eventos e integridade
+
+| ID | Data | Decisão | Afeta |
+| --- | --- | --- | --- |
+| `PT-PD-01` | 01/12 | Alertas gerados pelo sistema central ficam na tabela de eventos, com origem (cliente ou servidor) e classificação (registro ou alerta). Eventos do servidor não têm sequência nem assinatura do cliente. Não há tabela de alertas. | T06, T20 |
+| `T16` (forma canônica) | 03/12 | Forma canônica do HMAC encadeado, descrita em [eventos e integridade](contratos/eventos-e-integridade.md#forma-canônica-do-hmac). Desde 04/12 a forma canônica inclui `evidence_id` e `evidence_sha256` no fim da junção (`0412-HMAC`). | T16, T20, T24 |
+| `API-Q-10` | 03/12 | Catálogo dos valores de `type` dos eventos, descrito em [eventos e integridade](contratos/eventos-e-integridade.md#catálogo-de-type). A classificação não depende do `type`. | T11, T18, T20, T31 |
+| `0412-classification` | 04/12 | O campo `classification` dos eventos vai no JSON como `record` ou `alert`, como no OpenAPI. O banco continua guardando `registro` e `alerta`. O HMAC usa o valor do JSON. | T20, T24 |
+| `0412-HMAC` | 04/12 | A forma canônica do HMAC termina com `evidence_id` e `evidence_sha256`, depois de `data`, vazios quando o evento não tem print. Assim o hash do print também fica protegido pela cadeia. | T16, T20, T24, T25 |
+| `PT-PD-06` (rede) | 03/12 | Cada entrega da chave HMAC gera uma chave nova e o evento do servidor `hmac_key_reissued`. Depois de reinício do cliente sem rede, os eventos seguem sem HMAC, com a sequência contínua; a API aceita e registra `client_restarted_offline` com a quantidade de eventos sem assinatura. Lacuna de sequência continua gerando `event_chain_broken`. | T15, T20, T24, T32 |
+
+## Blacklist
+
+| ID | Data | Decisão | Afeta |
+| --- | --- | --- | --- |
+| `API-Q-07` | 03/12 | A blacklist é assinada em ES256 sobre o JSON canônico (RFC 8785) de `{version, items}`, com o `kid` no JWKS. | T15, T24 |
+| `PT-PD-13` / `0312-Q3` | 03/12 | Se a assinatura de uma blacklist nova for inválida, o cliente continua usando a última blacklist válida e gera alerta. Se não tiver nenhuma válida, usa só os sinais gerais embutidos nele. | T24 |
+| `0312-C1` a `0312-C8` | 03/12 | Composição inicial do catálogo e presets do sistema, em [blacklist](contratos/blacklist.md#catálogo-inicial). | T12 |
+| `0412-catalogo` | 04/12 | O catálogo inicial tem só os itens de `0312-C1` a `0312-C7`. Saem GitHub Copilot CLI, Mistral Le Chat, GitHub Copilot (web) e as extensões Claude Code, Codex e Gemini Code Assist do VS Code. As versões web de WhatsApp, Telegram e Discord fazem parte dos itens de comunicação (C4) e ficam no catálogo. | T12 |
+
+## Evidências
+
+| ID | Data | Decisão | Afeta |
+| --- | --- | --- | --- |
+| `PT-PD-02` | 30/11 | A autorização de envio vale até 10 min depois do encerramento, só para evidências pendentes. | T15, T22, T25 |
+| `PT-PD-07` | 01/12 | Uma evidência por evento (imagem única com todos os monitores). A nova captura a cada 2 min gera novo evento. O `sha256` da evidência não é único. | T06, T23, T25 |
+| `PT-PD-04` / `0312-Q7` | 03/12 | A verificação de hash fica em dois pontos: o Serviço de Evidências rejeita o arquivo que não bate com o hash do envio; a API marca como inconsistente o que não bate com o hash do evento (`evidence_inconsistent`). | T22, T23 |
+| `0312-Q1` | 03/12 | O hash do envio vai no header `X-Argos-Sha256`. | T22, T25 |
+| `0312-Q2` | 03/12 | O envio é autorizado pelo token da prova de cada conexão, com limite de envios por minuto por conexão no Serviço de Evidências. A API sinaliza como alerta do servidor o print cujo evento não chega. O aviso que chega antes do evento continua sendo guardado e completado depois (EVD-014); o prazo para considerar o evento ausente e o `type` do alerta entram na T23. | T22, T23 |
+| `API-Q-09` | 02/12 | A chave do print no MinIO é `sessoes/{session_id}/{participation_id}/{evidence_id}.jpg`, com o `participation_id` lido das claims do token da prova. | T22, T23 |
+| `0312-Q8` | 03/12 | A dashboard mostra a evidência como "atrasada" quando ela está pendente há mais de 2 min. É um estado só de exibição, calculado na dashboard, e não muda o contrato. | T26 |
+| `INF-I6` | 01/12 | Object Lock em modo Governance, com retenção de 180 dias, nos buckets `argos-evidence` e `argos-relatorios`. | T08 |
+| `MQ-RT-22` | 03/12 | O Serviço de Evidências só grava em `argos-evidence/sessoes/*` e o de Relatórios só em `argos-relatorios/relatorios/*`. | T08, T22, T48 |
+
+## Relatórios
+
+| ID | Data | Decisão | Afeta |
+| --- | --- | --- | --- |
+| `PL-D1` | 30/11 | O microsserviço da especificação é o Serviço de Relatórios (Spring Boot com JasperReports): consome `api.relatorios.gerar`, gera os PDFs, grava no MinIO, avisa a conclusão por outra fila e escala em várias instâncias. O Serviço de Evidências continua em Rust. | T48, T39 |
+| `API-Q-02` | 02/12 | Rota interna e mensagem identificam o participante pelo id da participação (`participation_id`). | T48, T51 |
+| `API-Q-03` | 02/12 | `api.relatorios.concluidos` também leva o status `processing`. | T27, T48 |
+| `API-R-02` | 02/12 | O status do relatório só anda para frente (`pending` → `processing` → `ready` ou `failed`); mensagem que mandaria para trás é ignorada. A chave de idempotência de `api.relatorios.concluidos` é `report_id` mais `status`. | T27, T48 |
+| `0312-Q10` | 03/12 | A T48 segue o contrato de mensageria do backend (campos e status). Tamanho do arquivo e duração da geração ficam só nas métricas do Prometheus, fora da mensagem. | T48, T35 |
+
+## Mensageria
+
+| ID | Data | Decisão | Afeta |
+| --- | --- | --- | --- |
+| `INF-I5` | 01/12 | A topologia (filas, DLQs, exchanges e bindings) é carregada pelo `definitions.json` do RabbitMQ. Os serviços não declaram filas; só conferem que existem. | T08 e consumidores |
+| `0412-espera` | 04/12 | Antes do `nack`, o consumidor espera 5 s na 1ª falha e 15 s na 2ª, decidindo pelo `x-delivery-count`. Na 3ª falha o broker manda a mensagem para a DLQ (`x-delivery-limit: 2`). Não se republica a mensagem para atrasar a tentativa. | T20, T23, T48 |
+| `MQ-RT-17` / `MQ-RT-18` | 03/12 | As quatro filas principais são quorum, com `x-delivery-limit: 2`, o que dá três tentativas no total; na terceira falha o broker manda a mensagem para a DLQ. As DLQs continuam classic. O consumidor lê `x-delivery-count` (ausente vale zero) e sabe que está na última tentativa quando o valor é 2; o Serviço de Relatórios publica `failed` nela. Em revisão no PR #28 do argos-infra. | T08, T20, T23, T48 |
+
+## Dashboard
+
+| ID | Data | Decisão | Afeta |
+| --- | --- | --- | --- |
+| `PT-PD-15` / `0312-Q11` | 03/12 | Latência aceitável da dashboard: até 2 s (p95) entre o evento aceito pela API e a exibição, com 50 participantes. | T21, T26, LOAD-001 |
+
+## Infraestrutura e deploy
+
+| ID | Data | Decisão | Afeta |
+| --- | --- | --- | --- |
+| `PL-D4` | 30/11 | O deploy fica com a frente de infra. | T34 |
+| `INF-I1` | 01/12 | Deploy numa máquina Linux com Docker Compose rodando o sistema inteiro, com pelo menos 4 GB de RAM (de preferência 8). | T34, T50 |
+| `INF-I2` | 01/12 | Um domínio só, com caminhos: dashboard em `/`, API em `/api`, Keycloak em `/auth` e Serviço de Evidências em `/evidence`. Um certificado e nenhum CORS em produção. | T34, T33 |
+| `INF-I3` | 01/12 | Nginx com certbot. Ajustes obrigatórios: `client_max_body_size` de pelo menos 3 MB em `/evidence`; `proxy_buffering off` e `proxy_read_timeout` longo na rota de SSE; Keycloak com `KC_HTTP_RELATIVE_PATH=/auth`, `KC_HOSTNAME` com a URL pública e `KC_PROXY_HEADERS=xforwarded`. | T34 |
+| `INF-I4` | 01/12 | Build das imagens no servidor, com o código de cada repositório fixado na tag ou commit do deploy. | T34 |
+| `INF-I7` | 01/12 | No LOAD-007, o Serviço de Relatórios escala com `docker compose up --scale` no Compose do sistema, sem porta fixa. | T39 |
+
+## Escopo desta entrega e testes
+
+| ID | Data | Decisão | Afeta |
+| --- | --- | --- | --- |
+| `PL-fora` | 01/12 | Ficam fora desta entrega os requisitos desejáveis RF-33 (conexões TCP), RF-50 (sites esperados), RF-51 (DNS do laboratório), RF-52 e RF-53 (serviço auxiliar de rede), além da extensão de navegador e da visualização da tela ao vivo. | T45 |
+| `0312-Q12` | 03/12 | Critérios de saída confirmados: todos os casos de prioridade Alta com PASS ou defeito formalmente aceito, e pelo menos 90% dos casos de prioridade Média com PASS. | T37, T42 |
+| `0312-Q14` | 03/12 | Ficam fora desta entrega: `PT-PD-19` (serviço auxiliar de rede, DNS cifrado e ECH) e as questões em aberto 1, 8, 10 e 11 dos requisitos. | T45 |
+
+## Documentação
+
+| ID | Data | Decisão |
+| --- | --- | --- |
+| `0312-Q15` | 03/12 | A fonte de verdade universal fica em `argos-infra/docs/project`. O que é só da infraestrutura fica em `argos-infra/docs/infra`, e cada repositório mantém seus documentos internos. Há um único registro de decisões, este, com os IDs de origem. |
+| `0312-Q16` | 03/12 | Os originais ficam em markdown no repositório. O Drive guarda só exportações. |
+| `0312-Q17` | 03/12 | O `docs/reference` do backend é removido e passa a apontar para `argos-infra/docs/project`. |
+| `0312-Q18` | 03/12 | Claude prepara os arquivos da migração; o Murilo revisa e abre o PR. |
+
+## Equipe e prazos
+
+| ID | Data | Decisão |
+| --- | --- | --- |
+| `PL-D2` | 30/11 | Apresentação em 11/12. Meta interna: tudo pronto em 06/12; de 07 a 10/12, correções. |
+| `PL-D3` | 30/11 | O backend sobe para Spring Boot 4.x com Spring Data JPA (T49). A diferença entre o JUnit 6 do Boot 4.x e o JUnit 5 citado na especificação vai num ADR. |
+| `PL-D6` | 30/11 | Proposta A: Murilo no cliente e no argos-evidence; Nathan no núcleo da API e na participação; Vitor no backend (stack, persistência, evidências) e na infra; Ayrton na dashboard e no argos-report. Os testes do cliente rodam nas máquinas da equipe, sem o PC do laboratório. |
+
+## Em aberto
+
+| Item | Situação | Onde resolver |
+| --- | --- | --- |
+| Texto definitivo do aviso de monitoramento e base legal | Questão em aberto 4; o texto provisório está em uso (`0312-aviso`). | T10, T43 |
+| Detalhes da federação Keycloak–SUAP (protocolo, claims, expiração) | Questão em aberto 2; depende do cadastro no SUAP. | T33, T50 |
+| Confirmação das regras de reconhecimento de 13 itens do catálogo | As regras foram escritas no V3 da T12 (`0412-catalogo`). Faltam conferir, numa instalação real, o nome do executável de 9 itens (Copilot do Windows, LM Studio, GPT4All, Cursor, Windsurf, Aider, Slack, Messenger e Windows Sandbox) e os ids de loja das 4 extensões de navegador (Sider, Monica, Merlin e MaxAI), que entraram no catálogo sem regra e por isso ainda não são reconhecidas. | T12, T24 |
+| Arquivo `vetor-hmac.json` | Forma canônica fechada; falta gerar o vetor e copiá-lo nos três repositórios. | T16 |
+| Nomes dos eventos SSE em português (`API-Q-06`), limite de 100 eventos por lote (`API-Q-08`) e formato de `rules` (`API-Q-11`) | Propostas publicadas na spec 006 do backend e em uso; falta confirmação formal. | T05, T21 |
+| Layout dos relatórios geral e individual | Sem definição. | T48 |

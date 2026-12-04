@@ -1,0 +1,62 @@
+# Identidade e acesso
+
+## Realm
+
+| Ambiente | Realm | Onde |
+| --- | --- | --- |
+| Local | `argos-dev` | `keycloak/realm-argos.json` deste repositório, importado na subida (T02) |
+| Produção | `argos` | Compose do sistema (T34), federado com o SUAP (T33) |
+
+Decisão `0312-Q13`. Usuários de teste existem só no `argos-dev`.
+
+## Papéis
+
+| Papel | Quem | Acessa |
+| --- | --- | --- |
+| `professor` | Docente que conduz a avaliação | Dashboard; só as próprias sessões (RN-11) |
+| `coordenador` | Professor com supervisão, atribuído pelo administrador (RN-23) | Tudo do professor e, em modo consulta, todas as sessões (`PT-PD-11`) |
+| `participante` | Aluno | Só o cliente ARGOS; token de participante é recusado na dashboard |
+
+O coordenador herda o professor. O usuário é identificado pela matrícula do SUAP.
+
+## Clients
+
+| Client | Tipo | Retorno |
+| --- | --- | --- |
+| `argos-dashboard` | Público, Authorization Code com PKCE | `http://localhost:5173` no local e a URL pública no deploy |
+| `argos-client` | Público, Authorization Code com PKCE no navegador do sistema | `http://127.0.0.1:{porta livre}` |
+
+## Clients aceitos pela API
+
+Decisão `007-R-02`, de 04/12 (spec 007 do backend, revisão 1.1.0, PR #36):
+
+- A API só aceita access tokens cujo `azp` seja `argos-dashboard` ou `argos-client`. Token válido no realm, mas emitido para outro client, é recusado.
+- Fora do profile `local`, a variável de ambiente `KEYCLOAK_ISSUER_URI` é obrigatória: sem ela a aplicação não sobe, para não cair num emissor padrão por engano.
+- Os testes de carga LOAD (T38 e T39) precisam obter os tokens por um desses dois clients, com Authorization Code e PKCE, porque o login direto por senha (`Direct Access Grants`) está desligado no realm. Não há como pedir token com usuário e senha no corpo da requisição.
+
+## Validade dos tokens
+
+Decisão `PT-PD-14`, de 03/12:
+
+- O token do `argos-client` vale 5 h, e o SSO fica ocioso por até 5 h.
+- O horário-limite da sessão é de no máximo 4 h depois do início.
+- Se o token do participante vencer e não renovar (inclusive com SUAP ou Keycloak fora), o monitoramento continua, os eventos ficam na fila local e a bandeja pede novo login.
+- No cliente, o token fica só em memória, nunca em disco.
+
+## Token da prova
+
+- JWT emitido pela API ao aprovar o ingresso, assinado em ES256, com `kid` no JWKS em `/.well-known/jwks.json` (`API-Q-07`).
+- Válido até 10 min depois do fim da sessão, para evidências pendentes (`PT-PD-02`).
+- As claims levam `session_id` e `participation_id`, usados na chave do print (`API-Q-09`). Esquema `ProofTokenClaims` no OpenAPI.
+- O Serviço de Evidências valida com a chave pública; a chave privada é segredo do ambiente da API.
+
+## Serviços internos
+
+- O Serviço de Relatórios chama as rotas internas da API com uma API key própria e não acessa o banco (`BCK-B5`).
+- Credenciais de MinIO e RabbitMQ são individuais por serviço, com o mínimo de permissão (T08). Segredos ficam no ambiente, fora do código.
+
+## Em produção
+
+Keycloak servido em `/auth` do domínio único, com `KC_HTTP_RELATIVE_PATH=/auth`, `KC_HOSTNAME` com a URL pública e `KC_PROXY_HEADERS=xforwarded` (`INF-I2`, `INF-I3`).
+
+Com esse caminho e o realm de produção (`0312-Q13`), a `KEYCLOAK_ISSUER_URI` da API em produção é `https://<domínio>/auth/realms/argos` (`007-R-02`).
