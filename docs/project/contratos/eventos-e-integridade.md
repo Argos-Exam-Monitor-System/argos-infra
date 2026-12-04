@@ -71,7 +71,7 @@ Decisão `T16`, de 03/12. Vale igual no Rust (cliente e argos-evidence) e no Jav
 6. A `sequence` começa em 1. No primeiro evento, `hmac_anterior` são 64 zeros.
 7. HMAC-SHA256 com a chave decodificada do base64; o resultado vai em hexadecimal minúsculo.
 
-O arquivo `docs/vetor-hmac.json` (chave, 3 eventos e os HMACs esperados) é idêntico no cliente, no backend e no argos-evidence, e cada um roda o mesmo teste (T16).
+O vetor de teste fica em [vetor-hmac.json](vetor-hmac.json): chave, 3 eventos encadeados, a mensagem canônica de cada um e os HMACs esperados. O cliente, o backend e o argos-evidence guardam uma cópia idêntica em `docs/vetor-hmac.json` e rodam o mesmo teste (T16).
 
 ## Chave HMAC
 
