@@ -20,6 +20,6 @@ RUN git clone --depth 1 --branch "${MC_VERSION}" https://github.com/minio/mc.git
 RUN go build -trimpath -ldflags="-s -w" -o /out/mc .
 
 FROM alpine:3.20.3 AS client
-RUN apk add --no-cache ca-certificates
+RUN apk add --no-cache ca-certificates jq
 COPY --from=mc-builder /out/mc /usr/local/bin/mc
 ENTRYPOINT ["mc"]
