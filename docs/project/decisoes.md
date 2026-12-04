@@ -162,6 +162,6 @@ Para mudar ou acrescentar uma decisão: abra PR no argos-infra alterando este ar
 | Texto definitivo do aviso de monitoramento e base legal | Questão em aberto 4; o texto provisório está em uso (`0312-aviso`). | T10, T43 |
 | Detalhes da federação Keycloak–SUAP (protocolo, claims, expiração) | Questão em aberto 2; depende do cadastro no SUAP. | T33, T50 |
 | Confirmação das regras de reconhecimento de 13 itens do catálogo | As regras foram escritas no V3 da T12 (`0412-catalogo`). Faltam conferir, numa instalação real, o nome do executável de 9 itens (Copilot do Windows, LM Studio, GPT4All, Cursor, Windsurf, Aider, Slack, Messenger e Windows Sandbox) e os ids de loja das 4 extensões de navegador (Sider, Monica, Merlin e MaxAI), que entraram no catálogo sem regra e por isso ainda não são reconhecidas. | T12, T24 |
-| Arquivo `vetor-hmac.json` | Forma canônica fechada; falta gerar o vetor e copiá-lo nos três repositórios. | T16 |
+| Arquivo `vetor-hmac.json` | Vetor gerado em [contratos/vetor-hmac.json](contratos/vetor-hmac.json); falta copiá-lo nos três repositórios. | T16 |
 | Nomes dos eventos SSE em português (`API-Q-06`), limite de 100 eventos por lote (`API-Q-08`) e formato de `rules` (`API-Q-11`) | Propostas publicadas na spec 006 do backend e em uso; falta confirmação formal. | T05, T21 |
 | Layout dos relatórios geral e individual | Sem definição. | T48 |
