@@ -16,13 +16,17 @@ externa precisa ser criada; todas as credenciais deste repositório existem apen
 | `compose.yaml` | Base comum: serviços, versões, saúde, provisionamento e volumes; não publica portas |
 | `compose.override.yaml` | Desenvolvimento local; o `docker compose` carrega este arquivo junto com a base automaticamente |
 | `compose.prod.yaml` | Produção ([issue #12](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/12), T34); no servidor, o `COMPOSE_FILE` do `.env` escolhe a base e este arquivo |
+| `.env.prod.example` | Variáveis de produção com valores fictícios; no servidor vira o `.env` |
+| `nginx/` | Proxy público (`templates/`) e Nginx temporário do primeiro certificado (`bootstrap/`) |
+| `scripts/deploy.sh` | Deploy por serviço, da infraestrutura e do certificado |
 | `keycloak/realms/` | `argos-dev.json` no desenvolvimento; `argos.json` em produção (T55) |
 | `.gitattributes` | Mantém LF nos scripts `.sh`, que são montados em contêineres Linux |
 
 Sem `-f`, os comandos usam a base e o override de desenvolvimento. Ao combinar arquivos com
 `-f`, liste também `compose.yaml` e `compose.override.yaml`, como nos exemplos abaixo. A
 organização do repositório, do servidor e do deploy está registrada na decisão `INF-I8` de
-[docs/project/decisoes.md](docs/project/decisoes.md).
+[docs/project/decisoes.md](docs/project/decisoes.md). O passo a passo do servidor de produção
+está em [docs/infra/deploy.md](docs/infra/deploy.md).
 
 ## Pré-requisitos
 
