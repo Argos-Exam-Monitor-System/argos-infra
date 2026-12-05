@@ -34,5 +34,6 @@ Status permitidos: AGUARDANDO ESPECIFICAÇÃO, RASCUNHO, APROVADA, EM IMPLEMENTA
 | [#22](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/22) | T43-infra | LGPD e README | — | AGUARDANDO ESPECIFICAÇÃO | #12 | Plano v5.5 |
 | [#23](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/23) | T46 | Kanban e diário de bordo | — | CONCLUÍDA | — | Evidências não verificadas |
 | [#24](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/24) | T47 | Tag v1.0 nos seis repositórios | — | AGUARDANDO ESPECIFICAÇÃO | #22 e T43 nos outros repositórios | Publicação e revisão |
+| #29 | T55 — Realm: validade dos tokens e realm de produção | [SPEC-029](029-realms-validade-tokens-producao.md) | APROVADA | #6 |
 
 Issues abertas não fornecem evidência suficiente para distinguir implementação, testes ou revisão: não se infere progresso da ausência de labels. Fechadas sem evidência técnica suficiente não receberam spec retrospectiva.
