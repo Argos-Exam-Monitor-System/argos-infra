@@ -1,0 +1,37 @@
+# Desenvolvimento local (INF-I8). O docker compose carrega este arquivo junto com o
+# compose.yaml sempre que nenhum -f ou COMPOSE_FILE é informado.
+# Portas somente em 127.0.0.1; Keycloak em start-dev com o realm argos-dev e as contas fictícias.
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:?Set POSTGRES_PORT in .env}:5432"
+
+  rabbitmq:
+    ports:
+      - "127.0.0.1:${RABBITMQ_PORT:?Set RABBITMQ_PORT in .env}:5672"
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:?Set RABBITMQ_MANAGEMENT_PORT in .env}:15672"
+
+  rabbitmq-init:
+    image: argos-local-rabbitmq-init:3.13.7
+
+  minio:
+    image: argos-local-minio:2025-09-06
+    ports:
+      - "127.0.0.1:${MINIO_API_PORT:?Set MINIO_API_PORT in .env}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:?Set MINIO_CONSOLE_PORT in .env}:9001"
+
+  minio-init:
+    image: argos-local-minio-client:2024-10-29
+
+  keycloak:
+    command: start-dev --http-host=0.0.0.0 --http-port=8080 --import-realm
+    environment:
+      ARGOS_DEV_PASSWORD: ${ARGOS_DEV_PASSWORD:?Set ARGOS_DEV_PASSWORD in .env; see README}
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:?Set KEYCLOAK_PORT in .env}:8080"
+    volumes:
+      - ./keycloak/realms/argos-dev.json:/opt/keycloak/data/import/argos-dev-realm.json:ro
+
+networks:
+  argos:
+    name: argos-local
