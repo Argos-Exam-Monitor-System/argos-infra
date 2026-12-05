@@ -21,6 +21,8 @@
 
 Issue oficial: https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/16
 
+> **Atualização de 05/12/2026 (`INF-I8`).** O Compose do sistema passou a se chamar `compose.prod.yaml` e é validado junto com a base, com `.env.prod.example`: `docker compose --env-file .env.prod.example -f compose.yaml -f compose.prod.yaml config --quiet`. O Compose principal virou a base (`compose.yaml`, validada sozinha) mais o desenvolvimento (`compose.override.yaml`), e o realm passou para `keycloak/realms/`, com todos os arquivos da pasta validados. Onde esta spec diz `compose.sistema.yaml`, leia `compose.prod.yaml`. As regras de ausência temporária e de proteção contra remoção continuam iguais.
+
 ## 1. Contexto
 
 O repositório argos-infra contém os arquivos responsáveis pelo provisionamento da infraestrutura do ARGOS.

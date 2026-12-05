@@ -1,3 +1,7 @@
+# Base comum aos ambientes (INF-I8): serviços, versões, saúde, provisionamento e volumes.
+# Não publica portas nem define o modo do Keycloak; isso fica em cada ambiente:
+#   desenvolvimento: compose.override.yaml, carregado automaticamente pelo docker compose;
+#   produção: compose.prod.yaml, escolhido pelo COMPOSE_FILE do .env do servidor.
 services:
   postgres:
     image: postgres:16.6-alpine
@@ -8,8 +12,6 @@ services:
       KEYCLOAK_DB_NAME: ${KEYCLOAK_DB_NAME:?Set KEYCLOAK_DB_NAME in .env}
       KEYCLOAK_DB_USER: ${KEYCLOAK_DB_USER:?Set KEYCLOAK_DB_USER in .env}
       KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD in .env}
-    ports:
-      - "127.0.0.1:${POSTGRES_PORT:?Set POSTGRES_PORT in .env}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./postgres/init-keycloak-db.sh:/docker-entrypoint-initdb.d/10-create-keycloak-database.sh:ro
@@ -31,9 +33,6 @@ services:
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER in .env}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS in .env}
-    ports:
-      - "127.0.0.1:${RABBITMQ_PORT:?Set RABBITMQ_PORT in .env}:5672"
-      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:?Set RABBITMQ_MANAGEMENT_PORT in .env}:15672"
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     healthcheck:
@@ -49,7 +48,6 @@ services:
     build:
       context: ./rabbitmq
       target: init
-    image: argos-local-rabbitmq-init:3.13.7
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -78,14 +76,10 @@ services:
       target: server
       args:
         MINIO_VERSION: RELEASE.2025-09-06T17-38-46Z
-    image: argos-local-minio:2025-09-06
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in .env}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}
-    ports:
-      - "127.0.0.1:${MINIO_API_PORT:?Set MINIO_API_PORT in .env}:9000"
-      - "127.0.0.1:${MINIO_CONSOLE_PORT:?Set MINIO_CONSOLE_PORT in .env}:9001"
     volumes:
       - minio_data:/data
     healthcheck:
@@ -103,7 +97,6 @@ services:
       target: client
       args:
         MC_VERSION: RELEASE.2024-10-29T15-34-59Z
-    image: argos-local-minio-client:2024-10-29
     depends_on:
       minio:
         condition: service_healthy
@@ -130,7 +123,6 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.0.7
-    command: start-dev --http-host=0.0.0.0 --http-port=8080 --import-realm
     depends_on:
       postgres:
         condition: service_healthy
@@ -144,12 +136,8 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:?Set KEYCLOAK_ADMIN in .env}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}
       KC_HEALTH_ENABLED: "true"
-      ARGOS_DEV_PASSWORD: ${ARGOS_DEV_PASSWORD:?Set ARGOS_DEV_PASSWORD in .env; see README}
-    ports:
-      - "127.0.0.1:${KEYCLOAK_PORT:?Set KEYCLOAK_PORT in .env}:8080"
     volumes:
       - keycloak_data:/opt/keycloak/data
-      - ./keycloak/realm-argos.json:/opt/keycloak/data/import/argos-dev-realm.json:ro
     healthcheck:
       test:
         [
@@ -165,7 +153,6 @@ services:
 
 networks:
   argos:
-    name: argos-local
 
 volumes:
   postgres_data:
