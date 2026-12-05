@@ -116,21 +116,30 @@ upsert_policy() {
     if ! jq -e --slurpfile desired "$file" 'def canonical: walk(if type == "array" then sort else . end);
       (.policyInfo.Policy | canonical) == ($desired[0] | canonical)' \
       /tmp/argos-minio-policy.json >/dev/null; then
-      # Only the exact T08 v1.0 write policy may be narrowed automatically.
-      # Any unrelated change still requires review; API read permissions stay intact.
+      # Accept only exact historical policies: T08 v1.0 and, for Reports,
+      # the T08 policy with writes restricted to relatorios/.
       case "$policy" in
         argos-evidencias-write|argos-relatorios-read-write) ;;
         *) echo "Unexpected MinIO policy $policy; review required." >&2; exit 1 ;;
       esac
-      if ! jq -e --slurpfile desired "$file" '
+      if ! jq -e --arg policy "$policy" --slurpfile desired "$file" '
         def canonical: walk(if type == "array" then sort else . end);
-        (.policyInfo.Policy | canonical) == ($desired[0] | walk(
+        def t08:
+          if $policy == "argos-relatorios-read-write" then
+            (.Statement[] | select(.Resource == ["arn:aws:s3:::argos-relatorios/relatorios/*"]) | .Action) -= ["s3:GetObject"]
+          else . end;
+        def legacy: walk(
           if type == "string" then
             if . == "arn:aws:s3:::argos-evidence/sessoes/*" then "arn:aws:s3:::argos-evidence/*"
             elif . == "arn:aws:s3:::argos-relatorios/relatorios/*" then "arn:aws:s3:::argos-relatorios/*"
             else . end
-          else . end) | canonical)' /tmp/argos-minio-policy.json >/dev/null; then
-        echo "MinIO policy $policy differs from both approved versions; review required." >&2
+          else . end);
+        (.policyInfo.Policy | canonical) as $installed |
+        ($desired[0] | t08) as $t08 |
+        ($installed == ($t08 | legacy | canonical)) or
+        ($policy == "argos-relatorios-read-write" and $installed == ($t08 | canonical))' \
+        /tmp/argos-minio-policy.json >/dev/null; then
+        echo "MinIO policy $policy differs from the approved versions; review required." >&2
         exit 1
       fi
       mc admin policy create "$alias_name" "$policy" "$file"
