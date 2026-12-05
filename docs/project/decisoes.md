@@ -165,3 +165,4 @@ Para mudar ou acrescentar uma decisão: abra PR no argos-infra alterando este ar
 | Arquivo `vetor-hmac.json` | Vetor gerado em [contratos/vetor-hmac.json](contratos/vetor-hmac.json); falta copiá-lo nos três repositórios. | T16 |
 | Nomes dos eventos SSE em português (`API-Q-06`), limite de 100 eventos por lote (`API-Q-08`) e formato de `rules` (`API-Q-11`) | Propostas publicadas na spec 006 do backend e em uso; falta confirmação formal. | T05, T21 |
 | Layout dos relatórios geral e individual | Sem definição. | T48 |
+| Saída do participante com pedido pendente | A `PT-PD-05` só cobre quem já participa. Hoje o backend responde `409` ao `leave` de uma participação pendente, e o pedido abandonado fica na Sala de espera até o professor recusar. Falta decidir se o pendente pode sair (encerrando o pedido e a conexão) ou se continua recusado. Apontado na revisão do PR #40 do backend (SPEC-013, P-04). | T14, T17, T24 |
