@@ -21,8 +21,10 @@ jobs:
           jq --version
       - name: Validar compose.yaml
         run: env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=ci-only-fake-password docker compose --env-file .env.example -f compose.yaml config --quiet
-      - name: Validar realm do Keycloak
-        run: jq -se 'length == 1 and (.[0] | type == "object")' keycloak/realm-argos.json > /dev/null
+      - name: Validar realms do Keycloak
+        run: |
+          jq -se 'length == 1 and (.[0] | type == "object")' keycloak/realm-argos.json > /dev/null
+          jq -se 'length == 1 and (.[0] | type == "object")' keycloak/argos-realm.json > /dev/null
       - name: Validar definições do RabbitMQ
         run: jq -se 'length == 1 and (.[0] | type == "object")' rabbitmq/definitions.json > /dev/null
       - name: Validar compose.sistema.yaml

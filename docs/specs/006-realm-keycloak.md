@@ -728,6 +728,19 @@ As evidências não deverão conter tokens completos, credenciais administrativa
 
 Não marcar a issue como CONCLUÍDA se critérios obrigatórios permanecerem sem validação, salvo aceite formal da equipe.
 
+### Evolução T55 — 05/12/2026
+
+A [SPEC-029](029-realms-validade-tokens-producao.md) evolui esta base sem alterar
+o registro histórico acima: configura o token do `argos-client` para 18000 s,
+SSO Idle/Max 18000/36000 s, preserva o padrão da dashboard e adiciona o realm
+`argos` sem usuários, com URLs parametrizadas. O workflow T40-infra já integrado
+passa a validar os dois JSONs. Contratos e decisões unificados estão disponíveis
+em `docs/project`; o nome técnico `matricula`/String no access token é preservado
+da T02, pois o contrato de identidade não detalha sua representação técnica.
+Roteiro e resultados atuais em [tests/t55](../../tests/t55/README.md), incluindo
+as limitações para CT-098, CT-099, T42, T50 e o Compose definitivo da T34.
+Os resultados históricos desta SPEC-006 não são reclassificados retroativamente.
+
 ## 14. Referências
 
 - Issue #6 do argos-infra.

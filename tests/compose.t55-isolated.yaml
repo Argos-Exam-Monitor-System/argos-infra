@@ -1,0 +1,44 @@
+# Independente do compose.yaml. Uso exclusivo em testes, nunca para deploy.
+# O executor gera nome de projeto, portas e credenciais; não lê .env.
+services:
+  postgres:
+    image: postgres:16.6-alpine
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${T55_DB_PASSWORD:?Use tests/t55/runtime.py}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U keycloak -d keycloak"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0.7
+    command: start-dev --http-host=0.0.0.0 --http-port=8080 --import-realm
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${T55_DB_PASSWORD:?Use tests/t55/runtime.py}
+      KC_BOOTSTRAP_ADMIN_USERNAME: t55-admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${T55_ADMIN_PASSWORD:?Use tests/t55/runtime.py}
+      ARGOS_DEV_PASSWORD: ${T55_USER_PASSWORD:?Use tests/t55/runtime.py}
+      ARGOS_DASHBOARD_ORIGIN: ${ARGOS_DASHBOARD_ORIGIN:?Set HTTPS origin without trailing slash}
+    ports:
+      - "127.0.0.1::8080"
+    volumes:
+      - keycloak_data:/opt/keycloak/data
+      - type: bind
+        source: ${T55_REALM_FILE:?Use tests/t55/runtime.py}
+        target: /opt/keycloak/data/import/${T55_REALM_NAME:?Use tests/t55/runtime.py}-realm.json
+        read_only: true
+        bind:
+          create_host_path: false
+volumes:
+  postgres_data:
+  keycloak_data:

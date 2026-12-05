@@ -9,6 +9,7 @@
 | Tarefa | T55 |
 | Tipo | Feature |
 | Status | APROVADA |
+| Progresso da implementação | EM TESTES — pendências temporais e de integração |
 | Versão | 1.0 |
 | Responsável | @vix-git |
 | Sprint | Sprint 7 |
@@ -461,26 +462,26 @@ Não declarar PASS integral quando apenas parte do cenário tiver sido executada
 
 ## 10. Plano de implementação
 
-- [ ] Ler AGENTS.md.
-- [ ] Consultar issue #29.
-- [ ] Consultar decisões PD-14 e 0312-Q13.
-- [ ] Consultar contrato de identidade.
-- [ ] Consultar casos oficiais CT-098 e CT-099.
-- [ ] Inspecionar realm e Compose existentes.
-- [ ] Configurar validade dos tokens.
-- [ ] Configurar timeouts SSO.
-- [ ] Atualizar realm argos-dev.
-- [ ] Criar realm argos.
-- [ ] Configurar URLs públicas.
+- [x] Ler AGENTS.md.
+- [x] Consultar issue #29 e dependência #6 (fechada).
+- [x] Consultar decisões PD-14 e 0312-Q13.
+- [x] Consultar contrato de identidade.
+- [x] Consultar casos oficiais CT-098 e CT-099.
+- [x] Inspecionar realm e Compose existentes.
+- [x] Configurar validade dos tokens.
+- [x] Configurar timeouts SSO.
+- [x] Atualizar realm argos-dev.
+- [x] Criar realm argos.
+- [x] Parametrizar URLs públicas (origem definitiva pendente T50).
 - [ ] Integrar seleção de realm ao Compose.
-- [ ] Validar equivalência funcional.
-- [ ] Validar ausência de usuários fictícios em produção.
-- [ ] Executar autenticação real com PKCE.
+- [x] Validar equivalência funcional.
+- [x] Validar ausência de usuários fictícios em produção recém-importada no ambiente isolado.
+- [x] Executar autenticação real com PKCE.
 - [ ] Validar sessão ociosa.
-- [ ] Executar testes de regressão.
-- [ ] Atualizar README.
-- [ ] Atualizar validações do CI, quando aplicável.
-- [ ] Registrar evidências para T42.
+- [x] Executar testes de regressão da configuração e autenticação (componentes integrados pendentes).
+- [x] Atualizar README.
+- [x] Atualizar validações do CI existente; execução remota pendente.
+- [x] Registrar evidências para T42.
 - [ ] Abrir PR.
 - [ ] Obter revisão.
 - [ ] Integrar à develop.
@@ -489,61 +490,119 @@ Não declarar PASS integral quando apenas parte do cenário tiver sido executada
 
 | Item | Valor |
 |---|---|
-| Versão do Keycloak | A confirmar |
-| Arquivo realm argos-dev | A confirmar |
-| Arquivo realm argos | A definir |
+| Versão do Keycloak | 26.0.7; confirmado por kc.sh --version no contêiner isolado |
+| Arquivo realm argos-dev | keycloak/realm-argos.json, caminho preservado |
+| Arquivo realm argos | keycloak/argos-realm.json |
 | Access token argos-client | 18000 segundos |
-| Access token argos-dashboard | Padrão anterior |
+| Access token argos-dashboard | Padrão anterior preservado: 300 s, confirmado em tokens reais |
 | SSO Session Idle | 18000 segundos |
-| SSO Session Max | 36000 segundos, a confirmar |
-| URL pública da dashboard | A confirmar no contrato |
-| Estratégia de importação | A definir |
-| Estratégia de atualização | A definir |
+| SSO Session Max | 36000 s conforme SPEC aprovada; decisões atuais não definem outro máximo SSO |
+| URL pública da dashboard | Domínio pendente T50; placeholder ARGOS_DASHBOARD_ORIGIN, HTTPS, sem barra final |
+| Estratégia de importação | Dev: montagem única preservada; produção: importação isolada comprovada, Compose definitivo pendente T34 |
+| Estratégia de atualização | Admin API com dry-run e PUT restrito, sem reimportar/excluir; tools/keycloak_t55_update.py |
 
 ### Resultados
 
-Preencher com os resultados efetivamente observados dos testes VT-01 a VT-22.
+Execução local em 05/12/2026. [Roteiro e comandos](../../tests/t55/README.md),
+[relatório completo e comparação com a issue](../../tests/t55/RESULTADOS.md).
+Saída original: [34 registros JSONL](../../tests/t55/evidencias.jsonl).
+`python3 tests/t55/runtime.py` terminou com código 0 e PASS na suíte rápida.
+Os resultados abaixo são da infraestrutura isolada; não representam integração
+das aplicações nem o CI remoto. Aprovação da spec foi preservada.
+
+| ID | Resultado observado | Status |
+| --- | --- | --- |
+| VT-01 | Dois JSONs válidos e equivalência/regressão estática | PASS |
+| VT-02 | compose.yaml válido; Compose isolado válido nos dois ambientes | PASS; sistema definitivo BLOCKED/T34 |
+| VT-03 | argos-dev importado em projeto novo, seis usuários fictícios | PASS |
+| VT-04 | Admin API: Idle 18000, Max 36000; Client Session Idle/Max herdados (0) | PASS |
+| VT-05 | Seis usuários dev e fixture isolada de produção por Code + S256 | PASS |
+| VT-06 | JWTs reais do argos-client: exp - iat = 18000 nos dois realms | PASS |
+| VT-07 | Script --idle-seconds 1860 pronto, não executado integralmente | A EXECUTAR |
+| VT-08 | Renovação após >30 min depende da execução temporal; refresh de sessão após migração validado separadamente | A EXECUTAR |
+| VT-09 | argos-dashboard por Authorization Code + S256 nos dois realms | PASS na infraestrutura; aplicação não exercitada |
+| VT-10 | JWTs da dashboard: exp - iat = 300; sem override do client/global | PASS |
+| VT-11 | argos importado em Compose independente isolado | PASS isolado; Compose do sistema BLOCKED/T34 |
+| VT-12 | Consulta administrativa inicial: zero usuários em argos, antes de criar fixture de teste | PASS |
+| VT-13 | Clients funcionais e papéis equivalentes, incluindo seis perfis dev nos tokens | PASS |
+| VT-14 | Mappers equivalentes (exceto IDs gerados); matrícula string no access token | PASS |
+| VT-15 | Redirects, Web Origins e logout interpolados com origem HTTPS .invalid de teste | PASS parametrização; origem oficial BLOCKED/T50 |
+| VT-16 | Lista inicial de realms: somente master + realm esperado em cada projeto | PASS |
+| VT-17 | Reinicialização preservou usuários, clients, mappers, tempos e marcador administrativo | PASS |
+| VT-18 | Dry-run, bloqueio de limite curto, atualização idempotente; usuários, credenciais, papéis, clients, mappers, chaves e sessão preservados | PASS |
+| VT-19 | Etapa JSON original adaptada executada localmente; válidos passam e inválidos/ausentes/array falham | PASS local; remoto A EXECUTAR |
+| VT-20 | Parada isolada, JWKS prévio, assinatura/claims/exp offline e rejeição de adulteração | PASS parcial CT-098 |
+| VT-21 | Expiração real de token 3 s em realm exclusivamente descartável: rejeitado localmente e UserInfo HTTP 401 | PASS complementar; não substitui o teste temporal |
+| VT-22 | JSON de produção sem usuários/credenciais; saída de testes sem tokens/codes/senhas | PASS |
+
+Os únicos campos alterados no JSON dev são SSO Idle, SSO Max e lifespan do
+argos-client. Os demais serviços e compose.yaml ficaram inalterados. O teste
+estático compara ao commit e2b2c30 e verifica a montagem real renderizada pelo
+Compose. Testes negativos rejeitam PKCE ausente/plain, verifier incorreto e
+redirect externo. O tempo global não foi aumentado para cinco horas.
+
+Representação 26.0.7 confirmada por importação/Admin API e emissão real:
+campos SSO inteiros no realm, `access.token.lifespan` string nos atributos do
+client. O User Profile padrão ignora atributos não gerenciados criados pelo
+endpoint Users; a fixture de produção usa importação parcial isolada como o
+dev, sem alterar perfis definitivos ou antecipar T33. O contrato oficial não
+detalha nome/tipo da claim: preservados `matricula`/String e papéis padrão da T02.
 
 ### Casos oficiais
 
-| Caso | Status inicial |
-|---|---|
-| CT-098 | A EXECUTAR |
-| CT-099 | A EXECUTAR |
+| Caso | Cobertura da T55 | Status integral |
+| --- | --- | --- |
+| CT-098 | PASS — validade e validação criptográfica durante parada isolada | BLOCKED — aplicações/SUAP/monitoramento/fila não exercitados |
+| CT-099 | PASS parcial — emissão 18000 s e rejeição de expirado com 401; inatividade A EXECUTAR | BLOCKED — execução temporal e cenário integrado pendentes |
+
+O texto histórico do Plano v5.6 ainda marca PD-14 como pendente; prevalece a
+decisão unificada de 03/12. Nenhum teste de infraestrutura comprova sozinho
+monitoramento contínuo, fila local, bandeja ou ausência de perda de eventos.
 
 ### Arquivos modificados
 
-A preencher durante a implementação.
+README.md, esta spec, docs/specs/README.md, referência de evolução em SPEC-006,
+keycloak/realm-argos.json e etapa JSON do workflow Infra CI. Criados
+keycloak/argos-realm.json, tools/keycloak_t55_update.py,
+tests/compose.t55-isolated.yaml e testes/roteiro/relatório em tests/t55.
 
 ### Pendências
 
-A preencher durante a implementação.
+Executar `python3 tests/t55/runtime.py --idle-seconds 1860` sem encurtar o
+intervalo; definir origem HTTPS oficial com T50; integrar e executar seleção
+no Compose definitivo quando a #12/T34 o criar; confirmar contrato técnico de
+matrícula e provisionamento/perfil na T33; testar os cenários integrados;
+confirmar CI remoto, abrir PR, obter revisão e integrar. Nenhuma alteração foi
+aplicada no ambiente habitual, nem foram removidos volumes ou realms.
 
 ## 12. Definition of Done
 
-- [ ] Access token do argos-client válido por cinco horas.
-- [ ] SSO Session Idle de cinco horas.
-- [ ] SSO Session Max conforme decisão oficial.
-- [ ] Duração padrão da dashboard preservada.
-- [ ] Realm argos-dev atualizado.
+- [x] Access token do argos-client válido por cinco horas.
+- [x] SSO Session Idle de cinco horas.
+- [x] SSO Session Max conforme decisão oficial e SPEC aprovada.
+- [x] Duração padrão da dashboard preservada.
+- [x] Realm argos-dev atualizado.
 - [ ] Realm argos criado e importado no Compose do sistema.
-- [ ] Realm de produção sem usuários fictícios.
+- [x] Realm de produção sem usuários fictícios (JSON e importação inicial isolada).
 - [ ] URLs públicas autorizadas.
-- [ ] Papéis, clients e mapper equivalentes.
+- [x] Papéis, clients e mapper equivalentes.
 - [ ] Ambientes corretamente separados.
-- [ ] Testes de autenticação aprovados.
+- [x] Testes de autenticação aprovados na infraestrutura isolada.
 - [ ] Teste de inatividade superior a 30 minutos executado.
-- [ ] CT-098 e CT-099 registrados conforme cobertura real.
-- [ ] README atualizado.
-- [ ] Validações existentes do CI preservadas.
-- [ ] Evidências registradas para T42.
+- [x] CT-098 e CT-099 registrados conforme cobertura real.
+- [x] README atualizado.
+- [x] Validações existentes do CI preservadas; remoto pendente.
+- [x] Evidências registradas para T42.
 - [ ] PR revisado por outra pessoa.
 - [ ] PR integrado à develop.
 
 ## 13. Referências técnicas
 
-- https://www.keycloak.org/docs/26.0.8/server_admin/
+- https://raw.githubusercontent.com/keycloak/keycloak/26.0.7/core/src/main/java/org/keycloak/representations/idm/RealmRepresentation.java
+- https://raw.githubusercontent.com/keycloak/keycloak/26.0.7/services/src/main/java/org/keycloak/protocol/oidc/TokenManager.java
+- https://raw.githubusercontent.com/keycloak/keycloak/26.0.7/docs/guides/server/importExport.adoc
 - https://www.keycloak.org/server/importExport
 - https://www.keycloak.org/server/hostname
 
-Confirmar a compatibilidade das orientações com a versão efetivamente utilizada pelo projeto.
+Compatibilidade confirmada experimentalmente com Keycloak 26.0.7; as referências
+versionadas acima prevalecem sobre orientações da versão mais recente.

@@ -60,7 +60,7 @@ externo.
 
 ## Validação de infraestrutura no CI
 
-O workflow `Infra CI` executa em PRs abertos, atualizados ou reabertos para `main` e `develop`, sem filtro de caminhos. O job `validate-infrastructure` verifica os dois Compose e os objetos JSON do realm e do RabbitMQ, sem iniciar serviços. A verificação JSON é sintática e de tipo de raiz; não comprova a operação dos serviços.
+O workflow `Infra CI` executa em PRs abertos, atualizados ou reabertos para `main` e `develop`, sem filtro de caminhos. O job `validate-infrastructure` verifica os Compose disponíveis, os dois objetos JSON de realm (`keycloak/realm-argos.json` e `keycloak/argos-realm.json`) e o RabbitMQ, sem iniciar serviços. A verificação JSON é sintática e de tipo de raiz; não comprova a operação dos serviços.
 
 **Exceção temporária da T40-infra:** a criação de `compose.sistema.yaml` está prevista na [issue #12](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/12), que será entregue depois da #16. Se o arquivo estiver ausente tanto no commit base do PR quanto no conteúdo validado (merge do PR), a etapa emite `::warning` explícito sobre a #12 e aceita essa ausência. Se estiver presente, `docker compose config --quiet` é obrigatório e qualquer erro reprova o job. Se existir na base e for removido pelo PR, a etapa emite `::error` e falha. Falhas ao buscar ou inspecionar a base também reprovam o job.
 
@@ -76,6 +76,7 @@ docker compose version
 jq --version
 env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=ci-only-fake-password docker compose --env-file .env.example -f compose.yaml config --quiet
 jq -se 'length == 1 and (.[0] | type == "object")' keycloak/realm-argos.json > /dev/null
+jq -se 'length == 1 and (.[0] | type == "object")' keycloak/argos-realm.json > /dev/null
 jq -se 'length == 1 and (.[0] | type == "object")' rabbitmq/definitions.json > /dev/null
 if [ -e compose.sistema.yaml ] || [ -L compose.sistema.yaml ]; then
   env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=ci-only-fake-password docker compose --env-file .env.example -f compose.sistema.yaml config --quiet
@@ -193,10 +194,12 @@ O endereço local é `http://localhost:8081` com a porta padrão. O client públ
 `http://localhost:5173/login`, entre com uma conta da tabela e retorne a `/sessoes`.
 O client público `argos-client` usa o mesmo fluxo e callback loopback; o caminho e
 a porta reais ainda precisam ser confirmados com o cliente Rust. Direct Access
-Grants e Implicit Flow estão desabilitados. `matricula` é uma claim textual
-provisória no access token; o contrato definitivo de claims e papéis com o backend
-está pendente. A URL pública da dashboard depende do domínio da T50 e não está
-configurada. SUAP pertence à T33; estes logins são locais, não institucionais.
+Grants e Implicit Flow estão desabilitados. O mapper preservado emite `matricula`
+como string somente no access token e os papéis em `realm_access.roles`.
+O contrato de identidade confirma identificação por matrícula, mas não explicita
+o nome técnico/tipo da claim; a T55 preserva e testa a representação da T02.
+A URL pública depende do domínio da T50; a parametrização de produção está descrita
+abaixo. SUAP pertence à T33; estes logins são locais, não institucionais.
 
 Para uma instalação limpa de teste de PostgreSQL e Keycloak, use um projeto Compose
 diferente, portas livres e um arquivo `compose.teste.yaml` fora do repositório, por
@@ -227,6 +230,78 @@ O projeto cria volumes próprios; confira que projeto, rede, volumes e porta nã
 existem antes de iniciar. Ele testa apenas PostgreSQL e Keycloak. A rede é nomeada
 no override porque `argos-local` possui nome fixo. Preserve os volumes existentes;
 `stop` preserva também os volumes de teste. Não execute `down -v` no ambiente habitual.
+
+### Realms e sessões — T55 / issue #29
+
+| Ambiente | Arquivo versionado | Importação |
+| --- | --- | --- |
+| Desenvolvimento | `keycloak/realm-argos.json` (`argos-dev`) | `compose.yaml`, montagem única em `/opt/keycloak/data/import/argos-dev-realm.json` |
+| Produção | `keycloak/argos-realm.json` (`argos`) | Importação comprovada no Compose isolado de teste; integração com `compose.sistema.yaml` pendente da #12/T34 |
+
+Em ambos, o `argos-client` tem `attributes["access.token.lifespan"]="18000"`,
+SSO Session Idle é 18000 s e SSO Session Max é 36000 s. Cinco horas de token/idle
+vêm de `PT-PD-14`; dez horas de máximo seguem a SPEC-029 aprovada (o registro
+oficial não estabelece outro valor). O máximo SSO não é o horário-limite de uma
+avaliação, que é responsabilidade das aplicações. A duração global não foi
+alterada: Keycloak 26.0.7 importa o padrão de 300 s, usado pelo `argos-dashboard`.
+Novas sessões emitem tokens do cliente com `exp - iat = 18000`; sessões próximas
+do máximo podem emitir tokens mais curtos. Client Session Idle/Max são herdados
+(0 na API administrativa), sem overrides que reduzam a duração neste JSON.
+
+Os dois realms mantêm os mesmos clients públicos, PKCE S256, papéis, mappers e
+callback loopback. No desenvolvimento os seis usuários, senhas parametrizadas,
+URLs e logout locais permanecem. Produção não contém usuários, credenciais,
+chaves privadas ou federação. O Keycloak gera suas próprias chaves em cada realm.
+Coordenador continua com atribuição administrativa de ambos os papéis separados.
+
+Na produção, defina **dentro do contêiner Keycloak** `ARGOS_DASHBOARD_ORIGIN` com
+a origem HTTPS aprovada pela T50, sem barra final ou caminho. O Keycloak 26.0.7
+resolve `${ARGOS_DASHBOARD_ORIGIN}` durante a importação:
+
+| Campo da dashboard | Valor |
+| --- | --- |
+| Redirect URIs | `${ARGOS_DASHBOARD_ORIGIN}/sessoes`, `${ARGOS_DASHBOARD_ORIGIN}/login` |
+| Web Origins | `${ARGOS_DASHBOARD_ORIGIN}` |
+| Post Logout Redirect URIs | `${ARGOS_DASHBOARD_ORIGIN}/login` |
+
+Não existe domínio definitivo nos documentos consultados. A origem `.invalid`
+usada pela suíte é somente uma fixture HTTPS sem serviço externo. As rotas são
+as já adotadas na T02. A T34 deverá exigir uma origem pública HTTPS autorizada,
+repassá-la ao contêiner e montar **somente** `argos-realm.json`; não montar o
+diretório `keycloak/` inteiro. Ela também integrará `/auth`, hostname e proxy
+conforme `INF-I2/I3`; esta entrega não implementa deploy ou proxy. O callback
+`http://127.0.0.1/*` do desktop permanece nos dois realms.
+
+`--import-realm` ignora realms existentes. Para atualização administrativa sem
+recriar o realm, use o dry-run e depois `--apply` de
+`tools/keycloak_t55_update.py`, ou o painel, conforme o
+[procedimento detalhado](tests/t55/README.md). O script altera somente os dois
+campos SSO e o lifespan do client, mesclando os atributos existentes. Não aplica
+URLs em clients existentes: revisar URLs de produção com o responsável pela T34.
+
+Verificações reproduzíveis, na raiz do repositório:
+
+```bash
+python3 tests/t55/check_realms.py
+env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=t55-fake docker compose --env-file .env.example -f compose.yaml config --quiet
+python3 tests/t55/runtime.py
+python3 tests/t55/runtime.py --idle-seconds 1860
+```
+
+Os dois primeiros comandos esperam cinco testes aprovados e Compose válido.
+O terceiro espera importações isoladas, zero usuários em produção antes da fixture,
+tokens 18000/300 s, PKCE, regressão, persistência, migração e testes de assinatura/
+expiração aprovados; a inatividade fica `A EXECUTAR`. O quarto executa a mesma
+suíte e espera realmente 31 minutos sem renovação, verificando o token original
+e a renovação posterior na mesma sessão. Requer Docker e Python com `cryptography`;
+detalhes, inspeção de `exp`/`iat`, painel e resultados esperados estão no
+[roteiro T55](tests/t55/README.md). Cada execução cria projetos aleatórios com
+PostgreSQL 16.6 e Keycloak 26.0.7, rede/volumes próprios e portas loopback dinâmicas,
+sem ler `.env`; ao terminar para os contêineres e preserva os volumes.
+
+[Resultados para T42, CT-098 e CT-099](tests/t55/RESULTADOS.md) distinguem cobertura
+de infraestrutura dos cenários integrados. O teste longo não é substituído por
+expiração acelerada. O Compose definitivo e o CI remoto permanecem pendentes.
 
 ## RabbitMQ: topologia e permissões
 
