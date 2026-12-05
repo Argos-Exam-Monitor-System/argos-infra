@@ -19,15 +19,16 @@ Os comandos não precisam do `.env` habitual. A imagem do Keycloak permanece
 
 ```bash
 python3 tests/t55/check_realms.py
-jq -se 'length == 1 and (.[0] | type == "object")' keycloak/realm-argos.json >/dev/null
-jq -se 'length == 1 and (.[0] | type == "object")' keycloak/argos-realm.json >/dev/null
-env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=t55-fake docker compose --env-file .env.example -f compose.yaml config --quiet
+jq -se 'length == 1 and (.[0] | type == "object")' keycloak/realms/argos-dev.json >/dev/null
+jq -se 'length == 1 and (.[0] | type == "object")' keycloak/realms/argos.json >/dev/null
+env -i PATH="$PATH" HOME="$HOME" docker compose --env-file .env.example -f compose.yaml config --quiet
+env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=t55-fake docker compose --env-file .env.example -f compose.yaml -f compose.override.yaml config --quiet
 git diff --check
 ```
 
 Esperado: cinco testes `OK`; demais comandos com saída 0. A seleção de dev é
-conferida no `compose.yaml` real usando `config --format json`, sem iniciar serviços.
-O teste de regressão
+conferida na combinação real `compose.yaml` + `compose.override.yaml` usando `config --format json`, sem iniciar serviços.
+A base isolada também é conferida sem portas ou importação de realm. O teste de regressão
 compara o JSON dev ao commit `e2b2c30`, removendo somente os três campos da T55.
 Em clone raso sem esse commit, obter seu histórico antes de executar essa parte.
 A aprovação do CI remoto só pode ser registrada após execução no GitHub.
@@ -45,8 +46,9 @@ A inatividade aparece separadamente como `A EXECUTAR`, nunca como PASS implícit
 O executor cria dois projetos aleatórios `argos-t55-argos-dev-<id>` e
 `argos-t55-argos-<id>`, com redes/volumes próprios, credenciais aleatórias e portas
 loopback atribuídas pelo Docker. Usa **somente** `tests/compose.t55-isolated.yaml`,
-independente de `compose.yaml`, e `--env-file /dev/null`. O arquivo de realm é
-montado individualmente; a lista administrativa inicial deve conter apenas
+independente de `compose.yaml`, e `--env-file /dev/null`. Os arquivos `keycloak/realms/argos-dev.json` e `keycloak/realms/argos.json` são
+selecionados por ambiente; cada arquivo é montado individualmente como
+`/opt/keycloak/data/import/<realm>-realm.json`; a lista administrativa inicial deve conter apenas
 `master` e o realm esperado. Produção deve ter zero usuários de aplicação.
 
 A origem HTTPS `https://dashboard.t55.example.invalid` é uma fixture reservada,
@@ -230,5 +232,10 @@ no arquivo de produção. Não inferir produção limpa pela tela do realm errad
 - [TokenManager 26.0.7: lifespan específico e limites de sessão](https://raw.githubusercontent.com/keycloak/keycloak/26.0.7/services/src/main/java/org/keycloak/protocol/oidc/TokenManager.java).
 
 Resultados e pendências para T42: [RESULTADOS.md](RESULTADOS.md). O Compose do
-sistema ainda não existe; sua importação não foi executada. SUAP, aplicações,
+sistema (`compose.prod.yaml`, antigo `compose.sistema.yaml`) ainda não existe; sua importação não foi executada. SUAP, aplicações,
 proxy/deploy, regras administrativas do GitHub e CI remoto estão fora desta execução.
+
+A execução anterior à resolução está preservada em [RESULTADOS.md](RESULTADOS.md) e
+[evidencias.jsonl](evidencias.jsonl). A revalidação da resolução está em
+[RESULTADOS-POS-MERGE.md](RESULTADOS-POS-MERGE.md); não reutilizar resultados antigos
+como comprovação de execução com os novos caminhos.

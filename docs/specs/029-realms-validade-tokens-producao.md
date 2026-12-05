@@ -53,6 +53,8 @@ Consultar os documentos oficiais atualizados antes da implementação.
 
 Caso algum documento não esteja disponível no repositório, registrar essa limitação e não inventar decisões, URLs ou critérios de teste.
 
+> **Adequação à develop em 05/12/2026:** `INF-I8` define os caminhos e a composição vigentes abaixo. O registro da execução anterior na seção 11 permanece histórico; a revalidação está em [RESULTADOS-POS-MERGE.md](../../tests/t55/RESULTADOS-POS-MERGE.md).
+
 ## 4. Escopo
 
 - Configurar o access token do argos-client para cinco horas.
@@ -95,7 +97,7 @@ Identificar:
 - Papéis e composição de papéis.
 - Usuários fictícios.
 - Mecanismo de importação utilizado pelo Compose.
-- Existência e estrutura do compose.sistema.yaml.
+- Existência e estrutura do compose.prod.yaml (antigo compose.sistema.yaml).
 - URLs públicas oficialmente definidas.
 - Contrato de identidade atualizado.
 
@@ -153,7 +155,7 @@ Considerar que os novos limites gerais de SSO também se aplicam à dashboard, s
 
 ### RT-05 — Realm de desenvolvimento
 
-Atualizar o arquivo existente keycloak/realm-argos.json ou preservar o caminho efetivamente adotado pelo projeto.
+Atualizar o arquivo existente keycloak/realms/argos-dev.json, caminho oficial conforme INF-I8.
 
 O realm deverá continuar identificado como argos-dev.
 
@@ -174,9 +176,9 @@ Não inserir informações reais de alunos.
 
 Criar um arquivo versionado de configuração para o realm argos.
 
-Caminho sugerido:
+Caminho oficial conforme INF-I8:
 
-keycloak/argos-realm.json
+keycloak/realms/argos.json
 
 O nome final deverá seguir as convenções do projeto e os requisitos de importação do Keycloak.
 
@@ -250,7 +252,7 @@ O realm administrativo master, criado pelo próprio Keycloak, não representa vi
 
 Evitar montar simultaneamente os dois arquivos de realm no diretório de importação de um único ambiente.
 
-Confirmar se compose.sistema.yaml é independente ou complementar ao compose.yaml.
+Conforme INF-I8, compose.yaml é a base sem portas e compose.override.yaml é o desenvolvimento. O futuro compose.prod.yaml (antigo compose.sistema.yaml) complementará a base, selecionado explicitamente sem o override local.
 
 Se o arquivo existir, implementar a seleção do realm de produção de forma compatível com sua arquitetura.
 
@@ -486,7 +488,9 @@ Não declarar PASS integral quando apenas parte do cenário tiver sido executada
 - [ ] Obter revisão.
 - [ ] Integrar à develop.
 
-## 11. Registro de implementação
+## 11. Registro de implementação — execução anterior à resolução
+
+Os caminhos, comandos e resultados desta seção descrevem a execução anterior à resolução de conflitos. Para o estado atual, consultar a seção 11.1 abaixo.
 
 | Item | Valor |
 |---|---|
@@ -574,6 +578,27 @@ no Compose definitivo quando a #12/T34 o criar; confirmar contrato técnico de
 matrícula e provisionamento/perfil na T33; testar os cenários integrados;
 confirmar CI remoto, abrir PR, obter revisão e integrar. Nenhuma alteração foi
 aplicada no ambiente habitual, nem foram removidos volumes ou realms.
+
+### 11.1 Adequação à develop — 05/12/2026
+
+- Conflitos de README e Infra CI resolvidos preservando T40-infra e T55.
+- Caminhos atuais: `keycloak/realms/argos-dev.json` e `keycloak/realms/argos.json`;
+  conteúdo dos realms preservado, sem duplicação.
+- Base sem portas/importação; desenvolvimento combina base e override e importa
+  exclusivamente argos-dev. Volumes e bancos mantidos.
+- `INF-I8` substitui as referências anteriores a compose.sistema.yaml por
+  compose.prod.yaml + base; nenhum dos dois arquivos de produção existe nesta
+  resolução. Seleção definitiva de produção continua BLOCKED pela #12/T34.
+- CI exige ambos os JSONs e valida todos os realms da pasta e definitions.json;
+  preserva validações base/dev/prod, aviso de ausência e proteção contra remoção.
+- `PT-PD-14` confirma token/SSO Idle 18000 s; não fixa máximo SSO diferente.
+  Mantido 36000 s da SPEC aprovada, distinto do limite de avaliação de 4 h.
+- Contrato atualizado não altera a representação técnica da matrícula:
+  mantido `matricula`/String somente no access token e os dois papéis do coordenador.
+- Origem HTTPS definitiva continua pendente T50; placeholder sem default preservado.
+- Resultados novos, cobertura CT-098/099 e limitações em
+  [RESULTADOS-POS-MERGE.md](../../tests/t55/RESULTADOS-POS-MERGE.md).
+  Evidências anteriores e status de integração não são reclassificados.
 
 ## 12. Definition of Done
 

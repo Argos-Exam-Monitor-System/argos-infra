@@ -19,27 +19,37 @@ jobs:
         run: |
           docker compose version
           jq --version
-      - name: Validar compose.yaml
-        run: env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=ci-only-fake-password docker compose --env-file .env.example -f compose.yaml config --quiet
+      - name: Validar compose.yaml (base)
+        run: env -i PATH="$PATH" HOME="$HOME" docker compose --env-file .env.example -f compose.yaml config --quiet
+      - name: Validar Compose de desenvolvimento
+        run: env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=ci-only-fake-password docker compose --env-file .env.example -f compose.yaml -f compose.override.yaml config --quiet
       - name: Validar realms do Keycloak
         run: |
-          jq -se 'length == 1 and (.[0] | type == "object")' keycloak/realm-argos.json > /dev/null
-          jq -se 'length == 1 and (.[0] | type == "object")' keycloak/argos-realm.json > /dev/null
+          for required in keycloak/realms/argos-dev.json keycloak/realms/argos.json; do
+            [ -f "$required" ] || { echo "::error file=$required::Realm obrigatório ausente."; exit 1; }
+          done
+          for realm in keycloak/realms/*.json; do
+            jq -se 'length == 1 and (.[0] | type == "object")' "$realm" > /dev/null
+          done
       - name: Validar definições do RabbitMQ
         run: jq -se 'length == 1 and (.[0] | type == "object")' rabbitmq/definitions.json > /dev/null
-      - name: Validar compose.sistema.yaml
+      - name: Validar Compose de produção
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          if [ -e compose.sistema.yaml ] || [ -L compose.sistema.yaml ]; then
-            env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=ci-only-fake-password docker compose --env-file .env.example -f compose.sistema.yaml config --quiet
+          if [ -e compose.prod.yaml ] || [ -L compose.prod.yaml ]; then
+            if [ ! -e .env.prod.example ]; then
+              echo "::error file=compose.prod.yaml::compose.prod.yaml exige .env.prod.example com valores fictícios."
+              exit 1
+            fi
+            env -i PATH="$PATH" HOME="$HOME" docker compose --env-file .env.prod.example -f compose.yaml -f compose.prod.yaml config --quiet
           else
             # O checkout do PR contém o merge; consulte também o commit base exato.
             git fetch --no-tags --depth=1 origin "$PR_BASE_SHA"
-            base_entry=$(git ls-tree --name-only "$PR_BASE_SHA" -- compose.sistema.yaml)
+            base_entry=$(git ls-tree --name-only "$PR_BASE_SHA" -- compose.prod.yaml)
             if [ -n "$base_entry" ]; then
-              echo "::error file=compose.sistema.yaml::O arquivo existe na branch base e foi removido pelo PR. Sua validação é obrigatória."
+              echo "::error file=compose.prod.yaml::O arquivo existe na branch base e foi removido pelo PR. Sua validação é obrigatória."
               exit 1
             fi
-            echo "::warning file=compose.sistema.yaml::Arquivo ausente na branch base e no conteúdo validado pelo PR. Sua criação está prevista na issue #12; ausência temporariamente aceita pela T40-infra. Após integrar a #12, tornar sua existência obrigatória."
+            echo "::warning file=compose.prod.yaml::Arquivo ausente na branch base e no conteúdo validado pelo PR. Sua criação está prevista na issue #12; ausência temporariamente aceita pela T40-infra. Após integrar a #12, tornar sua existência obrigatória."
           fi

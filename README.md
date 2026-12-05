@@ -9,6 +9,21 @@ Os quatro serviços permanentes são PostgreSQL, RabbitMQ, MinIO e Keycloak. `ra
 configuram armazenamento/identidades, respectivamente, encerrando com sucesso. Nenhuma conta
 externa precisa ser criada; todas as credenciais deste repositório existem apenas na máquina local.
 
+## Organização dos arquivos
+
+| Arquivo | Uso |
+| --- | --- |
+| `compose.yaml` | Base comum: serviços, versões, saúde, provisionamento e volumes; não publica portas |
+| `compose.override.yaml` | Desenvolvimento local; o `docker compose` carrega este arquivo junto com a base automaticamente |
+| `compose.prod.yaml` | Produção ([issue #12](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/12), T34); no servidor, o `COMPOSE_FILE` do `.env` escolhe a base e este arquivo |
+| `keycloak/realms/` | `argos-dev.json` no desenvolvimento; `argos.json` em produção (T55) |
+| `.gitattributes` | Mantém LF nos scripts `.sh`, que são montados em contêineres Linux |
+
+Sem `-f`, os comandos usam a base e o override de desenvolvimento. Ao combinar arquivos com
+`-f`, liste também `compose.yaml` e `compose.override.yaml`, como nos exemplos abaixo. A
+organização do repositório, do servidor e do deploy está registrada na decisão `INF-I8` de
+[docs/project/decisoes.md](docs/project/decisoes.md).
+
 ## Pré-requisitos
 
 - Docker Engine com Docker Compose v2 ou mais recente.
@@ -60,11 +75,11 @@ externo.
 
 ## Validação de infraestrutura no CI
 
-O workflow `Infra CI` executa em PRs abertos, atualizados ou reabertos para `main` e `develop`, sem filtro de caminhos. O job `validate-infrastructure` verifica os Compose disponíveis, os dois objetos JSON de realm (`keycloak/realm-argos.json` e `keycloak/argos-realm.json`) e o RabbitMQ, sem iniciar serviços. A verificação JSON é sintática e de tipo de raiz; não comprova a operação dos serviços.
+O workflow `Infra CI` executa em PRs abertos, atualizados ou reabertos para `main` e `develop`, sem filtro de caminhos. O job `validate-infrastructure` verifica a base (`compose.yaml`), o Compose de desenvolvimento (base e `compose.override.yaml`), o de produção (base e `compose.prod.yaml`, com `.env.prod.example`) e todos os objetos JSON em `keycloak/realms/` (exigindo `argos-dev.json` e `argos.json`) e do RabbitMQ, sem iniciar serviços. A verificação JSON é sintática e de tipo de raiz; não comprova a operação dos serviços.
 
-**Exceção temporária da T40-infra:** a criação de `compose.sistema.yaml` está prevista na [issue #12](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/12), que será entregue depois da #16. Se o arquivo estiver ausente tanto no commit base do PR quanto no conteúdo validado (merge do PR), a etapa emite `::warning` explícito sobre a #12 e aceita essa ausência. Se estiver presente, `docker compose config --quiet` é obrigatório e qualquer erro reprova o job. Se existir na base e for removido pelo PR, a etapa emite `::error` e falha. Falhas ao buscar ou inspecionar a base também reprovam o job.
+**Exceção temporária da T40-infra:** a criação de `compose.prod.yaml` está prevista na [issue #12](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/12), que será entregue depois da #16. Se o arquivo estiver ausente tanto no commit base do PR quanto no conteúdo validado (merge do PR), a etapa emite `::warning` explícito sobre a #12 e aceita essa ausência. Se estiver presente, `.env.prod.example` com valores fictícios também é obrigatório, a validação com `docker compose config --quiet` é executada e qualquer erro reprova o job. Se existir na base e for removido pelo PR, a etapa emite `::error` e falha. Falhas ao buscar ou inspecionar a base também reprovam o job.
 
-A consulta usa o SHA exato de `github.event.pull_request.base.sha`, buscado com `git fetch --no-tags --depth=1`, pois o checkout padrão contém apenas o merge do PR. A execução independente do Compose do sistema segue a #12; confirme a composição e as variáveis fictícias na entrega. **Após integrar a #12, torne a existência do arquivo obrigatória e retire a exceção de ausência e seu aviso**, preservando a validação e a proteção contra remoção. Não é necessário esperar a #12 para obter CI verde e configurar o check obrigatório da #16.
+A consulta usa o SHA exato de `github.event.pull_request.base.sha`, buscado com `git fetch --no-tags --depth=1`, pois o checkout padrão contém apenas o merge do PR. O conteúdo do Compose de produção segue a #12; confirme a composição e as variáveis fictícias na entrega. **Após integrar a #12, torne a existência do arquivo obrigatória e retire a exceção de ausência e seu aviso**, preservando a validação e a proteção contra remoção. Não é necessário esperar a #12 para obter CI verde e configurar o check obrigatório da #16.
 
 Para reproduzir na raiz, instale Docker Compose v2 ou mais recente e jq. `.env.example` contém valores fictícios para PostgreSQL, Keycloak, RabbitMQ e MinIO (incluindo identidades de serviço); `ARGOS_DEV_PASSWORD=ci-only-fake-password` preenche o único exemplo vazio. O ambiente isolado evita que variáveis do shell ou o `.env` local interfiram. Em um PR, defina `PR_BASE_SHA` com o SHA base daquele evento; para uma comparação local com a `develop` atual, use:
 
@@ -74,20 +89,26 @@ export PR_BASE_SHA="$(git rev-parse origin/develop)"
 bash --noprofile --norc -e -o pipefail <<'BASH'
 docker compose version
 jq --version
-env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=ci-only-fake-password docker compose --env-file .env.example -f compose.yaml config --quiet
-jq -se 'length == 1 and (.[0] | type == "object")' keycloak/realm-argos.json > /dev/null
-jq -se 'length == 1 and (.[0] | type == "object")' keycloak/argos-realm.json > /dev/null
+env -i PATH="$PATH" HOME="$HOME" docker compose --env-file .env.example -f compose.yaml config --quiet
+env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=ci-only-fake-password docker compose --env-file .env.example -f compose.yaml -f compose.override.yaml config --quiet
+for required in keycloak/realms/argos-dev.json keycloak/realms/argos.json; do
+  [ -f "$required" ] || { echo "::error file=$required::Realm obrigatório ausente."; exit 1; }
+done
+for realm in keycloak/realms/*.json; do
+  jq -se 'length == 1 and (.[0] | type == "object")' "$realm" > /dev/null
+done
 jq -se 'length == 1 and (.[0] | type == "object")' rabbitmq/definitions.json > /dev/null
-if [ -e compose.sistema.yaml ] || [ -L compose.sistema.yaml ]; then
-  env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=ci-only-fake-password docker compose --env-file .env.example -f compose.sistema.yaml config --quiet
+if [ -e compose.prod.yaml ] || [ -L compose.prod.yaml ]; then
+  [ -e .env.prod.example ] || { echo "::error file=compose.prod.yaml::compose.prod.yaml exige .env.prod.example com valores fictícios."; exit 1; }
+  env -i PATH="$PATH" HOME="$HOME" docker compose --env-file .env.prod.example -f compose.yaml -f compose.prod.yaml config --quiet
 else
   git fetch --no-tags --depth=1 origin "$PR_BASE_SHA"
-  base_entry=$(git ls-tree --name-only "$PR_BASE_SHA" -- compose.sistema.yaml)
+  base_entry=$(git ls-tree --name-only "$PR_BASE_SHA" -- compose.prod.yaml)
   if [ -n "$base_entry" ]; then
-    echo "::error file=compose.sistema.yaml::O arquivo existe na branch base e foi removido pelo PR. Sua validação é obrigatória."
+    echo "::error file=compose.prod.yaml::O arquivo existe na branch base e foi removido pelo PR. Sua validação é obrigatória."
     exit 1
   fi
-  echo "::warning file=compose.sistema.yaml::Arquivo ausente na branch base e no conteúdo validado pelo PR. Sua criação está prevista na issue #12; ausência temporariamente aceita pela T40-infra. Após integrar a #12, tornar sua existência obrigatória."
+  echo "::warning file=compose.prod.yaml::Arquivo ausente na branch base e no conteúdo validado pelo PR. Sua criação está prevista na issue #12; ausência temporariamente aceita pela T40-infra. Após integrar a #12, tornar sua existência obrigatória."
 fi
 BASH
 ```
@@ -103,7 +124,7 @@ O check esperado é `validate-infrastructure` (workflow `Infra CI`); confirme o 
 3. Habilitar **Require status checks to pass before merging**, adicionar o check confirmado `validate-infrastructure` e selecionar **GitHub Actions** como origem esperada, quando disponível.
 4. Preservar PR obrigatório, uma aprovação de outra pessoa, bloqueio de push direto, de exclusão e de force-push, além das demais regras e restrições de bypass; salvar e comprovar o bloqueio com CI vermelho e a liberação após correção.
 
-Consulta somente de leitura em 04/12/2026: esse Ruleset está ativo para as duas branches, exige uma aprovação, descarta aprovações antigas após novos pushes, exige resolução de discussões e bloqueia exclusão e force-push. Há bypass de administradores da organização somente via PR; não há regra de status check obrigatório. A configuração administrativa e a comprovação remota permanecem pendentes para o responsável humano, conforme RT-10 da SPEC-016. Consulte as [regras disponíveis no GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets).
+Situação em 05/12/2026: o Ruleset exige o check `validate-infrastructure`, com origem GitHub Actions, além das regras anteriores (uma aprovação, descarte de aprovações antigas após novos pushes, resolução de discussões, bloqueio de exclusão e de force-push, e bypass de administradores somente via PR). Falta a comprovação remota do bloqueio com CI vermelho (CA-07 da SPEC-016). Consulte as [regras disponíveis no GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets).
 
 ## Endereços locais e consoles
 
@@ -167,7 +188,7 @@ O script é idempotente: esse procedimento pode ser repetido sem criar outro ban
 
 ### Realm de desenvolvimento
 
-O Keycloak 26.0.7 importa `keycloak/realm-argos.json` como `argos-dev` na primeira
+O Keycloak 26.0.7 importa `keycloak/realms/argos-dev.json` como `argos-dev` na primeira
 inicialização. Antes de iniciar, configure no `.env` a senha fictícia comum
 `ARGOS_DEV_PASSWORD=ArgosDev-2026` para as seguintes contas exclusivamente locais:
 
@@ -220,23 +241,23 @@ networks:
 Com Compose que suporte `!reset` e `!override`, execute na raiz da infra:
 
 ```bash
-docker compose -p argos-teste-realm --env-file .env -f compose.yaml -f /tmp/compose.teste.yaml config --quiet
-docker compose -p argos-teste-realm --env-file .env -f compose.yaml -f /tmp/compose.teste.yaml up -d keycloak
+docker compose -p argos-teste-realm --env-file .env -f compose.yaml -f compose.override.yaml -f /tmp/compose.teste.yaml config --quiet
+docker compose -p argos-teste-realm --env-file .env -f compose.yaml -f compose.override.yaml -f /tmp/compose.teste.yaml up -d keycloak
 curl --fail http://127.0.0.1:18082/realms/argos-dev/.well-known/openid-configuration
-docker compose -p argos-teste-realm --env-file .env -f compose.yaml -f /tmp/compose.teste.yaml stop
+docker compose -p argos-teste-realm --env-file .env -f compose.yaml -f compose.override.yaml -f /tmp/compose.teste.yaml stop
 ```
 
 O projeto cria volumes próprios; confira que projeto, rede, volumes e porta não
-existem antes de iniciar. Ele testa apenas PostgreSQL e Keycloak. A rede é nomeada
-no override porque `argos-local` possui nome fixo. Preserve os volumes existentes;
+existem antes de iniciar. Ele testa apenas PostgreSQL e Keycloak. A rede é renomeada
+no arquivo de teste porque `argos-local`, definida no `compose.override.yaml`, possui nome fixo. Preserve os volumes existentes;
 `stop` preserva também os volumes de teste. Não execute `down -v` no ambiente habitual.
 
 ### Realms e sessões — T55 / issue #29
 
 | Ambiente | Arquivo versionado | Importação |
 | --- | --- | --- |
-| Desenvolvimento | `keycloak/realm-argos.json` (`argos-dev`) | `compose.yaml`, montagem única em `/opt/keycloak/data/import/argos-dev-realm.json` |
-| Produção | `keycloak/argos-realm.json` (`argos`) | Importação comprovada no Compose isolado de teste; integração com `compose.sistema.yaml` pendente da #12/T34 |
+| Desenvolvimento | `keycloak/realms/argos-dev.json` (`argos-dev`) | `compose.yaml` + `compose.override.yaml`, montagem única em `/opt/keycloak/data/import/argos-dev-realm.json` |
+| Produção | `keycloak/realms/argos.json` (`argos`) | Importação comprovada no Compose isolado de teste; integração com `compose.prod.yaml` (nome vigente do antigo `compose.sistema.yaml`) pendente da #12/T34 |
 
 Em ambos, o `argos-client` tem `attributes["access.token.lifespan"]="18000"`,
 SSO Session Idle é 18000 s e SSO Session Max é 36000 s. Cinco horas de token/idle
@@ -267,8 +288,8 @@ resolve `${ARGOS_DASHBOARD_ORIGIN}` durante a importação:
 Não existe domínio definitivo nos documentos consultados. A origem `.invalid`
 usada pela suíte é somente uma fixture HTTPS sem serviço externo. As rotas são
 as já adotadas na T02. A T34 deverá exigir uma origem pública HTTPS autorizada,
-repassá-la ao contêiner e montar **somente** `argos-realm.json`; não montar o
-diretório `keycloak/` inteiro. Ela também integrará `/auth`, hostname e proxy
+repassá-la ao contêiner e montar **somente** `keycloak/realms/argos.json` em
+`/opt/keycloak/data/import/argos-realm.json`; não montar o diretório de realms inteiro. Ela também integrará `/auth`, hostname e proxy
 conforme `INF-I2/I3`; esta entrega não implementa deploy ou proxy. O callback
 `http://127.0.0.1/*` do desktop permanece nos dois realms.
 
@@ -283,7 +304,8 @@ Verificações reproduzíveis, na raiz do repositório:
 
 ```bash
 python3 tests/t55/check_realms.py
-env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=t55-fake docker compose --env-file .env.example -f compose.yaml config --quiet
+env -i PATH="$PATH" HOME="$HOME" docker compose --env-file .env.example -f compose.yaml config --quiet
+env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=t55-fake docker compose --env-file .env.example -f compose.yaml -f compose.override.yaml config --quiet
 python3 tests/t55/runtime.py
 python3 tests/t55/runtime.py --idle-seconds 1860
 ```
@@ -299,8 +321,9 @@ detalhes, inspeção de `exp`/`iat`, painel e resultados esperados estão no
 PostgreSQL 16.6 e Keycloak 26.0.7, rede/volumes próprios e portas loopback dinâmicas,
 sem ler `.env`; ao terminar para os contêineres e preserva os volumes.
 
-[Resultados para T42, CT-098 e CT-099](tests/t55/RESULTADOS.md) distinguem cobertura
-de infraestrutura dos cenários integrados. O teste longo não é substituído por
+[Resultados anteriores para T42](tests/t55/RESULTADOS.md) e a
+[revalidação da resolução](tests/t55/RESULTADOS-POS-MERGE.md) distinguem a cobertura
+de infraestrutura dos cenários integrados e preservam as evidências de cada execução. O teste longo não é substituído por
 expiração acelerada. O Compose definitivo e o CI remoto permanecem pendentes.
 
 ## RabbitMQ: topologia e permissões
@@ -512,13 +535,13 @@ abaixo usam somente credenciais fictícias de `.env.example` e dados sintéticos
 
 ```bash
 export ARGOS_DEV_PASSWORD=ArgosDev-2026 T08_TEST_NETWORK=argos-t08-validation
-docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f tests/compose.t08-isolated.yaml up -d --build
-docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f tests/compose.t08-isolated.yaml ps -a
-docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f tests/compose.t08-isolated.yaml --profile test run --rm rabbitmq-amqp-test
-docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f tests/compose.t08-isolated.yaml run --rm --no-deps -v "$PWD/tests/t08/minio-validate.sh:/test.sh:ro" --entrypoint /bin/sh minio-init /test.sh
+docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f compose.override.yaml -f tests/compose.t08-isolated.yaml up -d --build
+docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f compose.override.yaml -f tests/compose.t08-isolated.yaml ps -a
+docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f compose.override.yaml -f tests/compose.t08-isolated.yaml --profile test run --rm rabbitmq-amqp-test
+docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f compose.override.yaml -f tests/compose.t08-isolated.yaml run --rm --no-deps -v "$PWD/tests/t08/minio-validate.sh:/test.sh:ro" --entrypoint /bin/sh minio-init /test.sh
 docker run --rm --network argos-t08-validation --env-file .env.example -v "$PWD/tests/t08/minio-retention-denial.go:/test.go:ro" --entrypoint /bin/sh golang:1.24.6-alpine3.21 -ec 'mkdir /tmp/s3test; cd /tmp/s3test; cp /test.go main.go; go mod init argos-t08-s3 >/dev/null; go get github.com/minio/minio-go/v7@v7.0.91 >/dev/null; go run .'
-docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f tests/compose.t08-isolated.yaml run --rm --no-deps -v "$PWD/tests/t08/rabbitmq-dlq-validate.sh:/test.sh:ro" --entrypoint /bin/sh rabbitmq-init /test.sh
-docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f tests/compose.t08-isolated.yaml stop
+docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f compose.override.yaml -f tests/compose.t08-isolated.yaml run --rm --no-deps -v "$PWD/tests/t08/rabbitmq-dlq-validate.sh:/test.sh:ro" --entrypoint /bin/sh rabbitmq-init /test.sh
+docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f compose.override.yaml -f tests/compose.t08-isolated.yaml stop
 ```
 
 Além dos comandos anteriores, a suíte AMQP inclui Quorum, contagem, ack, DLQs e comparação

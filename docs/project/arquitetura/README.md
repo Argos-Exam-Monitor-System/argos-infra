@@ -65,6 +65,7 @@ O cliente e a dashboard nunca acessam RabbitMQ, MinIO nem o banco (RNF-14, RNF-2
 - Imagens construídas na própria máquina, com cada repositório fixado na tag ou commit do deploy (`INF-I4`).
 - Realm `argos` (`0312-Q13`).
 - O Serviço de Relatórios escala com `docker compose up --scale` (`INF-I7`).
+- Compose em base, desenvolvimento e produção; clone do argos-infra em `/opt/argos/argos-infra`, imagens construídas pela URL do Git na tag de cada serviço e deploy por serviço com `scripts/deploy.sh` (`INF-I8`).
 
 ## Modelo de dados
 

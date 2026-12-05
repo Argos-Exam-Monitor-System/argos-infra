@@ -8,8 +8,8 @@ import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-DEV = json.loads((ROOT / 'keycloak/realm-argos.json').read_text())
-PROD = json.loads((ROOT / 'keycloak/argos-realm.json').read_text())
+DEV = json.loads((ROOT / 'keycloak/realms/argos-dev.json').read_text())
+PROD = json.loads((ROOT / 'keycloak/realms/argos.json').read_text())
 
 
 class Realms(unittest.TestCase):
@@ -68,15 +68,27 @@ class Realms(unittest.TestCase):
 
     def test_development_compose_selection(self):
         env = {'PATH': os.environ['PATH'], 'HOME': os.environ['HOME'], 'ARGOS_DEV_PASSWORD': 't55-fake'}
-        config = json.loads(subprocess.check_output(
-            ['docker', 'compose', '--env-file', '.env.example', '-f', 'compose.yaml', 'config', '--format', 'json'],
-            cwd=ROOT, env=env))
+        def render(*files):
+            return json.loads(subprocess.check_output(
+                ['docker', 'compose', '--env-file', '.env.example', *files,
+                 'config', '--format', 'json'], cwd=ROOT, env=env))
+
+        base = render('-f', 'compose.yaml')
+        self.assertTrue(all(not service.get('ports') for service in base['services'].values()))
+        self.assertIsNone(base['services']['keycloak'].get('command'))
+        self.assertNotIn('ARGOS_DEV_PASSWORD', base['services']['keycloak']['environment'])
+        self.assertFalse(any(v['target'].startswith('/opt/keycloak/data/import')
+                             for v in base['services']['keycloak']['volumes']))
+        self.assertEqual(set(base['volumes']), {'postgres_data', 'rabbitmq_data', 'minio_data', 'keycloak_data'})
+        config = render('-f', 'compose.yaml', '-f', 'compose.override.yaml')
+        self.assertEqual(render(), config)  # descoberta automática do override
+        self.assertEqual(base['volumes'], config['volumes'])
         keycloak = config['services']['keycloak']
         self.assertEqual(keycloak['image'], 'quay.io/keycloak/keycloak:26.0.7')
         self.assertIn('--import-realm', keycloak['command'])
         imports = [v for v in keycloak['volumes'] if v['target'].startswith('/opt/keycloak/data/import')]
         self.assertEqual(len(imports), 1)
-        self.assertEqual(imports[0]['source'], str(ROOT / 'keycloak/realm-argos.json'))
+        self.assertEqual(imports[0]['source'], str(ROOT / 'keycloak/realms/argos-dev.json'))
         self.assertEqual(imports[0]['target'], '/opt/keycloak/data/import/argos-dev-realm.json')
         self.assertTrue(imports[0]['read_only'])
 

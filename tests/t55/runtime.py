@@ -185,7 +185,8 @@ class Environment:
         self.base = 'http://' + address
         self.wait()
         self.admin = Admin(self.base, 't55-admin', self.env['T55_ADMIN_PASSWORD'])
-        evidence('ambiente', project=self.project, realm=self.realm, keycloak='26.0.7', compose='PASS', url=self.base)
+        evidence('ambiente', project=self.project, realm=self.realm, keycloak='26.0.7', compose='PASS', url=self.base,
+                 realm_file=self.env['T55_REALM_FILE'])
 
     def api(self, method, path='', data=None):
         return self.admin.request(method, '/realms/' + self.realm + path, data)
@@ -326,7 +327,7 @@ def offline(env, tokens):
 
 def expired_complement(env):
     # Realm separado, sem tocar os prazos dos dois realms definitivos.
-    fixture = json.loads((ROOT / 'keycloak/realm-argos.json').read_text())
+    fixture = json.loads((ROOT / 'keycloak/realms/argos-dev.json').read_text())
     fixture['realm'] = 'argos-t55-expiration'
     fixture['users'] = [fixture['users'][3]]
     fixture['users'][0]['credentials'][0]['value'] = env.password
@@ -394,10 +395,10 @@ def main():
         parser.error('A origem deve ser HTTPS sem caminho, credenciais, query, fragmento ou wildcard')
     environments = []
     try:
-        dev = Environment('argos-dev', ROOT / 'keycloak/realm-argos.json', args.dashboard_origin)
+        dev = Environment('argos-dev', ROOT / 'keycloak/realms/argos-dev.json', args.dashboard_origin)
         environments.append(dev)
         dev.start()
-        prod = Environment('argos', ROOT / 'keycloak/argos-realm.json', args.dashboard_origin)
+        prod = Environment('argos', ROOT / 'keycloak/realms/argos.json', args.dashboard_origin)
         environments.append(prod)
         prod.start()
         # Ausência cruzada verificada antes da criação do realm complementar.
@@ -414,7 +415,7 @@ def main():
         require({r['name'] for r in dev.api('GET', '/roles')} - {'default-roles-argos-dev'} ==
                 {r['name'] for r in prod.api('GET', '/roles')} - {'default-roles-argos'}, 'Papéis divergentes')
         evidence('equivalencia-funcional', status='PASS')
-        for user in json.loads((ROOT / 'keycloak/realm-argos.json').read_text())['users']:
+        for user in json.loads((ROOT / 'keycloak/realms/argos-dev.json').read_text())['users']:
             assert_token(dev, native_login(dev, user['username']), matricula=user['attributes']['matricula'][0], roles=user['realmRoles'])
         dashboard_tokens = login(dev.base, dev.realm, 'argos-dashboard', 'professor-a', dev.password, 'http://localhost:5173/sessoes')
         assert_token(dev, dashboard_tokens, 'argos-dashboard', '90000001', ('professor',), 300)
@@ -426,7 +427,7 @@ def main():
             login(dev.base, dev.realm, client_id, 'participante-1', dev.password, redirect, bad_verifier=True)
         evidence('regressao-PKCE-redirects', status='PASS')
         # Produção era vazia acima. Usuário sintético criado só neste projeto descartável.
-        synthetic = copy.deepcopy(json.loads((ROOT / 'keycloak/realm-argos.json').read_text())['users'][3])
+        synthetic = copy.deepcopy(json.loads((ROOT / 'keycloak/realms/argos-dev.json').read_text())['users'][3])
         synthetic['username'] = 't55-synthetic'
         synthetic['credentials'][0]['value'] = prod.password
         synthetic.pop('realmRoles')

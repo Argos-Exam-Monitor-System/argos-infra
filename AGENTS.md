@@ -2,7 +2,7 @@
 
 O ARGOS apoia o acompanhamento de avaliações presenciais, com análise humana dos alertas. Este repositório organiza a infraestrutura local dos componentes; o backend e os demais componentes ficam em repositórios próprios. A fonte de verdade de todo o projeto (escopo, requisitos, registro de decisões, contratos comuns, arquitetura, modelo de dados e testes) está em [docs/project](docs/project/README.md) e vale sobre qualquer outro documento, issue ou cópia no Drive. Documentos internos da infraestrutura: [serviços locais](docs/infra/servicos-locais.md), specs em [specs](docs/specs/README.md), template em [TEMPLATE](docs/specs/TEMPLATE.md) e ADRs em [adr](docs/adr/README.md).
 
-Hoje há Compose com PostgreSQL, RabbitMQ, MinIO, `minio-init` e Keycloak. `compose.yaml` define serviços; `postgres/` inicializa o banco do Keycloak; `minio/` constrói servidor e cliente; `.env.example` documenta variáveis. O README descreve uso local. Não suponha que outros componentes planejados estejam provisionados.
+Hoje há Compose com PostgreSQL, RabbitMQ, `rabbitmq-init`, MinIO, `minio-init` e Keycloak, organizado conforme a decisão `INF-I8`: `compose.yaml` é a base comum, sem portas; `compose.override.yaml` é o desenvolvimento local, carregado automaticamente pelo `docker compose`; `compose.prod.yaml` será a produção (issue #12). Ao combinar arquivos com `-f`, inclua `compose.yaml` e `compose.override.yaml`. `postgres/` inicializa o banco do Keycloak; `rabbitmq/` e `minio/` constroem os jobs de provisionamento; `keycloak/realms/` guarda os realms; `.env.example` documenta variáveis. O README descreve uso local. Não suponha que outros componentes planejados estejam provisionados.
 
 ## Protocolo obrigatório
 
@@ -33,7 +33,7 @@ docker compose down                 # remove contêineres e rede; preserva volum
 sh -n postgres/init-keycloak-db.sh  # sintaxe do script
 ```
 
-O README documenta verificações adicionais e o procedimento para banco já existente. Não há suíte automatizada, análise estática ou workflow de CI no estado atual; não presuma comandos para eles. `docker compose config --quiet` pode validar com `--env-file .env.example` sem imprimir valores.
+O README documenta verificações adicionais e o procedimento para banco já existente. O workflow `Infra CI` valida a base, os Compose de desenvolvimento e de produção e os JSON em todo PR (job `validate-infrastructure`, check obrigatório); não há suíte automatizada de execução dos serviços. `docker compose config --quiet` pode validar com `--env-file .env.example` sem imprimir valores.
 
 ## Git e revisão
 
