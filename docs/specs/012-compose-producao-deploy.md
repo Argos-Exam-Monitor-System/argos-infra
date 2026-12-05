@@ -89,7 +89,9 @@ Deixar no repositório tudo o que o servidor precisa para subir o sistema e atua
 | Compose de produção com todos os perfis | — | aceito; só o Nginx publica portas | PASS |
 | Compose de desenvolvimento inalterado | — | aceito | PASS |
 | `nginx -t` dos templates (Nginx 1.24 local, sem `http2 on`) | — | aceito | PASS |
-| `nginx -t` na imagem `nginx:1.28-alpine` | — | aceito | A EXECUTAR (CI do PR) |
+| `nginx -t` na imagem `nginx:1.28-alpine` | — | aceito | PASS (CI do PR #43) |
+| Imagem da API e da dashboard | — | constrói | PASS (workflow `Docker` em argos-backend#44 e argos-dashboard#24) |
+| Imagem de evidências e de relatórios | — | constrói | BLOCKED (sem código: T22 e T48) |
 | `deploy.sh` com Docker simulado: uso, versão inválida, deploy, falha de build, certificado, infra, repositório sujo, `.env` sem 600, `COMPOSE_FILE` errado, root | — | comportamento do RT-06 | PASS |
 | Primeiro deploy na máquina | NFR-01 | HTTPS, login, `/api`, upload de 2 MB em `/evidence` e SSE | BLOCKED (domínio, Dockerfiles integrados e realm `argos`) |
 
@@ -117,13 +119,15 @@ Deixar no repositório tudo o que o servidor precisa para subir o sistema e atua
 | `compose.prod.yaml`, `.env.prod.example` | `docker compose --env-file .env.prod.example -f compose.yaml -f compose.prod.yaml --profile '*' config --quiet` | saída 0 | saída 0 | PASS | só `nginx` (80, 443) e `nginx-bootstrap` (80) publicam portas |
 | `nginx/templates`, `nginx/bootstrap` | `envsubst` + `nginx -t` (1.24 local) | sintaxe aceita | aceita | PASS | `http2 on` exige 1.25+; validado no CI com 1.28 |
 | `scripts/deploy.sh` | `shellcheck` e 13 cenários com `docker` simulado | RT-06 | conforme | PASS | sem Docker real neste ambiente |
+| Workflow `Infra CI` | PR #43 | Compose de produção, `nginx -t` em 1.28 e `shellcheck` | verde | PASS | — |
+| `Dockerfile` da API e da dashboard | workflow `Docker` | imagem construída | construída | PASS | argos-backend#44, argos-dashboard#24 |
 
 ## 13. Definition of Done
 
 - [x] Implementação dos arquivos do escopo.
 - [ ] Critérios de aceitação CA-04 e CA-05, que dependem do domínio.
 - [x] Documentação e rastreabilidade atualizadas.
-- [ ] CI aplicável aprovado.
+- [x] CI aplicável aprovado.
 - [ ] Revisão humana concluída.
 
 ## 14. Referências
