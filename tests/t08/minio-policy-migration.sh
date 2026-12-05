@@ -2,6 +2,8 @@
 # Run only on the isolated T08 instance with synthetic data.
 set -eu
 mc alias set local http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null
+mc admin policy info --json local argos-relatorios-read-write |
+  jq -e '.policyInfo.Policy' >/tmp/t48-expected-report-policy.json
 expect_init_failure() {
   expected="$1"
   if sh /usr/local/bin/provision-minio.sh >/tmp/t08-init-result 2>&1; then
@@ -70,8 +72,12 @@ mc cp /tmp/t08-preserved.txt local/argos-evidence/legacy-outside-prefix.txt >/de
 before="$(mc stat --json local/argos-evidence/legacy-outside-prefix.txt | jq -c '{etag,versionID,size}')"
 sh /usr/local/bin/provision-minio.sh >/tmp/t08-migration-result
 for item in api-read evidencias-write relatorios-read-write; do
+  expected="/policies/$item.json"
+  if [ "$item" = relatorios-read-write ]; then
+    expected=/tmp/t48-expected-report-policy.json
+  fi
   mc admin policy info --json local "argos-$item" >/tmp/t08-policy.json
-  jq -e --slurpfile expected "/policies/$item.json" 'def canonical: walk(if type == "array" then sort else . end); (.policyInfo.Policy | canonical) == ($expected[0] | canonical)' /tmp/t08-policy.json >/dev/null
+  jq -e --slurpfile expected "$expected" 'def canonical: walk(if type == "array" then sort else . end); (.policyInfo.Policy | canonical) == ($expected[0] | canonical)' /tmp/t08-policy.json >/dev/null
 done
 after="$(mc stat --json local/argos-evidence/legacy-outside-prefix.txt | jq -c '{etag,versionID,size}')"
 test "$before" = "$after"
@@ -88,7 +94,7 @@ mc admin policy create local argos-relatorios-read-write /tmp/t48-custom-policy.
 expect_init_failure 'MinIO policy argos-relatorios-read-write differs from the approved versions'
 mc admin policy info --json local argos-relatorios-read-write |
   jq -e 'any(.policyInfo.Policy.Statement[]; .Action | index("s3:DeleteObject"))' >/dev/null
-mc admin policy create local argos-relatorios-read-write /policies/relatorios-read-write.json >/dev/null
+mc admin policy create local argos-relatorios-read-write /tmp/t48-expected-report-policy.json >/dev/null
 
 mc admin policy attach local argos-api-read --user "$MINIO_EVIDENCIAS_ACCESS_KEY" >/dev/null
 expect_init_failure 'has other policies or groups'

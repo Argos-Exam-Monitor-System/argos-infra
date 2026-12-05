@@ -958,7 +958,27 @@ A validação em MinIO isolado passou para instalação nova e migração com
 PDF existente. Os comandos e a matriz HTTP estão no
 [registro de validação da T48](../../tests/t08/RESULTADOS-T48-MINIO.md).
 
-## 15. Referências
+## 15. Bucket temporário para a finalização T48
+
+A solicitação de implementação autoriza a etapa MinIO prevista na
+[spec da reserva do backend](../../../argos-backend/docs/specs/reserva-geracao-relatorio.md)
+e na [spec da T48](../../../argos-report/docs/specs/t48-report-spec.md).
+O prefixo de escrita da T08 continua valendo para PDFs definitivos conforme
+`MQ-RT-22`. A finalização da T48 acrescenta escrita e leitura versionada
+em `tmp/*` de um bucket separado. O job reaproveita a política de Relatórios
+e aceita para migração as versões exatas usadas pela T08 e pela consulta
+de PDFs da seção 14.
+
+- [x] Provisionar bucket privado e versionado com nome configurável.
+- [x] Restringir as permissões temporárias ao prefixo previsto e à identidade de Relatórios.
+- [x] Definir a estratégia de limpeza preservando referências pendentes.
+- [ ] Integrar a limpeza das versões temporárias com o estado da reserva no backend.
+- [ ] Revisar a alteração com a equipe.
+
+Os resultados de instalação, atualização e disputa multipart estão no
+[registro de validação da T48](../../tests/t08/RESULTADOS-T48-MINIO.md).
+
+## 16. Referências
 
 - Issue #11 — argos-infra.
 - Declaração de Escopo do ARGOS.
