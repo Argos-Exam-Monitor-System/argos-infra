@@ -62,24 +62,47 @@ externo.
 
 O workflow `Infra CI` executa em PRs abertos, atualizados ou reabertos para `main` e `develop`, sem filtro de caminhos. O job `validate-infrastructure` verifica os dois Compose e os objetos JSON do realm e do RabbitMQ, sem iniciar serviços. A verificação JSON é sintática e de tipo de raiz; não comprova a operação dos serviços.
 
-**Bloqueador:** `compose.sistema.yaml` ainda não existe nesta árvore. A [issue #12](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/12) descreve sua execução isolada, adotada provisoriamente abaixo; confirme a forma e as variáveis quando a entrega for integrada. Até então, essa etapa e o job falham por arquivo ausente. Não configure o check como obrigatório antes de obter uma execução verde e confirmar seu nome no GitHub.
+**Exceção temporária da T40-infra:** a criação de `compose.sistema.yaml` está prevista na [issue #12](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/12), que será entregue depois da #16. Se o arquivo estiver ausente tanto no commit base do PR quanto no conteúdo validado (merge do PR), a etapa emite `::warning` explícito sobre a #12 e aceita essa ausência. Se estiver presente, `docker compose config --quiet` é obrigatório e qualquer erro reprova o job. Se existir na base e for removido pelo PR, a etapa emite `::error` e falha. Falhas ao buscar ou inspecionar a base também reprovam o job.
 
-Para reproduzir na raiz, instale Docker Compose v2 e jq. `.env.example` contém valores fictícios para PostgreSQL, Keycloak, RabbitMQ e MinIO (incluindo identidades de serviço); `ARGOS_DEV_PASSWORD=ci-only-fake-password` preenche o único exemplo vazio. O ambiente isolado evita que variáveis do shell ou o `.env` local interfiram:
+A consulta usa o SHA exato de `github.event.pull_request.base.sha`, buscado com `git fetch --no-tags --depth=1`, pois o checkout padrão contém apenas o merge do PR. A execução independente do Compose do sistema segue a #12; confirme a composição e as variáveis fictícias na entrega. **Após integrar a #12, torne a existência do arquivo obrigatória e retire a exceção de ausência e seu aviso**, preservando a validação e a proteção contra remoção. Não é necessário esperar a #12 para obter CI verde e configurar o check obrigatório da #16.
+
+Para reproduzir na raiz, instale Docker Compose v2 ou mais recente e jq. `.env.example` contém valores fictícios para PostgreSQL, Keycloak, RabbitMQ e MinIO (incluindo identidades de serviço); `ARGOS_DEV_PASSWORD=ci-only-fake-password` preenche o único exemplo vazio. O ambiente isolado evita que variáveis do shell ou o `.env` local interfiram. Em um PR, defina `PR_BASE_SHA` com o SHA base daquele evento; para uma comparação local com a `develop` atual, use:
 
 ```bash
+git fetch --no-tags origin develop
+export PR_BASE_SHA="$(git rev-parse origin/develop)"
+bash --noprofile --norc -e -o pipefail <<'BASH'
 docker compose version
 jq --version
 env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=ci-only-fake-password docker compose --env-file .env.example -f compose.yaml config --quiet
 jq -se 'length == 1 and (.[0] | type == "object")' keycloak/realm-argos.json > /dev/null
 jq -se 'length == 1 and (.[0] | type == "object")' rabbitmq/definitions.json > /dev/null
-env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=ci-only-fake-password docker compose --env-file .env.example -f compose.sistema.yaml config --quiet
+if [ -e compose.sistema.yaml ] || [ -L compose.sistema.yaml ]; then
+  env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=ci-only-fake-password docker compose --env-file .env.example -f compose.sistema.yaml config --quiet
+else
+  git fetch --no-tags --depth=1 origin "$PR_BASE_SHA"
+  base_entry=$(git ls-tree --name-only "$PR_BASE_SHA" -- compose.sistema.yaml)
+  if [ -n "$base_entry" ]; then
+    echo "::error file=compose.sistema.yaml::O arquivo existe na branch base e foi removido pelo PR. Sua validação é obrigatória."
+    exit 1
+  fi
+  echo "::warning file=compose.sistema.yaml::Arquivo ausente na branch base e no conteúdo validado pelo PR. Sua criação está prevista na issue #12; ausência temporariamente aceita pela T40-infra. Após integrar a #12, tornar sua existência obrigatória."
+fi
+BASH
 ```
 
-Para verificar falhas, use cópias em um diretório temporário: insira `services: [invalid` em uma cópia de um Compose e passe seu caminho com `-f`; insira `{ invalid json` em uma cópia de cada JSON e passe seu caminho ao mesmo comando `jq`. Ambos devem retornar código diferente de zero (`echo $?`). Para testar ausência, passe um caminho inexistente; para testar variável ausente, crie uma cópia temporária de `.env.example`, deixe `POSTGRES_PASSWORD=` e use-a em `--env-file` com o mesmo ambiente isolado. Preserve os originais. O teste de uma cópia real de `compose.sistema.yaml` aguarda a entrega do arquivo.
+Para verificar falhas, use cópias em um diretório temporário: insira `services: [invalid` em uma cópia de um Compose e passe seu caminho com `-f`; insira `{ invalid json` em uma cópia de cada JSON e passe seu caminho ao mesmo comando `jq`. Ambos devem retornar código diferente de zero. Para testar variável ausente, crie uma cópia temporária de `.env.example`, deixe `POSTGRES_PASSWORD=` e use-a em `--env-file` com o mesmo ambiente isolado. Os demais arquivos continuam obrigatórios. Para testar a exceção, simule bases com e sem o arquivo em um repositório Git temporário e execute a etapa do workflow com o respectivo `PR_BASE_SHA`: ausência em ambos aceita com aviso; presença válida aceita; presença inválida ou remoção de arquivo existente na base recusa. Use somente fixtures temporárias enquanto a #12 não existir; não crie o Compose definitivo. Os resultados locais estão na [SPEC-016](docs/specs/016-validacao-compose-ci.md#11-registro-de-implementação-e-validação).
 
-No GitHub, após entregar o arquivo e obter um PR válido com CI verde, crie um PR de teste separado para `develop` (e repita para `main` se necessário), introduza YAML inválido em um Compose e confirme no Actions que a etapa falha. Com o check obrigatório configurado, verifique que o GitHub impede o merge; corrija o YAML e confirme nova execução verde. Não integre a alteração inválida.
+No GitHub, obtenha um PR válido com CI verde, crie um PR de teste separado para `develop` (e repita para `main` se necessário), introduza YAML inválido em um Compose e confirme no Actions que a etapa falha. Com o check obrigatório configurado, verifique que o GitHub impede o merge; corrija o YAML e confirme nova execução verde. Não integre a alteração inválida.
 
-O check esperado é `validate-infrastructure` (workflow `Infra CI`); confirme o nome efetivamente apresentado após a primeira execução. Um responsável com acesso administrativo deve editar os Rulesets existentes em **Settings → Rules → Rulesets**, para `main` e `develop`, habilitar **Require status checks to pass**, selecionar o check confirmado e salvar. Preserve PR obrigatório, uma aprovação de outra pessoa, proibição de push direto e de force-push, e confira regras de bypass. Essa alteração administrativa e o teste remoto são pendências humanas.
+O check esperado é `validate-infrastructure` (workflow `Infra CI`); confirme o contexto efetivamente publicado na aba **Checks** após a primeira execução. Conforme a [issue #16](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/16), um responsável com acesso administrativo deve:
+
+1. Abrir **Settings → Rules → Rulesets → Git Flow: main e develop** ([Ruleset atual, ID 28764453](https://github.com/Argos-Exam-Monitor-System/argos-infra/rules/28764453)).
+2. Manter o Ruleset ativo e os alvos `refs/heads/main` e `refs/heads/develop`.
+3. Habilitar **Require status checks to pass before merging**, adicionar o check confirmado `validate-infrastructure` e selecionar **GitHub Actions** como origem esperada, quando disponível.
+4. Preservar PR obrigatório, uma aprovação de outra pessoa, bloqueio de push direto, de exclusão e de force-push, além das demais regras e restrições de bypass; salvar e comprovar o bloqueio com CI vermelho e a liberação após correção.
+
+Consulta somente de leitura em 04/12/2026: esse Ruleset está ativo para as duas branches, exige uma aprovação, descarta aprovações antigas após novos pushes, exige resolução de discussões e bloqueia exclusão e force-push. Há bypass de administradores da organização somente via PR; não há regra de status check obrigatório. A configuração administrativa e a comprovação remota permanecem pendentes para o responsável humano, conforme RT-10 da SPEC-016. Consulte as [regras disponíveis no GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets).
 
 ## Endereços locais e consoles
 

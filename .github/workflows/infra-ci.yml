@@ -26,4 +26,18 @@ jobs:
       - name: Validar definições do RabbitMQ
         run: jq -se 'length == 1 and (.[0] | type == "object")' rabbitmq/definitions.json > /dev/null
       - name: Validar compose.sistema.yaml
-        run: env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=ci-only-fake-password docker compose --env-file .env.example -f compose.sistema.yaml config --quiet
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -e compose.sistema.yaml ] || [ -L compose.sistema.yaml ]; then
+            env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=ci-only-fake-password docker compose --env-file .env.example -f compose.sistema.yaml config --quiet
+          else
+            # O checkout do PR contém o merge; consulte também o commit base exato.
+            git fetch --no-tags --depth=1 origin "$PR_BASE_SHA"
+            base_entry=$(git ls-tree --name-only "$PR_BASE_SHA" -- compose.sistema.yaml)
+            if [ -n "$base_entry" ]; then
+              echo "::error file=compose.sistema.yaml::O arquivo existe na branch base e foi removido pelo PR. Sua validação é obrigatória."
+              exit 1
+            fi
+            echo "::warning file=compose.sistema.yaml::Arquivo ausente na branch base e no conteúdo validado pelo PR. Sua criação está prevista na issue #12; ausência temporariamente aceita pela T40-infra. Após integrar a #12, tornar sua existência obrigatória."
+          fi
