@@ -36,7 +36,7 @@
         "s3:PutObject"
       ],
       "Resource": [
-        "arn:aws:s3:::argos-relatorios/*"
+        "arn:aws:s3:::argos-relatorios/relatorios/*"
       ]
     }
   ]

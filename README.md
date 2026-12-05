@@ -247,10 +247,45 @@ confirmar esse contrato antes de implementá-lo.
 | Pedido de relatório | `argos.api` | `api.relatorios.gerar` | `api.relatorios.gerar.dlq` |
 | Conclusão de relatório | `argos.relatorios` | `api.relatorios.concluidos` | `api.relatorios.concluidos.dlq` |
 
-As oito filas são duráveis. Cada fila principal declara `argos.dlx` e a routing key exclusiva de
-sua DLQ como argumentos de dead letter. Assim, `basic.reject` ou `basic.nack` com `requeue=false`
-encaminha a mensagem somente à DLQ correspondente; a topologia não implementa nem comprova três
-tentativas de um consumidor.
+As quatro filas principais são **Quorum**, com `x-queue-type: quorum` e `x-delivery-limit: 2`.
+As quatro DLQs continuam Classic. Todas são duráveis, não exclusivas e sem auto-delete, no vhost
+`/`. Cada principal declara `argos.dlx` e a routing key exclusiva da sua DLQ.
+
+No RabbitMQ **3.13.7**, o limite é ultrapassado após o terceiro retorno com requeue: foram
+observadas exatamente três entregas, com `x-delivery-count` ausente (= 0), 1 e 2; após a terceira
+falha, o broker envia à DLQ com `x-death.reason=delivery_limit`, sem quarta entrega. Limite 3
+produziu quatro entregas no teste de comparação. Não confundir tentativas totais com reentregas.
+As evidências por fila estão em [Resultados da revisão](tests/t08/RESULTADOS-PR28.md).
+
+### Contrato dos consumidores
+
+Usar acknowledgements manuais: sucesso recebe ack após persistir o resultado; falha recuperável
+recebe `basic.nack` ou `basic.reject` com `requeue=true`. O broker mantém o contador nativo;
+interpretar header ausente como zero, e contador 2 como última tentativa. Antes do `nack`, o
+consumidor espera 5 s na primeira falha e 15 s na segunda, decidindo pelo `x-delivery-count`
+(`0412-espera`, de 04/12). Não republicar a mensagem para simular retry nem para atrasar a
+tentativa: quem espera é o consumidor, antes de devolver a mensagem ao broker. Rejeição
+definitiva com `requeue=false` continua enviando imediatamente à DLQ. Quedas de conexão também
+podem provocar reentregas e consumir o limite; o contador não comprova que a aplicação executou
+três processamentos de negócio.
+
+O futuro consumidor de Relatórios deve requeue nas falhas recuperáveis anteriores à última.
+Na última falha, deve publicar `failed` em `argos.relatorios`, routing key
+`api.relatorios.concluidos`, conforme o [contrato oficial do backend](../argos-backend/docs/contracts/messaging.md)
+(`report_id`, `status`, `error`), e devolver a original com requeue para seguir à DLQ.
+A implementação precisa tratar publisher confirms, falhas de publicação e idempotência
+(`report_id` + `status`). Um crash entre publicação e nack pode duplicar resultados; uma falha de
+publicação precisa de estratégia de recuperação para não perder a notificação. A T08 não
+implementa esse consumidor nem valida integralmente o evento `failed`.
+Relatórios não recebe permissão para republicar em `api.relatorios.gerar`.
+
+O dead-lettering preserva a estratégia padrão **at-most-once**: o encaminhamento pode perder
+mensagens em falhas do broker, da DLX ou da fila destino. Os testes comprovam o caminho normal;
+não garantem entrega nem exatamente uma vez. [RabbitMQ 3.13](https://www.rabbitmq.com/docs/3.13/quorum-queues#dead-lettering)
+suporta at-least-once com estratégia explícita, `overflow=reject-publish`, DLX e feature flag
+`stream_queue`; isso exige avaliar recursos, duplicatas e comportamento de destino indisponível.
+Essa estratégia não foi adotada nesta revisão. Um nó único com Quorum não oferece alta
+disponibilidade entre servidores.
 
 | Identidade | Configure | Publica em | Consome de |
 | --- | --- | --- | --- |
@@ -268,6 +303,33 @@ Para reaplicar explicitamente o job após alterar a topologia ou as variáveis, 
 docker compose up -d --build --force-recreate rabbitmq-init
 docker compose logs rabbitmq-init
 ```
+
+### Atualização segura de filas Classic existentes
+
+O tipo é imutável. Nesta versão, importar definitions sobre Classic retornou HTTP 204 sem
+migrar as filas. `rabbitmq-init` verifica os tipos **antes** de alterar identidades/importar e
+falha em caso de conflito; também compara argumentos, recursos e políticas efetivas após a
+importação. Não interpretar o HTTP de importação isoladamente como sucesso da migração.
+
+- **Ambiente novo:** usar o init normalmente e confirmar Quorum e argumentos com
+  `docker compose exec -T rabbitmq rabbitmqctl list_queues name type durable auto_delete arguments`.
+- **Ambiente descartável:** criar outro projeto, rede e volumes, com
+  `tests/compose.t08-isolated.yaml`; preservar os antigos para evidência. Não reutilizar o
+  projeto habitual nem excluir seus volumes.
+- **Ambiente com mensagens:** agendar manutenção e pausar publicadores/consumidores. Inventariar
+  filas, DLQs, consumidores, mensagens prontas e não confirmadas. Exportar definições de forma
+  protegida (podem conter hashes de usuários); esse export **não contém mensagens**. Drenar com
+  processamento confirmado ou transferir para destino temporário durável com publisher confirms,
+  conservando corpo, propriedades, identificadores e referências. Registrar duplicatas possíveis
+  e manter aplicações idempotentes. Não descartar mensagens para tornar a fila vazia.
+- Somente após confirmar `messages_ready=0`, `messages_unacknowledged=0` e ausência de
+  consumidores, obter autorização da equipe para remover/recriar **apenas as quatro filas
+  principais**. A remoção de fila não tem rollback; se a drenagem não for segura, interromper a
+  migração e manter os dados. Reaplicar `rabbitmq-init` para criar Quorum e restaurar bindings,
+  validar a topologia e o fluxo de teste, e retomar produtores/consumidores gradualmente.
+
+DLQs, exchanges e demais serviços devem ser preservados. Não executar `down -v`, apagar volumes
+ou reinicializar PostgreSQL, Keycloak ou MinIO para migrar RabbitMQ. O init não faz exclusões.
 
 ## MinIO: Object Lock, retenção e identidades
 
@@ -295,11 +357,33 @@ versão: aplicações devem guardar a referência imutável, incluindo o version
 | Identidade | `argos-evidence` | `argos-relatorios` |
 | --- | --- | --- |
 | API | Listar e ler objetos | Listar e ler objetos |
-| Evidências | Gravar objetos | Sem acesso |
-| Relatórios | Listar e ler objetos | Gravar objetos |
+| Evidências | Gravar somente `sessoes/*` | Sem acesso |
+| Relatórios | Listar e ler objetos | Gravar somente `relatorios/*` |
 
 Nenhuma identidade de serviço recebe exclusão, alteração de retenção, administração de bucket,
 políticas ou `s3:BypassGovernanceRetention`.
+
+Os `Resource` de `s3:PutObject` são `arn:aws:s3:::argos-evidence/sessoes/*` e
+`arn:aws:s3:::argos-relatorios/relatorios/*`. Escrita na raiz, em `outros/` ou em prefixos
+parecidos (`sessoes-invalido/`, `relatorios-invalido/`) é recusada. Leituras existentes da API
+e de Relatórios são preservadas, inclusive de objetos antigos fora dos prefixos de escrita.
+
+O [contrato do backend](../argos-backend/docs/contracts/messaging.md) define evidências como
+`sessoes/{session_id}/{participation_id}/{evidence_id}.jpg`. O subcaminho de relatórios
+`relatorios/{sessao}/{relatorio}.pdf` permanece Proposta no contrato. A infra obriga apenas os
+prefixos `sessoes/` e `relatorios/`; não cria outra estrutura. Serviços escritores devem ajustar
+suas storage keys antes da atualização; nenhum objeto antigo é movido ou excluído.
+
+Multipart direto (iniciar, enviar partes, concluir) foi validado com `PutObject` dentro dos
+prefixos, e recusado fora deles. Listagem de partes e abort não eram concedidos e continuam
+recusados, inclusive dentro do prefixo. Integrações que precisem dessas operações deverão
+justificar as permissões adicionais, restritas ao mesmo Resource de objetos.
+
+O provisionamento aceita uma política já idêntica ou reduz **somente** a versão anterior
+conhecida da T08, trocando `bucket/*` pelo prefixo. Políticas personalizadas divergentes exigem
+revisão. Antes de atualizar, verifica todas as identidades: políticas adicionais e participação
+em grupos causam erro, para impedir que outra associação conceda acesso mais amplo. A política
+de leitura da API não é alterada. Confirme o sucesso do job antes de liberar os escritores.
 
 ### Atualização segura de bucket existente
 
@@ -353,12 +437,31 @@ abaixo usam somente credenciais fictícias de `.env.example` e dados sintéticos
 export ARGOS_DEV_PASSWORD=ArgosDev-2026 T08_TEST_NETWORK=argos-t08-validation
 docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f tests/compose.t08-isolated.yaml up -d --build
 docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f tests/compose.t08-isolated.yaml ps -a
-docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f tests/compose.t08-isolated.yaml run --rm --no-deps -v "$PWD/tests/t08/rabbitmq-dlq-validate.sh:/test.sh:ro" --entrypoint /bin/sh rabbitmq-init /test.sh
 docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f tests/compose.t08-isolated.yaml --profile test run --rm rabbitmq-amqp-test
 docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f tests/compose.t08-isolated.yaml run --rm --no-deps -v "$PWD/tests/t08/minio-validate.sh:/test.sh:ro" --entrypoint /bin/sh minio-init /test.sh
 docker run --rm --network argos-t08-validation --env-file .env.example -v "$PWD/tests/t08/minio-retention-denial.go:/test.go:ro" --entrypoint /bin/sh golang:1.24.6-alpine3.21 -ec 'mkdir /tmp/s3test; cd /tmp/s3test; cp /test.go main.go; go mod init argos-t08-s3 >/dev/null; go get github.com/minio/minio-go/v7@v7.0.91 >/dev/null; go run .'
+docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f tests/compose.t08-isolated.yaml run --rm --no-deps -v "$PWD/tests/t08/rabbitmq-dlq-validate.sh:/test.sh:ro" --entrypoint /bin/sh rabbitmq-init /test.sh
 docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f tests/compose.t08-isolated.yaml stop
 ```
+
+Além dos comandos anteriores, a suíte AMQP inclui Quorum, contagem, ack, DLQs e comparação
+entre limites 2/3. Para testar persistência, execute as fases abaixo **antes do script de rejeição**. Use a mesma suíte com
+`T08_RABBITMQ_PHASE=seed`, reinicie os quatro serviços **do projeto isolado**, aguarde saúde,
+reaplique os dois jobs e execute com `T08_RABBITMQ_PHASE=verify`. Essas fases publicam/verificam
+mensagens sintéticas persistentes nas quatro principais e nas quatro DLQs.
+Use a rejeição por management (`rabbitmq-dlq-validate.sh`) depois das fases de persistência,
+pois esse teste deixa mensagens nas DLQs. Em teste interrompido, `T08_RABBITMQ_PHASE=recover`
+consome somente fixtures identificadas como `synthetic-t08-*`, recusando corpos desconhecidos;
+use exclusivamente no broker descartável.
+
+`minio-policy-migration.sh`, montado como `/test.sh` em `minio-init`, valida redução das políticas
+v1.0, preservação de objeto antigo, recusa de políticas extras/grupos e idempotência. Ele simula
+permissões antigas temporariamente: execute somente no MinIO isolado e sem testes concorrentes.
+`rabbitmq-classic-migration.sh`, montado da mesma forma em `rabbitmq-init`, precisa de **outro
+broker novo e vazio**, iniciado sozinho antes do init; reproduz importação sobre Classic e a
+recusa segura, deixando a mensagem sintética para inspeção.
+Comandos, resultados por critério e limitações estão em
+[Resultados da revisão do PR #28](tests/t08/RESULTADOS-PR28.md).
 
 Os testes Go baixam dependências oficiais para contêineres temporários e precisam de rede.
 Preserve os volumes de teste para evidência ou remova-os apenas com autorização explícita.

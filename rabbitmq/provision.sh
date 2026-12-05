@@ -92,6 +92,17 @@ put_permissions() {
 
 wait_for_management_api
 
+# Queue type is immutable. Refuse before mutating identities or importing anything.
+api "${management_url}/api/queues/%2F" >/tmp/argos-rabbit-queues.json
+if ! jq -ne --slurpfile expected "$definitions_path" --slurpfile actual /tmp/argos-rabbit-queues.json '
+  all($expected[0].queues[]; . as $q |
+    all($actual[0][] | select(.name == $q.name);
+      .type == ($q.arguments["x-queue-type"] // "classic")))
+' >/dev/null; then
+  echo 'RabbitMQ queue type conflict (Classic/Quorum); stop and follow the README migration procedure. No queues were deleted.' >&2
+  exit 1
+fi
+
 put_user "$RABBITMQ_API_USER" "$RABBITMQ_API_PASSWORD"
 put_user "$RABBITMQ_EVIDENCIAS_USER" "$RABBITMQ_EVIDENCIAS_PASSWORD"
 put_user "$RABBITMQ_RELATORIOS_USER" "$RABBITMQ_RELATORIOS_PASSWORD"
@@ -127,6 +138,24 @@ if ! jq -ne --slurpfile expected "$definitions_path" --slurpfile actual /tmp/arg
       .routing_key == $b.routing_key and .arguments == $b.arguments))
 ' >/dev/null; then
   echo 'Imported RabbitMQ topology conflicts with existing resources; review migration without deleting queues.' >&2
+  exit 1
+fi
+
+# Check runtime type/exclusivity and effective policy overrides as well as definitions.
+api "${management_url}/api/queues/%2F" >/tmp/argos-rabbit-queues.json
+if ! jq -ne --slurpfile expected "$definitions_path" --slurpfile actual /tmp/argos-rabbit-queues.json '
+  all($expected[0].queues[]; . as $q |
+    any($actual[0][]; .name == $q.name and
+      .type == ($q.arguments["x-queue-type"] // "classic") and .exclusive == false and
+      (if .type == "quorum" then
+        ((.effective_policy_definition // {}) as $p |
+          ($p["delivery-limit"] // 2) == 2 and
+          ($p["dead-letter-exchange"] // "argos.dlx") == "argos.dlx" and
+          ($p["dead-letter-routing-key"] // $q.arguments["x-dead-letter-routing-key"]) == $q.arguments["x-dead-letter-routing-key"] and
+          ($p["dead-letter-strategy"] // "at-most-once") == "at-most-once")
+       else true end)))
+' >/dev/null; then
+  echo 'RabbitMQ runtime queue type or effective policy conflicts with the versioned contract; review required.' >&2
   exit 1
 fi
 

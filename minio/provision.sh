@@ -107,14 +107,36 @@ ensure_lifecycle() {
   fi
 }
 
+# MinIO serializes Action/Resource sets in varying orders; compare canonical
+# arrays while preserving every permission, resource and condition.
 upsert_policy() {
   policy="$1"
   file="$2"
   if mc admin policy info --json "$alias_name" "$policy" >/tmp/argos-minio-policy.json 2>&1; then
-    if ! jq -e --slurpfile desired "$file" '.policyInfo.Policy == $desired[0]' \
+    if ! jq -e --slurpfile desired "$file" 'def canonical: walk(if type == "array" then sort else . end);
+      (.policyInfo.Policy | canonical) == ($desired[0] | canonical)' \
       /tmp/argos-minio-policy.json >/dev/null; then
-      echo "MinIO policy $policy already exists with different permissions; review required." >&2
-      exit 1
+      # Only the exact T08 v1.0 write policy may be narrowed automatically.
+      # Any unrelated change still requires review; API read permissions stay intact.
+      case "$policy" in
+        argos-evidencias-write|argos-relatorios-read-write) ;;
+        *) echo "Unexpected MinIO policy $policy; review required." >&2; exit 1 ;;
+      esac
+      if ! jq -e --slurpfile desired "$file" '
+        def canonical: walk(if type == "array" then sort else . end);
+        (.policyInfo.Policy | canonical) == ($desired[0] | walk(
+          if type == "string" then
+            if . == "arn:aws:s3:::argos-evidence/sessoes/*" then "arn:aws:s3:::argos-evidence/*"
+            elif . == "arn:aws:s3:::argos-relatorios/relatorios/*" then "arn:aws:s3:::argos-relatorios/*"
+            else . end
+          else . end) | canonical)' /tmp/argos-minio-policy.json >/dev/null; then
+        echo "MinIO policy $policy differs from both approved versions; review required." >&2
+        exit 1
+      fi
+      mc admin policy create "$alias_name" "$policy" "$file"
+      mc admin policy info --json "$alias_name" "$policy" >/tmp/argos-minio-policy.json
+      jq -e --slurpfile desired "$file" 'def canonical: walk(if type == "array" then sort else . end);
+      (.policyInfo.Policy | canonical) == ($desired[0] | canonical)' /tmp/argos-minio-policy.json >/dev/null
     fi
     return
   elif ! grep -Fq 'XMinioAdminNoSuchPolicy' /tmp/argos-minio-policy.json; then
@@ -124,10 +146,9 @@ upsert_policy() {
   mc admin policy create "$alias_name" "$policy" "$file"
 }
 
-upsert_user() {
+check_user() {
   access_key="$1"
-  secret_key="$2"
-  policy="$3"
+  policy="$2"
   if mc admin user info --json "$alias_name" "$access_key" >/tmp/argos-minio-user.json 2>&1; then
     if ! jq -e --arg policy "$policy" \
       '(.policyName == "" or .policyName == $policy) and ((.memberOf // []) == []) and ((.groups // []) == [])' \
@@ -139,9 +160,18 @@ upsert_user() {
     echo "Unable to inspect MinIO user $access_key." >&2
     exit 1
   fi
-  mc admin user add "$alias_name" "$access_key" "$secret_key"
+}
+
+upsert_user() {
+  check_user "$1" "$3"
+  mc admin user add "$alias_name" "$1" "$2"
   mc admin policy attach "$alias_name" "$policy" --user "$access_key"
 }
+
+# Audit all associations before changing any policy used by these identities.
+check_user "$MINIO_API_ACCESS_KEY" argos-api-read
+check_user "$MINIO_EVIDENCIAS_ACCESS_KEY" argos-evidencias-write
+check_user "$MINIO_RELATORIOS_ACCESS_KEY" argos-relatorios-read-write
 
 ensure_bucket "$MINIO_EVIDENCE_BUCKET"
 ensure_bucket "$MINIO_REPORTS_BUCKET"
