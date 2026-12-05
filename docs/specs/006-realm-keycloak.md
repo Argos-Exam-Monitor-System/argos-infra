@@ -22,6 +22,8 @@
 
 **Issue de referência:** https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/6
 
+> **Atualização de 05/12/2026 (`INF-I8`).** O arquivo `keycloak/realm-argos.json` foi movido para `keycloak/realms/argos-dev.json`, sem mudança de conteúdo, e é montado pelo `compose.override.yaml` no mesmo caminho do contêiner. As menções abaixo ao caminho antigo registram a implementação original.
+
 ## 1. Contexto
 
 O ARGOS utiliza Keycloak como mecanismo de gerenciamento de identidade e acesso (IAM).
