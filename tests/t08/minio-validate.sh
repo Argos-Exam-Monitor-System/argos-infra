@@ -68,6 +68,9 @@ mc cp "api/$evidence_bucket/$evidence_key" /tmp/t08-api-evidence-read.txt >/dev/
 printf 'synthetic report\n' >/tmp/t08-report.txt
 mc cp /tmp/t08-report.txt "reports/$reports_bucket/$report_key" >/dev/null
 mc cp "api/$reports_bucket/$report_key" /tmp/t08-api-report-read.txt >/dev/null
+mc cat "reports/$reports_bucket/$report_key" >/tmp/t08-report-download.txt
+cmp /tmp/t08-report.txt /tmp/t08-report-download.txt
+echo 'PASS: Reports can download a report inside relatorios/'
 report_metadata="$(mc stat --json "root/$reports_bucket/$report_key")"
 check_retention "$report_metadata"
 report_version="$(printf '%s' "$report_metadata" | jq -r '.versionID // empty')"
@@ -91,14 +94,13 @@ expect_denied 'API writing evidence' \
   mc cp /tmp/t08-evidence-v1.txt "api/$evidence_bucket/sessoes/forbidden.txt"
 expect_denied 'API writing reports' \
   mc cp /tmp/t08-report.txt "api/$reports_bucket/relatorios/forbidden.txt"
-for source in "evidence/$evidence_bucket/$evidence_key" "reports/$reports_bucket/$report_key"; do
-  # mc may mask HEAD's 403 as "Unable to guess the type of copy operation".
-  if mc --debug cp "$source" /tmp/t08-forbidden-read.txt 2>&1 | grep -Fq 'HTTP/1.1 403 Forbidden'; then
-    printf 'PASS: reading %s was denied with 403\n' "$source"
-  else
-    fail "reading $source did not return 403"
-  fi
-done
+# mc may mask HEAD's 403 as "Unable to guess the type of copy operation".
+if mc --debug cp "evidence/$evidence_bucket/$evidence_key" /tmp/t08-forbidden-read.txt 2>&1 |
+  grep -Fq 'HTTP/1.1 403 Forbidden'; then
+  echo 'PASS: Evidence service reading its own object was denied with 403'
+else
+  fail 'Evidence service reading its own object did not return 403'
+fi
 expect_denied 'Evidence service deleting evidence' \
   mc rm "evidence/$evidence_bucket/$evidence_key"
 expect_denied 'Reports service deleting reports' \

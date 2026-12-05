@@ -312,7 +312,7 @@ versão: aplicações devem guardar a referência imutável, incluindo o version
 | --- | --- | --- |
 | API | Listar e ler objetos | Listar e ler objetos |
 | Evidências | Gravar somente `sessoes/*` | Sem acesso |
-| Relatórios | Listar e ler objetos | Gravar somente `relatorios/*` |
+| Relatórios | Listar e ler objetos | Ler a versão atual e gravar somente em `relatorios/*` |
 
 Nenhuma identidade de serviço recebe exclusão, alteração de retenção, administração de bucket,
 políticas ou `s3:BypassGovernanceRetention`.
@@ -333,8 +333,10 @@ prefixos, e recusado fora deles. Listagem de partes e abort não eram concedidos
 recusados, inclusive dentro do prefixo. Integrações que precisem dessas operações deverão
 justificar as permissões adicionais, restritas ao mesmo Resource de objetos.
 
-O provisionamento aceita uma política já idêntica ou reduz **somente** a versão anterior
-conhecida da T08, trocando `bucket/*` pelo prefixo. Políticas personalizadas divergentes exigem
+O provisionamento aceita a política vigente e as versões exatas da T08. A versão
+v1.0 tem a escrita restringida ao prefixo. A política de Relatórios da T08,
+com escrita no prefixo, recebe também `s3:GetObject` nesse mesmo prefixo.
+Políticas personalizadas divergentes exigem
 revisão. Antes de atualizar, verifica todas as identidades: políticas adicionais e participação
 em grupos causam erro, para impedir que outra associação conceda acesso mais amplo. A política
 de leitura da API não é alterada. Confirme o sucesso do job antes de liberar os escritores.

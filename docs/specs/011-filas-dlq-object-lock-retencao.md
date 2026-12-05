@@ -946,7 +946,19 @@ nem configuração de retenção com expiração temporal efetivamente observada
 
 Não marcar a issue como concluída enquanto existirem critérios obrigatórios não atendidos, salvo aceite formal da equipe.
 
-## 14. Referências
+## 14. Ajuste de leitura para a T48
+
+A política de Relatórios passa a conceder `s3:GetObject` em
+`argos-relatorios/relatorios/*` para a verificação de PDFs já gerados.
+A matriz de RT-12 registra a política original da T08. O provisionamento
+atualiza as duas versões aprovadas dessa política e rejeita políticas
+personalizadas.
+
+A validação em MinIO isolado passou para instalação nova e migração com
+PDF existente. Os comandos e a matriz HTTP estão no
+[registro de validação da T48](../../tests/t08/RESULTADOS-T48-MINIO.md).
+
+## 15. Referências
 
 - Issue #11 — argos-infra.
 - Declaração de Escopo do ARGOS.
