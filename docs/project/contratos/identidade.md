@@ -4,7 +4,7 @@
 
 | Ambiente | Realm | Onde |
 | --- | --- | --- |
-| Local | `argos-dev` | `keycloak/realm-argos.json` deste repositório, importado na subida (T02) |
+| Local | `argos-dev` | `keycloak/realms/argos-dev.json` deste repositório, importado na subida (T02) |
 | Produção | `argos` | Compose do sistema (T34), federado com o SUAP (T33) |
 
 Decisão `0312-Q13`. Usuários de teste existem só no `argos-dev`.

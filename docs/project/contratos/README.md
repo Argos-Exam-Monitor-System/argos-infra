@@ -8,7 +8,7 @@ Cada contrato tem um lugar só. Os que nascem do código ficam no repositório q
 | SSE da dashboard | Spec 006 do backend, seção 7.10 | API e dashboard |
 | Filas (`api.eventos.processar`, `api.evidencias.recebidas`, `api.relatorios.gerar`, `api.relatorios.concluidos`) | `argos-backend/docs/contracts/messaging.md` | API, Serviço de Evidências e Serviço de Relatórios |
 | Topologia das filas e buckets | `rabbitmq/definitions.json` e `minio/` deste repositório (T08) | Infra |
-| Realm, papéis e clients | `keycloak/realm-argos.json` deste repositório e [identidade](identidade.md) | Infra |
+| Realm, papéis e clients | `keycloak/realms/argos-dev.json` deste repositório e [identidade](identidade.md) | Infra |
 | Eventos, catálogo de `type` e HMAC | [eventos e integridade](eventos-e-integridade.md) | Cliente, API e argos-evidence |
 | Blacklist, catálogo e presets | [blacklist](blacklist.md) | API e cliente |
 | Evidências de tela | [evidências](evidencias.md) | Cliente, argos-evidence e API |
