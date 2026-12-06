@@ -34,7 +34,7 @@ Visão dos componentes, de quem fala com quem e de onde cada um roda. O diagrama
 | Serviço de Evidências | MinIO | S3, escrita em `argos-evidence/sessoes/` | Gravar o print |
 | Serviço de Evidências | RabbitMQ | AMQP | Publicar `api.evidencias.recebidas` |
 | Serviço de Relatórios | RabbitMQ | AMQP | Consumir `api.relatorios.gerar`; publicar `api.relatorios.concluidos` |
-| Serviço de Relatórios | API | REST com API key | Dados da sessão (rotas internas, T51) |
+| Serviço de Relatórios | API | REST com duas API keys (`0612-chaves-internas`) | Dados da sessão (rotas internas, T51) e reserva da geração (T48) |
 | Serviço de Relatórios | MinIO | S3, leitura em `argos-evidence`; leitura e escrita em `argos-relatorios/relatorios/` | Prints no PDF, gravação do PDF e consulta do PDF já gerado quando o pedido é reentregue (T48) |
 | Keycloak | SUAP | Federação de identidade | Login institucional |
 
