@@ -44,7 +44,7 @@ Deixar no repositório tudo o que o servidor precisa para subir o sistema e atua
 
 - Domínio e DNS (T50), federação SUAP (T33), Prometheus e Grafana (T35-infra).
 - Código do Serviço de Evidências (T22) e do Serviço de Relatórios (T48): os dois ficam atrás dos perfis `evidencias` e `relatorios` até existirem.
-- Chave do token da prova (T15) e API key interna (T51): entram no Compose quando os serviços as lerem.
+- Chave do token da prova (T15) e API key interna (T51): ficaram fora desta entrega e entraram no Compose em 06/12, com a chave de assinatura, o segredo HMAC e as duas API keys internas (T48 e T51) gerados no servidor ([deploy](../infra/deploy.md#segredos-da-api)).
 - Deploy automático por workflow (registrado na `INF-I8` como passo seguinte).
 - Tornar obrigatória a existência do `compose.prod.yaml` no CI: fica para depois do merge, em PR próprio, para não conflitar com o PR #41.
 

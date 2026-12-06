@@ -7,6 +7,8 @@ A blacklist de uma sessão é o preset escolhido pelo professor mais os sinais g
 - A sessão guarda uma cópia versionada das regras. Editar o preset depois não muda a sessão (`PT-PD-08`).
 - O heartbeat informa a versão vigente; o cliente baixa a blacklist completa só quando a versão muda (RF-25).
 - A blacklist é assinada pela API em ES256 sobre o JSON canônico (RFC 8785) de `{version, items}`, com o `kid` no JWKS (`API-Q-07`).
+- A assinatura vai em `signature` no formato JWS (RFC 7518, seção 3.4): `R ‖ S`, com 32 bytes cada, em base64url sem `=` (86 caracteres); no Rust, `p256::ecdsa::Signature::from_slice`. A resposta devolve `items` exatamente como gravados, para que o cliente chegue aos mesmos bytes ao canonicalizar (`014-Q-09`).
+- A blacklist só vem no heartbeat com monitoramento autorizado (sessão em andamento, participação aprovada e conexão aberta) e quando a versão informada pelo cliente é outra (`014-Q-07`).
 - Assinatura inválida: o cliente gera alerta e continua com a última blacklist válida; se não tiver nenhuma, usa só os sinais gerais embutidos nele (`PT-PD-13`).
 
 ## Sinais gerais

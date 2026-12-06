@@ -2,7 +2,7 @@
 
 Regras comuns ao cliente (que gera e assina os eventos), à API (que recebe, confere e reaplica a blacklist) e à dashboard (que mostra). O formato das rotas e dos campos JSON está no OpenAPI do backend; este documento fixa o que precisa ser igual dos dois lados.
 
-Decisões de origem: `PT-PD-01`, `PT-PD-06`, `API-Q-10`, `T16`, `0412-classification`, `0412-HMAC` e as `015-*` (spec 015 do backend, T20) no [registro de decisões](../decisoes.md).
+Decisões de origem: `PT-PD-01`, `PT-PD-06`, `API-Q-10`, `T16`, `0412-classification`, `0412-HMAC`, as `015-*` (spec 015 do backend, T20) e as `028-*` (spec 028 do backend, T54) no [registro de decisões](../decisoes.md).
 
 ## Classificação
 
@@ -65,12 +65,12 @@ Acesso remoto chega como `process_started` com o item da blacklist. Navegador n�
 
 | `type` | Quando | Tarefa |
 | --- | --- | --- |
-| `participant_disconnected` / `participant_reconnected` | 15 s sem heartbeat; volta | T15, T54 |
+| `participant_disconnected` / `participant_reconnected` | 15 s sem heartbeat (alerta, `data` `{"last_seen_at"}`); volta (registro, `data` `{}`) (`014-Q-10`) | T15, T54 |
 | `participant_left` | Saída voluntária confirmada (`PT-PD-05`) | T14 |
 | `simultaneous_connection` | O mesmo aluno em dois clientes | T54 |
 | `windows_user_mismatch` | Usuário do Windows diferente do usuário do SUAP | T14 |
 | `computer_switch_authorized` | Troca de computador aprovada | T54 |
-| `hmac_key_reissued` | Chave HMAC entregue de novo | T15 |
+| `hmac_key_reissued` | Chave HMAC entregue, inclusive a primeira vez (registro, `data` `{"from_sequence"}`; `014-Q-12`) | T15 |
 | `client_restarted_offline` | Reinício do cliente sem rede, com eventos sem HMAC (`PT-PD-06`) | T20 |
 | `event_chain_broken` | Lacuna na sequência ou HMAC inválido | T20 |
 | `evidence_inconsistent` | Hash do print diferente do declarado no evento | T23 |
@@ -88,6 +88,15 @@ O alerta de print cujo evento não chega (`0312-Q2`) ainda não tem `type` nem p
 | `event_chain_broken` | `sequence_reused` | `{"reason", "sequence", "event_id", "rejected_event_id"}`: mesma sequência com outro `id`; o novo não é gravado (`015-Q-05`) |
 | `event_chain_broken` | `sequence_regressed` | `{"reason", "previous_last_sequence", "reported_last_sequence"}`: heartbeat com `last_sequence` menor que o anterior (`015-Q-10`) |
 | `client_restarted_offline` | — | `{"unsigned_events", "from_sequence", "to_sequence"}`, um por trecho contínuo sem HMAC em cada lote |
+
+### Dados dos eventos da troca de computador
+
+`028-Q-04` e `028-Q-06`. Sem sequência nem HMAC (`PT-PD-01`); `ocorrido_em` no instante da autorização ou da detecção.
+
+| `type` | Classificação | Conexão | `data` |
+| --- | --- | --- | --- |
+| `computer_switch_authorized` | registro | a nova, autorizada | `{"previous_connection_id"}`: a conexão encerrada pela troca |
+| `simultaneous_connection` | alerta | a que passou a dar sinal | `{"other_connection_id"}`: a outra conexão aberta da participação, que já dava sinal |
 
 ## Forma canônica do HMAC
 
@@ -116,7 +125,8 @@ O vetor de teste fica em [vetor-hmac.json](vetor-hmac.json): chave, 3 eventos en
 ## Chave HMAC
 
 - A chave fica só em memória, no serviço ARGOS do cliente (RNF-21, `PT-PD-06`).
-- Cada entrega da chave gera uma chave nova e o evento do servidor `hmac_key_reissued`.
+- Cada entrega da chave gera uma chave nova e o evento do servidor `hmac_key_reissued`, com `from_sequence` igual ao `last_sequence` do heartbeat mais 1 (`014-Q-12`).
+- A API não grava a chave: deriva cada uma do segredo `ARGOS_HMAC_SECRET`, do `connection_id` e do id do `hmac_key_reissued` da entrega, e a verificação reconstrói a chave pelos eventos da conexão (`014-P-01`).
 - Depois de reinício do cliente sem rede, os eventos seguem sem HMAC e com a sequência contínua. A API aceita esses eventos e registra `client_restarted_offline` com a quantidade de eventos sem assinatura. Lacuna de sequência continua gerando `event_chain_broken`.
 
 ## Recepção

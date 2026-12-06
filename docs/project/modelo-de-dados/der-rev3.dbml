@@ -7,6 +7,8 @@
 // Nenhuma chave estrangeira apaga em cascata (DER-012). PD-06 (guarda da chave HMAC) segue em aberto.
 // Mudanças de 05/12 (015-P-02, 015-P-07; V4 do backend): evento do cliente pode vir sem assinatura (PT-PD-06),
 // e Eventos ganha evidencia_id e evidencia_sha256.
+// Mudança de 06/12 (0612-reservas; V5 do backend): tabela ReservasGeracaoRelatorio, a reserva da geração
+// de cada relatório (T48). A coluna report_id mantém o nome em inglês da migration.
 
 Table CatalogoItensBlacklist {
  id uuid [pk]
@@ -81,6 +83,24 @@ Table Relatorios {
  sha256 char(64)
  paginas int
  mensagem_erro varchar(500)
+}
+
+Table ReservasGeracaoRelatorio {
+ report_id uuid [pk, note: '0612-reservas: uma reserva por relatório']
+ tentativa_id uuid [not null]
+ token uuid [not null, note: 'concessão de 60 s']
+ versao bigint [not null, note: 'cresce a cada nova concessão (> 0)']
+ expira_em datetime [not null]
+ finalizacao_id uuid [note: 'finalização: os 7 campos, até paginas, vêm juntos ou nenhum']
+ chave_temporaria text [note: 'PDF em tmp/* do bucket temporário (0612-bucket-temporario)']
+ versao_temporaria text
+ chave_definitiva varchar(500)
+ sha256 char(64)
+ tamanho bigint [note: '> 0']
+ paginas int [note: '> 0']
+ recibo uuid [unique, note: 'conclusão autorizada: ready (com finalização e versao_definitiva) ou failed (com erro)']
+ versao_definitiva text
+ erro varchar(500)
 }
 
 Table Auditoria {
@@ -188,6 +208,7 @@ Ref: SessoesAvaliacao.professor_id > Usuarios.id
 Ref: Relatorios.sessao_id > SessoesAvaliacao.id
 Ref: Relatorios.participacao_id > Participacoes.id
 Ref: Relatorios.solicitado_por_id > Usuarios.id
+Ref: ReservasGeracaoRelatorio.report_id - Relatorios.id
 Ref: Participacoes.sessao_id > SessoesAvaliacao.id
 Ref: Participacoes.participante_id > Usuarios.id
 Ref: Participacoes.verificado_por_id > Usuarios.id
