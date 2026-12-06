@@ -262,13 +262,13 @@ no arquivo de teste porque `argos-local`, definida no `compose.override.yaml`, p
 | Ambiente | Arquivo versionado | Importação |
 | --- | --- | --- |
 | Desenvolvimento | `keycloak/realms/argos-dev.json` (`argos-dev`) | `compose.yaml` + `compose.override.yaml`, montagem única em `/opt/keycloak/data/import/argos-dev-realm.json` |
-| Produção | `keycloak/realms/argos.json` (`argos`) | Importação comprovada no Compose isolado de teste; integração com `compose.prod.yaml` (nome vigente do antigo `compose.sistema.yaml`) pendente da #12/T34 |
+| Produção | `keycloak/realms/argos.json` (`argos`) | `compose.yaml` + `compose.prod.yaml` (T34), montagem única em `/opt/keycloak/data/import/argos-realm.json` |
 
 Em ambos, o `argos-client` tem `attributes["access.token.lifespan"]="18000"`,
 SSO Session Idle é 18000 s e SSO Session Max é 36000 s. Cinco horas de token/idle
-vêm de `PT-PD-14`; dez horas de máximo seguem a SPEC-029 aprovada (o registro
-oficial não estabelece outro valor). O máximo SSO não é o horário-limite de uma
-avaliação, que é responsabilidade das aplicações. A duração global não foi
+vêm de `PT-PD-14`; as dez horas de máximo vêm da SPEC-029, registradas como
+`0612-sso-max` em [decisões](docs/project/decisoes.md). O máximo SSO não é o
+horário-limite de uma avaliação, que é responsabilidade das aplicações. A duração global não foi
 alterada: Keycloak 26.0.7 importa o padrão de 300 s, usado pelo `argos-dashboard`.
 Novas sessões emitem tokens do cliente com `exp - iat = 18000`; sessões próximas
 do máximo podem emitir tokens mais curtos. Client Session Idle/Max são herdados
@@ -280,9 +280,9 @@ URLs e logout locais permanecem. Produção não contém usuários, credenciais,
 chaves privadas ou federação. O Keycloak gera suas próprias chaves em cada realm.
 Coordenador continua com atribuição administrativa de ambos os papéis separados.
 
-Na produção, defina **dentro do contêiner Keycloak** `ARGOS_DASHBOARD_ORIGIN` com
-a origem HTTPS aprovada pela T50, sem barra final ou caminho. O Keycloak 26.0.7
-resolve `${ARGOS_DASHBOARD_ORIGIN}` durante a importação:
+Na produção, o `compose.prod.yaml` define **dentro do contêiner Keycloak**
+`ARGOS_DASHBOARD_ORIGIN` como `https://${ARGOS_DOMAIN}`, sem barra final ou
+caminho. O Keycloak 26.0.7 resolve `${ARGOS_DASHBOARD_ORIGIN}` durante a importação:
 
 | Campo da dashboard | Valor |
 | --- | --- |
@@ -290,12 +290,12 @@ resolve `${ARGOS_DASHBOARD_ORIGIN}` durante a importação:
 | Web Origins | `${ARGOS_DASHBOARD_ORIGIN}` |
 | Post Logout Redirect URIs | `${ARGOS_DASHBOARD_ORIGIN}/login` |
 
-Não existe domínio definitivo nos documentos consultados. A origem `.invalid`
+O domínio vem de `ARGOS_DOMAIN` no `.env` do servidor. A origem `.invalid`
 usada pela suíte é somente uma fixture HTTPS sem serviço externo. As rotas são
-as já adotadas na T02. A T34 deverá exigir uma origem pública HTTPS autorizada,
-repassá-la ao contêiner e montar **somente** `keycloak/realms/argos.json` em
-`/opt/keycloak/data/import/argos-realm.json`; não montar o diretório de realms inteiro. Ela também integrará `/auth`, hostname e proxy
-conforme `INF-I2/I3`; esta entrega não implementa deploy ou proxy. O callback
+as já adotadas na T02. O `compose.prod.yaml` (T34) monta **somente**
+`keycloak/realms/argos.json` em `/opt/keycloak/data/import/argos-realm.json`,
+sem o diretório de realms inteiro, e serve o Keycloak em `/auth`, com hostname e
+cabeçalhos do proxy conforme `INF-I2/I3`. O callback
 `http://127.0.0.1/*` do desktop permanece nos dois realms.
 
 `--import-realm` ignora realms existentes. Para atualização administrativa sem
