@@ -82,15 +82,11 @@ externo.
 
 O workflow `Infra CI` executa em PRs abertos, atualizados ou reabertos para `main` e `develop`, sem filtro de caminhos. O job `validate-infrastructure` verifica a base (`compose.yaml`), o Compose de desenvolvimento (base e `compose.override.yaml`), o de produção (base e `compose.prod.yaml`, com `.env.prod.example`) e todos os objetos JSON em `keycloak/realms/` (exigindo `argos-dev.json` e `argos.json`) e do RabbitMQ, sem iniciar serviços. A verificação JSON é sintática e de tipo de raiz; não comprova a operação dos serviços.
 
-**Exceção temporária da T40-infra:** a criação de `compose.prod.yaml` está prevista na [issue #12](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/12), que será entregue depois da #16. Se o arquivo estiver ausente tanto no commit base do PR quanto no conteúdo validado (merge do PR), a etapa emite `::warning` explícito sobre a #12 e aceita essa ausência. Se estiver presente, `.env.prod.example` com valores fictícios também é obrigatório, a validação com `docker compose config --quiet` é executada e qualquer erro reprova o job. Se existir na base e for removido pelo PR, a etapa emite `::error` e falha. Falhas ao buscar ou inspecionar a base também reprovam o job.
+`compose.prod.yaml` e `.env.prod.example` são obrigatórios desde a T34 ([issue #12](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/12)). Se um deles faltar, ou for um link quebrado, a etapa emite `::error` e falha; presentes, o Compose de produção é validado com todos os perfis por `docker compose config --quiet`, e qualquer erro reprova o job. A exceção temporária da T40-infra, que aceitava a ausência com aviso, saiu depois da integração da #12.
 
-A consulta usa o SHA exato de `github.event.pull_request.base.sha`, buscado com `git fetch --no-tags --depth=1`, pois o checkout padrão contém apenas o merge do PR. O conteúdo do Compose de produção segue a #12; confirme a composição e as variáveis fictícias na entrega. **Após integrar a #12, torne a existência do arquivo obrigatória e retire a exceção de ausência e seu aviso**, preservando a validação e a proteção contra remoção. Não é necessário esperar a #12 para obter CI verde e configurar o check obrigatório da #16.
-
-Para reproduzir na raiz, instale Docker Compose v2 ou mais recente e jq. `.env.example` contém valores fictícios para PostgreSQL, Keycloak, RabbitMQ e MinIO (incluindo identidades de serviço); `ARGOS_DEV_PASSWORD=ci-only-fake-password` preenche o único exemplo vazio. O ambiente isolado evita que variáveis do shell ou o `.env` local interfiram. Em um PR, defina `PR_BASE_SHA` com o SHA base daquele evento; para uma comparação local com a `develop` atual, use:
+Para reproduzir na raiz, instale Docker Compose v2 ou mais recente e jq. `.env.example` contém valores fictícios para PostgreSQL, Keycloak, RabbitMQ e MinIO (incluindo identidades de serviço); `ARGOS_DEV_PASSWORD=ci-only-fake-password` preenche o único exemplo vazio. O ambiente isolado evita que variáveis do shell ou o `.env` local interfiram:
 
 ```bash
-git fetch --no-tags origin develop
-export PR_BASE_SHA="$(git rev-parse origin/develop)"
 bash --noprofile --norc -e -o pipefail <<'BASH'
 docker compose version
 jq --version
@@ -103,22 +99,14 @@ for realm in keycloak/realms/*.json; do
   jq -se 'length == 1 and (.[0] | type == "object")' "$realm" > /dev/null
 done
 jq -se 'length == 1 and (.[0] | type == "object")' rabbitmq/definitions.json > /dev/null
-if [ -e compose.prod.yaml ] || [ -L compose.prod.yaml ]; then
-  [ -e .env.prod.example ] || { echo "::error file=compose.prod.yaml::compose.prod.yaml exige .env.prod.example com valores fictícios."; exit 1; }
-  env -i PATH="$PATH" HOME="$HOME" docker compose --env-file .env.prod.example -f compose.yaml -f compose.prod.yaml config --quiet
-else
-  git fetch --no-tags --depth=1 origin "$PR_BASE_SHA"
-  base_entry=$(git ls-tree --name-only "$PR_BASE_SHA" -- compose.prod.yaml)
-  if [ -n "$base_entry" ]; then
-    echo "::error file=compose.prod.yaml::O arquivo existe na branch base e foi removido pelo PR. Sua validação é obrigatória."
-    exit 1
-  fi
-  echo "::warning file=compose.prod.yaml::Arquivo ausente na branch base e no conteúdo validado pelo PR. Sua criação está prevista na issue #12; ausência temporariamente aceita pela T40-infra. Após integrar a #12, tornar sua existência obrigatória."
-fi
+for required in compose.prod.yaml .env.prod.example; do
+  [ -f "$required" ] || { echo "::error file=$required::Arquivo obrigatório ausente (T34, issue #12)."; exit 1; }
+done
+env -i PATH="$PATH" HOME="$HOME" docker compose --env-file .env.prod.example -f compose.yaml -f compose.prod.yaml --profile '*' config --quiet
 BASH
 ```
 
-Para verificar falhas, use cópias em um diretório temporário: insira `services: [invalid` em uma cópia de um Compose e passe seu caminho com `-f`; insira `{ invalid json` em uma cópia de cada JSON e passe seu caminho ao mesmo comando `jq`. Ambos devem retornar código diferente de zero. Para testar variável ausente, crie uma cópia temporária de `.env.example`, deixe `POSTGRES_PASSWORD=` e use-a em `--env-file` com o mesmo ambiente isolado. Os demais arquivos continuam obrigatórios. Para testar a exceção, simule bases com e sem o arquivo em um repositório Git temporário e execute a etapa do workflow com o respectivo `PR_BASE_SHA`: ausência em ambos aceita com aviso; presença válida aceita; presença inválida ou remoção de arquivo existente na base recusa. Use somente fixtures temporárias enquanto a #12 não existir; não crie o Compose definitivo. Os resultados locais estão na [SPEC-016](docs/specs/016-validacao-compose-ci.md#11-registro-de-implementação-e-validação).
+Para verificar falhas, use cópias em um diretório temporário: insira `services: [invalid` em uma cópia de um Compose e passe seu caminho com `-f`; insira `{ invalid json` em uma cópia de cada JSON e passe seu caminho ao mesmo comando `jq`. Ambos devem retornar código diferente de zero. Para testar variável ausente, crie uma cópia temporária de `.env.example`, deixe `POSTGRES_PASSWORD=` e use-a em `--env-file` com o mesmo ambiente isolado. Os demais arquivos continuam obrigatórios. Para testar o Compose de produção, rode a etapa numa cópia temporária do repositório sem `compose.prod.yaml`, sem `.env.prod.example` ou com um deles como link quebrado: as três situações devem falhar. Os resultados locais estão na [SPEC-016](docs/specs/016-validacao-compose-ci.md#11-registro-de-implementação-e-validação).
 
 No GitHub, obtenha um PR válido com CI verde, crie um PR de teste separado para `develop` (e repita para `main` se necessário), introduza YAML inválido em um Compose e confirme no Actions que a etapa falha. Com o check obrigatório configurado, verifique que o GitHub impede o merge; corrija o YAML e confirme nova execução verde. Não integre a alteração inválida.
 

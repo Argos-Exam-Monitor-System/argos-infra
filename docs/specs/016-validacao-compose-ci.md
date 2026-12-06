@@ -193,6 +193,8 @@ Exceção temporária autorizada porque a #16 antecede a #12:
 
 Após a integração da #12, tornar a existência do arquivo obrigatória, retirar a exceção de ausência e seu aviso, confirmar a composição e as variáveis fictícias necessárias, e repetir os testes com o arquivo real. Não criar um Compose definitivo, vazio ou fictício nesta tarefa; fixtures somente em diretórios temporários de teste.
 
+**Concluído em 06/12/2026, depois da integração da #12 (T34):** `compose.prod.yaml` e `.env.prod.example` passaram a ser obrigatórios, e a exceção de ausência, com o aviso e a consulta ao commit base, saiu do workflow. A proteção contra remoção continua coberta, porque a ausência agora sempre reprova o job.
+
 ### RT-07 — Validação do realm
 
 Validar o arquivo:
