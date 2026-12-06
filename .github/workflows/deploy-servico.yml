@@ -78,14 +78,25 @@ jobs:
             [ -n "${!nome}" ] || { echo "::error::Falta o segredo $nome no environment production ou na organização."; exit 1; }
           done
           install -d -m 700 ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
+          # Segredos colados à mão podem trazer \r e espaços; o endereço não pode ter nenhum.
+          host="$(printf '%s' "$DEPLOY_HOST" | tr -d '[:space:]')"
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy
           chmod 600 ~/.ssh/deploy
-          # Identidade do servidor fixada: sem StrictHostKeyChecking=no.
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # Identidade do servidor fixada: sem StrictHostKeyChecking=no. A chave do segredo é
+          # gravada sob um apelido fixo (HostKeyAlias), para não depender de o segredo trazer
+          # o mesmo nome ou IP de DEPLOY_HOST; comentários e linhas vazias são ignorados.
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" | tr -d '\r' | awk '
+            /^[[:space:]]*(#|$)/ { next }
+            { for (i = 1; i < NF; i++) if ($i ~ /^(ssh-|ecdsa-|sk-)/) { print "argos-servidor", $i, $(i + 1); next } }
+          ' > ~/.ssh/known_hosts
+          [ -s ~/.ssh/known_hosts ] || { echo "::error::DEPLOY_KNOWN_HOSTS não tem nenhuma chave reconhecível (esperado: saída do ssh-keyscan)."; exit 1; }
           chmod 644 ~/.ssh/known_hosts
+          echo "Chave do servidor fixada:"
+          ssh-keygen -lf ~/.ssh/known_hosts
           {
             echo "Host argos"
-            echo "  HostName $DEPLOY_HOST"
+            echo "  HostName $host"
+            echo "  HostKeyAlias argos-servidor"
             echo "  User deploy"
             echo "  IdentityFile ~/.ssh/deploy"
             echo "  IdentitiesOnly yes"
