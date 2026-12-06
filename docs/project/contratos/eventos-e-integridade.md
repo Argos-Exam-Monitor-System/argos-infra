@@ -65,12 +65,12 @@ Acesso remoto chega como `process_started` com o item da blacklist. Navegador n�
 
 | `type` | Quando | Tarefa |
 | --- | --- | --- |
-| `participant_disconnected` / `participant_reconnected` | 15 s sem heartbeat; volta | T15, T54 |
+| `participant_disconnected` / `participant_reconnected` | 15 s sem heartbeat (alerta, `data` `{"last_seen_at"}`); volta (registro, `data` `{}`) (`014-Q-10`) | T15, T54 |
 | `participant_left` | Saída voluntária confirmada (`PT-PD-05`) | T14 |
 | `simultaneous_connection` | O mesmo aluno em dois clientes | T54 |
 | `windows_user_mismatch` | Usuário do Windows diferente do usuário do SUAP | T14 |
 | `computer_switch_authorized` | Troca de computador aprovada | T54 |
-| `hmac_key_reissued` | Chave HMAC entregue de novo | T15 |
+| `hmac_key_reissued` | Chave HMAC entregue, inclusive a primeira vez (registro, `data` `{"from_sequence"}`; `014-Q-12`) | T15 |
 | `client_restarted_offline` | Reinício do cliente sem rede, com eventos sem HMAC (`PT-PD-06`) | T20 |
 | `event_chain_broken` | Lacuna na sequência ou HMAC inválido | T20 |
 | `evidence_inconsistent` | Hash do print diferente do declarado no evento | T23 |
@@ -125,7 +125,8 @@ O vetor de teste fica em [vetor-hmac.json](vetor-hmac.json): chave, 3 eventos en
 ## Chave HMAC
 
 - A chave fica só em memória, no serviço ARGOS do cliente (RNF-21, `PT-PD-06`).
-- Cada entrega da chave gera uma chave nova e o evento do servidor `hmac_key_reissued`.
+- Cada entrega da chave gera uma chave nova e o evento do servidor `hmac_key_reissued`, com `from_sequence` igual ao `last_sequence` do heartbeat mais 1 (`014-Q-12`).
+- A API não grava a chave: deriva cada uma do segredo `ARGOS_HMAC_SECRET`, do `connection_id` e do id do `hmac_key_reissued` da entrega, e a verificação reconstrói a chave pelos eventos da conexão (`014-P-01`).
 - Depois de reinício do cliente sem rede, os eventos seguem sem HMAC e com a sequência contínua. A API aceita esses eventos e registra `client_restarted_offline` com a quantidade de eventos sem assinatura. Lacuna de sequência continua gerando `event_chain_broken`.
 
 ## Recepção
