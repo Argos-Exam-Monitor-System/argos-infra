@@ -1,0 +1,27 @@
+{"test": "workflow-atual-ausencia-confirmada-base-local", "status": "PASS", "exit_code": 0, "last_step": "Validar Compose de produção", "warning": true}
+{"test": "argos-dev-invalido", "status": "PASS", "exit_code": 5, "last_step": "Validar realms do Keycloak", "warning": false}
+{"test": "argos-dev-array", "status": "PASS", "exit_code": 1, "last_step": "Validar realms do Keycloak", "warning": false}
+{"test": "argos-dev-vazio", "status": "PASS", "exit_code": 1, "last_step": "Validar realms do Keycloak", "warning": false}
+{"test": "argos-dev-objetos-multiplos", "status": "PASS", "exit_code": 1, "last_step": "Validar realms do Keycloak", "warning": false}
+{"test": "argos-dev-ausente", "status": "PASS", "exit_code": 1, "last_step": "Validar realms do Keycloak", "warning": false}
+{"test": "argos-invalido", "status": "PASS", "exit_code": 5, "last_step": "Validar realms do Keycloak", "warning": false}
+{"test": "argos-array", "status": "PASS", "exit_code": 1, "last_step": "Validar realms do Keycloak", "warning": false}
+{"test": "argos-vazio", "status": "PASS", "exit_code": 1, "last_step": "Validar realms do Keycloak", "warning": false}
+{"test": "argos-objetos-multiplos", "status": "PASS", "exit_code": 1, "last_step": "Validar realms do Keycloak", "warning": false}
+{"test": "argos-ausente", "status": "PASS", "exit_code": 1, "last_step": "Validar realms do Keycloak", "warning": false}
+{"test": "realm-adicional-invalido", "status": "PASS", "exit_code": 5, "last_step": "Validar realms do Keycloak", "warning": false}
+{"test": "definitions-invalido", "status": "PASS", "exit_code": 5, "last_step": "Validar definições do RabbitMQ", "warning": false}
+{"test": "definitions-ausente", "status": "PASS", "exit_code": 2, "last_step": "Validar definições do RabbitMQ", "warning": false}
+{"test": "compose.yaml-invalido", "status": "PASS", "exit_code": 1, "last_step": "Validar compose.yaml (base)", "warning": false}
+{"test": "compose.yaml-ausente", "status": "PASS", "exit_code": 1, "last_step": "Validar compose.yaml (base)", "warning": false}
+{"test": "compose.override.yaml-invalido", "status": "PASS", "exit_code": 1, "last_step": "Validar Compose de desenvolvimento", "warning": false}
+{"test": "compose.override.yaml-ausente", "status": "PASS", "exit_code": 1, "last_step": "Validar Compose de desenvolvimento", "warning": false}
+{"test": "variavel-obrigatoria-vazia", "status": "PASS", "exit_code": 1, "last_step": "Validar compose.yaml (base)", "warning": false}
+{"test": "producao-presente-valida-fixture", "status": "PASS", "exit_code": 0, "last_step": "Validar Compose de produção", "warning": false}
+{"test": "producao-presente-invalida", "status": "PASS", "exit_code": 1, "last_step": "Validar Compose de produção", "warning": false}
+{"test": "producao-sem-env-obrigatorio", "status": "PASS", "exit_code": 1, "last_step": "Validar Compose de produção", "warning": false}
+{"test": "producao-link-quebrado", "status": "PASS", "exit_code": 1, "last_step": "Validar Compose de produção", "warning": false}
+{"test": "producao-removida-da-base-fixture-ls-tree", "status": "PASS", "exit_code": 1, "last_step": "Validar Compose de produção", "warning": false, "base_lookup_fixture": "present"}
+{"test": "falha-fetch-sha-base", "status": "PASS", "exit_code": 128, "last_step": "Validar Compose de produção", "warning": false}
+{"test": "falha-inspecao-base-fixture-ls-tree", "status": "PASS", "exit_code": 128, "last_step": "Validar Compose de produção", "warning": false, "base_lookup_fixture": "error"}
+{"test": "workflow-sintaxe-eventos-checks-e-cenarios", "status": "PASS", "scenarios": 26}

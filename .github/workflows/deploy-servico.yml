@@ -1,0 +1,127 @@
+# Deploy de um serviço do ARGOS no servidor de produção (T56, 0612-deploy-release).
+# Reutilizado pelo deploy.yml de cada repositório quando uma release vX.Y.Z é publicada:
+#
+#   jobs:
+#     deploy:
+#       uses: Argos-Exam-Monitor-System/argos-infra/.github/workflows/deploy-servico.yml@main
+#       with:
+#         servico: api
+#       secrets: inherit
+#
+# O job usa o environment "production" do repositório que chamou: é ali que ficam a aprovação
+# obrigatória e, se não forem segredos da organização, DEPLOY_HOST, DEPLOY_KNOWN_HOSTS e
+# DEPLOY_SSH_KEY. A chave só executa scripts/deploy-remoto.sh no servidor.
+name: Deploy de serviço
+
+on:
+  workflow_call:
+    inputs:
+      servico:
+        description: api, dashboard, evidence, report ou infra
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: deploy
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://${{ vars.ARGOS_DOMAIN }}
+    # Um deploy de produção por repositório de cada vez; no servidor, a trava do deploy.sh
+    # também faz um repositório esperar o outro.
+    concurrency:
+      group: deploy-producao-${{ github.repository }}
+      cancel-in-progress: false
+    timeout-minutes: 45
+    env:
+      SERVICO: ${{ inputs.servico }}
+      TAG: ${{ github.event.release.tag_name || github.ref_name }}
+      DOMINIO: ${{ vars.ARGOS_DOMAIN }}
+    steps:
+      - name: Conferir serviço, tag e domínio
+        run: |
+          case "$SERVICO" in
+            api | dashboard | evidence | report | infra) ;;
+            *) echo "::error::Serviço desconhecido: $SERVICO."; exit 1 ;;
+          esac
+          if ! [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Só releases vX.Y.Z vão para produção; recebido: $TAG."
+            exit 1
+          fi
+          [ -n "$DOMINIO" ] || { echo "::error::Defina a variável ARGOS_DOMAIN na organização ou no repositório."; exit 1; }
+
+      - name: Checkout da tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
+
+      - name: Conferir que a tag está na main
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$(git rev-parse "$TAG^{commit}")" origin/main; then
+            echo "::error::A tag $TAG não está na main. Releases de produção saem só da main."
+            exit 1
+          fi
+
+      - name: Preparar SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          for nome in DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS DEPLOY_HOST; do
+            [ -n "${!nome}" ] || { echo "::error::Falta o segredo $nome no environment production ou na organização."; exit 1; }
+          done
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+          # Identidade do servidor fixada: sem StrictHostKeyChecking=no.
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+          {
+            echo "Host argos"
+            echo "  HostName $DEPLOY_HOST"
+            echo "  User deploy"
+            echo "  IdentityFile ~/.ssh/deploy"
+            echo "  IdentitiesOnly yes"
+            echo "  StrictHostKeyChecking yes"
+            echo "  ServerAliveInterval 30"
+          } > ~/.ssh/config
+          chmod 600 ~/.ssh/config
+
+      - name: Deploy no servidor
+        run: ssh argos "$SERVICO $TAG"
+
+      - name: Situação no servidor
+        run: ssh argos status
+
+      - name: Conferir o sistema publicado
+        run: |
+          # A API leva cerca de 1 min para subir; tenta por até 5 min.
+          conferir() {
+            local caminho="$1" esperado="$2" codigo
+            codigo="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "https://$DOMINIO$caminho" || true)"
+            [ "$codigo" = "$esperado" ] && echo "OK  $caminho -> $codigo" && return 0
+            echo "... $caminho -> $codigo (esperado $esperado)"
+            return 1
+          }
+          for tentativa in $(seq 1 30); do
+            if conferir / 200 &&
+              conferir /auth/realms/argos/.well-known/openid-configuration 200 &&
+              conferir /api/v1/sessions 401; then
+              exit 0
+            fi
+            echo "Tentativa $tentativa de 30; nova conferência em 10 s."
+            sleep 10
+          done
+          echo "::error::O sistema não respondeu como esperado depois do deploy de $SERVICO $TAG. Para voltar, publique de novo a release anterior ou rode deploy.sh $SERVICO <tag anterior> no servidor."
+          exit 1
+
+      - name: Limpar a chave
+        if: always()
+        run: rm -f ~/.ssh/deploy

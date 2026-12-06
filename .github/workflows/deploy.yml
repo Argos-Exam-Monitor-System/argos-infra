@@ -1,0 +1,17 @@
+# Release vX.Y.Z publicada na main do argos-infra: atualiza o infra no servidor
+# (deploy.sh infra <tag>), que reaplica o Compose, o Nginx e os realms (T56).
+name: Deploy
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/deploy-servico.yml
+    with:
+      servico: infra
+    secrets: inherit

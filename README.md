@@ -9,6 +9,25 @@ Os quatro serviços permanentes são PostgreSQL, RabbitMQ, MinIO e Keycloak. `ra
 configuram armazenamento/identidades, respectivamente, encerrando com sucesso. Nenhuma conta
 externa precisa ser criada; todas as credenciais deste repositório existem apenas na máquina local.
 
+## Organização dos arquivos
+
+| Arquivo | Uso |
+| --- | --- |
+| `compose.yaml` | Base comum: serviços, versões, saúde, provisionamento e volumes; não publica portas |
+| `compose.override.yaml` | Desenvolvimento local; o `docker compose` carrega este arquivo junto com a base automaticamente |
+| `compose.prod.yaml` | Produção ([issue #12](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/12), T34); no servidor, o `COMPOSE_FILE` do `.env` escolhe a base e este arquivo |
+| `.env.prod.example` | Variáveis de produção com valores fictícios; no servidor vira o `.env` |
+| `nginx/` | Proxy público (`templates/`) e Nginx temporário do primeiro certificado (`bootstrap/`) |
+| `scripts/deploy.sh` | Deploy por serviço, da infraestrutura e do certificado |
+| `keycloak/realms/` | `argos-dev.json` no desenvolvimento; `argos.json` em produção (T55) |
+| `.gitattributes` | Mantém LF nos scripts `.sh`, que são montados em contêineres Linux |
+
+Sem `-f`, os comandos usam a base e o override de desenvolvimento. Ao combinar arquivos com
+`-f`, liste também `compose.yaml` e `compose.override.yaml`, como nos exemplos abaixo. A
+organização do repositório, do servidor e do deploy está registrada na decisão `INF-I8` de
+[docs/project/decisoes.md](docs/project/decisoes.md). O passo a passo do servidor de produção
+está em [docs/infra/deploy.md](docs/infra/deploy.md).
+
 ## Pré-requisitos
 
 - Docker Engine com Docker Compose v2 ou mais recente.
@@ -52,11 +71,53 @@ utilizáveis.
 | `RABBITMQ_API_USER`, `RABBITMQ_API_PASSWORD`, `RABBITMQ_EVIDENCIAS_USER`, `RABBITMQ_EVIDENCIAS_PASSWORD`, `RABBITMQ_RELATORIOS_USER`, `RABBITMQ_RELATORIOS_PASSWORD` | Três identidades AMQP de serviço. | Mantenha nomes distintos e troque todas as senhas. |
 | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `MINIO_API_PORT`, `MINIO_CONSOLE_PORT` | Administração e portas do MinIO. | Troque a senha; ela não é para aplicações. |
 | `MINIO_EVIDENCE_BUCKET`, `MINIO_REPORTS_BUCKET` | Buckets oficiais `argos-evidence` e `argos-relatorios`. | Preserve os nomes de contrato. |
+| `MINIO_REPORTS_TEMP_BUCKET` | Bucket privado da finalização T48. O padrão é `argos-relatorios-temporarios`. | Use o mesmo nome ao configurar `ReservedReportStorage` no Report. |
 | `MINIO_API_ACCESS_KEY`, `MINIO_API_SECRET_KEY`, `MINIO_EVIDENCIAS_ACCESS_KEY`, `MINIO_EVIDENCIAS_SECRET_KEY`, `MINIO_RELATORIOS_ACCESS_KEY`, `MINIO_RELATORIOS_SECRET_KEY` | Três identidades S3 de serviço. | Mantenha chaves distintas e troque as três chaves secretas. |
 
 O `.env` é ignorado pelo Git e não deve ser versionado. Use senhas locais diferentes por serviço;
 elas não são contas do PostgreSQL gerenciado, MinIO Cloud, Keycloak hospedado ou qualquer serviço
 externo.
+
+## Validação de infraestrutura no CI
+
+O workflow `Infra CI` executa em PRs abertos, atualizados ou reabertos para `main` e `develop`, sem filtro de caminhos. O job `validate-infrastructure` verifica a base (`compose.yaml`), o Compose de desenvolvimento (base e `compose.override.yaml`), o de produção (base e `compose.prod.yaml`, com `.env.prod.example`) e todos os objetos JSON em `keycloak/realms/` (exigindo `argos-dev.json` e `argos.json`) e do RabbitMQ, sem iniciar serviços. A verificação JSON é sintática e de tipo de raiz; não comprova a operação dos serviços.
+
+`compose.prod.yaml` e `.env.prod.example` são obrigatórios desde a T34 ([issue #12](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/12)). Se um deles faltar, ou for um link quebrado, a etapa emite `::error` e falha; presentes, o Compose de produção é validado com todos os perfis por `docker compose config --quiet`, e qualquer erro reprova o job. A exceção temporária da T40-infra, que aceitava a ausência com aviso, saiu depois da integração da #12.
+
+Para reproduzir na raiz, instale Docker Compose v2 ou mais recente e jq. `.env.example` contém valores fictícios para PostgreSQL, Keycloak, RabbitMQ e MinIO (incluindo identidades de serviço); `ARGOS_DEV_PASSWORD=ci-only-fake-password` preenche o único exemplo vazio. O ambiente isolado evita que variáveis do shell ou o `.env` local interfiram:
+
+```bash
+bash --noprofile --norc -e -o pipefail <<'BASH'
+docker compose version
+jq --version
+env -i PATH="$PATH" HOME="$HOME" docker compose --env-file .env.example -f compose.yaml config --quiet
+env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=ci-only-fake-password docker compose --env-file .env.example -f compose.yaml -f compose.override.yaml config --quiet
+for required in keycloak/realms/argos-dev.json keycloak/realms/argos.json; do
+  [ -f "$required" ] || { echo "::error file=$required::Realm obrigatório ausente."; exit 1; }
+done
+for realm in keycloak/realms/*.json; do
+  jq -se 'length == 1 and (.[0] | type == "object")' "$realm" > /dev/null
+done
+jq -se 'length == 1 and (.[0] | type == "object")' rabbitmq/definitions.json > /dev/null
+for required in compose.prod.yaml .env.prod.example; do
+  [ -f "$required" ] || { echo "::error file=$required::Arquivo obrigatório ausente (T34, issue #12)."; exit 1; }
+done
+env -i PATH="$PATH" HOME="$HOME" docker compose --env-file .env.prod.example -f compose.yaml -f compose.prod.yaml --profile '*' config --quiet
+BASH
+```
+
+Para verificar falhas, use cópias em um diretório temporário: insira `services: [invalid` em uma cópia de um Compose e passe seu caminho com `-f`; insira `{ invalid json` em uma cópia de cada JSON e passe seu caminho ao mesmo comando `jq`. Ambos devem retornar código diferente de zero. Para testar variável ausente, crie uma cópia temporária de `.env.example`, deixe `POSTGRES_PASSWORD=` e use-a em `--env-file` com o mesmo ambiente isolado. Os demais arquivos continuam obrigatórios. Para testar o Compose de produção, rode a etapa numa cópia temporária do repositório sem `compose.prod.yaml`, sem `.env.prod.example` ou com um deles como link quebrado: as três situações devem falhar. Os resultados locais estão na [SPEC-016](docs/specs/016-validacao-compose-ci.md#11-registro-de-implementação-e-validação).
+
+No GitHub, obtenha um PR válido com CI verde, crie um PR de teste separado para `develop` (e repita para `main` se necessário), introduza YAML inválido em um Compose e confirme no Actions que a etapa falha. Com o check obrigatório configurado, verifique que o GitHub impede o merge; corrija o YAML e confirme nova execução verde. Não integre a alteração inválida.
+
+O check esperado é `validate-infrastructure` (workflow `Infra CI`); confirme o contexto efetivamente publicado na aba **Checks** após a primeira execução. Conforme a [issue #16](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/16), um responsável com acesso administrativo deve:
+
+1. Abrir **Settings → Rules → Rulesets → Git Flow: main e develop** ([Ruleset atual, ID 28764453](https://github.com/Argos-Exam-Monitor-System/argos-infra/rules/28764453)).
+2. Manter o Ruleset ativo e os alvos `refs/heads/main` e `refs/heads/develop`.
+3. Habilitar **Require status checks to pass before merging**, adicionar o check confirmado `validate-infrastructure` e selecionar **GitHub Actions** como origem esperada, quando disponível.
+4. Preservar PR obrigatório, uma aprovação de outra pessoa, bloqueio de push direto, de exclusão e de force-push, além das demais regras e restrições de bypass; salvar e comprovar o bloqueio com CI vermelho e a liberação após correção.
+
+Situação em 05/12/2026: o Ruleset exige o check `validate-infrastructure`, com origem GitHub Actions, além das regras anteriores (uma aprovação, descarte de aprovações antigas após novos pushes, resolução de discussões, bloqueio de exclusão e de force-push, e bypass de administradores somente via PR). Falta a comprovação remota do bloqueio com CI vermelho (CA-07 da SPEC-016). Consulte as [regras disponíveis no GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets).
 
 ## Endereços locais e consoles
 
@@ -120,7 +181,7 @@ O script é idempotente: esse procedimento pode ser repetido sem criar outro ban
 
 ### Realm de desenvolvimento
 
-O Keycloak 26.0.7 importa `keycloak/realm-argos.json` como `argos-dev` na primeira
+O Keycloak 26.0.7 importa `keycloak/realms/argos-dev.json` como `argos-dev` na primeira
 inicialização. Antes de iniciar, configure no `.env` a senha fictícia comum
 `ARGOS_DEV_PASSWORD=ArgosDev-2026` para as seguintes contas exclusivamente locais:
 
@@ -147,10 +208,12 @@ O endereço local é `http://localhost:8081` com a porta padrão. O client públ
 `http://localhost:5173/login`, entre com uma conta da tabela e retorne a `/sessoes`.
 O client público `argos-client` usa o mesmo fluxo e callback loopback; o caminho e
 a porta reais ainda precisam ser confirmados com o cliente Rust. Direct Access
-Grants e Implicit Flow estão desabilitados. `matricula` é uma claim textual
-provisória no access token; o contrato definitivo de claims e papéis com o backend
-está pendente. A URL pública da dashboard depende do domínio da T50 e não está
-configurada. SUAP pertence à T33; estes logins são locais, não institucionais.
+Grants e Implicit Flow estão desabilitados. O mapper preservado emite `matricula`
+como string somente no access token e os papéis em `realm_access.roles`.
+O contrato de identidade confirma identificação por matrícula, mas não explicita
+o nome técnico/tipo da claim; a T55 preserva e testa a representação da T02.
+A URL pública depende do domínio da T50; a parametrização de produção está descrita
+abaixo. SUAP pertence à T33; estes logins são locais, não institucionais.
 
 Para uma instalação limpa de teste de PostgreSQL e Keycloak, use um projeto Compose
 diferente, portas livres e um arquivo `compose.teste.yaml` fora do repositório, por
@@ -171,16 +234,90 @@ networks:
 Com Compose que suporte `!reset` e `!override`, execute na raiz da infra:
 
 ```bash
-docker compose -p argos-teste-realm --env-file .env -f compose.yaml -f /tmp/compose.teste.yaml config --quiet
-docker compose -p argos-teste-realm --env-file .env -f compose.yaml -f /tmp/compose.teste.yaml up -d keycloak
+docker compose -p argos-teste-realm --env-file .env -f compose.yaml -f compose.override.yaml -f /tmp/compose.teste.yaml config --quiet
+docker compose -p argos-teste-realm --env-file .env -f compose.yaml -f compose.override.yaml -f /tmp/compose.teste.yaml up -d keycloak
 curl --fail http://127.0.0.1:18082/realms/argos-dev/.well-known/openid-configuration
-docker compose -p argos-teste-realm --env-file .env -f compose.yaml -f /tmp/compose.teste.yaml stop
+docker compose -p argos-teste-realm --env-file .env -f compose.yaml -f compose.override.yaml -f /tmp/compose.teste.yaml stop
 ```
 
 O projeto cria volumes próprios; confira que projeto, rede, volumes e porta não
-existem antes de iniciar. Ele testa apenas PostgreSQL e Keycloak. A rede é nomeada
-no override porque `argos-local` possui nome fixo. Preserve os volumes existentes;
+existem antes de iniciar. Ele testa apenas PostgreSQL e Keycloak. A rede é renomeada
+no arquivo de teste porque `argos-local`, definida no `compose.override.yaml`, possui nome fixo. Preserve os volumes existentes;
 `stop` preserva também os volumes de teste. Não execute `down -v` no ambiente habitual.
+
+### Realms e sessões — T55 / issue #29
+
+| Ambiente | Arquivo versionado | Importação |
+| --- | --- | --- |
+| Desenvolvimento | `keycloak/realms/argos-dev.json` (`argos-dev`) | `compose.yaml` + `compose.override.yaml`, montagem única em `/opt/keycloak/data/import/argos-dev-realm.json` |
+| Produção | `keycloak/realms/argos.json` (`argos`) | `compose.yaml` + `compose.prod.yaml` (T34), montagem única em `/opt/keycloak/data/import/argos-realm.json` |
+
+Em ambos, o `argos-client` tem `attributes["access.token.lifespan"]="18000"`,
+SSO Session Idle é 18000 s e SSO Session Max é 36000 s. Cinco horas de token/idle
+vêm de `PT-PD-14`; as dez horas de máximo vêm da SPEC-029, registradas como
+`0612-sso-max` em [decisões](docs/project/decisoes.md). O máximo SSO não é o
+horário-limite de uma avaliação, que é responsabilidade das aplicações. A duração global não foi
+alterada: Keycloak 26.0.7 importa o padrão de 300 s, usado pelo `argos-dashboard`.
+Novas sessões emitem tokens do cliente com `exp - iat = 18000`; sessões próximas
+do máximo podem emitir tokens mais curtos. Client Session Idle/Max são herdados
+(0 na API administrativa), sem overrides que reduzam a duração neste JSON.
+
+Os dois realms mantêm os mesmos clients públicos, PKCE S256, papéis, mappers e
+callback loopback. No desenvolvimento os seis usuários, senhas parametrizadas,
+URLs e logout locais permanecem. Produção não contém usuários, credenciais,
+chaves privadas ou federação. O Keycloak gera suas próprias chaves em cada realm.
+Coordenador continua com atribuição administrativa de ambos os papéis separados.
+
+Na produção, o `compose.prod.yaml` define **dentro do contêiner Keycloak**
+`ARGOS_DASHBOARD_ORIGIN` como `https://${ARGOS_DOMAIN}`, sem barra final ou
+caminho. O Keycloak 26.0.7 resolve `${ARGOS_DASHBOARD_ORIGIN}` durante a importação:
+
+| Campo da dashboard | Valor |
+| --- | --- |
+| Redirect URIs | `${ARGOS_DASHBOARD_ORIGIN}/sessoes`, `${ARGOS_DASHBOARD_ORIGIN}/login` |
+| Web Origins | `${ARGOS_DASHBOARD_ORIGIN}` |
+| Post Logout Redirect URIs | `${ARGOS_DASHBOARD_ORIGIN}/login` |
+
+O domínio vem de `ARGOS_DOMAIN` no `.env` do servidor. A origem `.invalid`
+usada pela suíte é somente uma fixture HTTPS sem serviço externo. As rotas são
+as já adotadas na T02. O `compose.prod.yaml` (T34) monta **somente**
+`keycloak/realms/argos.json` em `/opt/keycloak/data/import/argos-realm.json`,
+sem o diretório de realms inteiro, e serve o Keycloak em `/auth`, com hostname e
+cabeçalhos do proxy conforme `INF-I2/I3`. O callback
+`http://127.0.0.1/*` do desktop permanece nos dois realms.
+
+`--import-realm` ignora realms existentes. Para atualização administrativa sem
+recriar o realm, use o dry-run e depois `--apply` de
+`tools/keycloak_t55_update.py`, ou o painel, conforme o
+[procedimento detalhado](tests/t55/README.md). O script altera somente os dois
+campos SSO e o lifespan do client, mesclando os atributos existentes. Não aplica
+URLs em clients existentes: revisar URLs de produção com o responsável pela T34.
+
+Verificações reproduzíveis, na raiz do repositório:
+
+```bash
+python3 tests/t55/check_realms.py
+env -i PATH="$PATH" HOME="$HOME" docker compose --env-file .env.example -f compose.yaml config --quiet
+env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=t55-fake docker compose --env-file .env.example -f compose.yaml -f compose.override.yaml config --quiet
+python3 tests/t55/runtime.py
+python3 tests/t55/runtime.py --idle-seconds 1860
+```
+
+Os dois primeiros comandos esperam cinco testes aprovados e Compose válido.
+O terceiro espera importações isoladas, zero usuários em produção antes da fixture,
+tokens 18000/300 s, PKCE, regressão, persistência, migração e testes de assinatura/
+expiração aprovados; a inatividade fica `A EXECUTAR`. O quarto executa a mesma
+suíte e espera realmente 31 minutos sem renovação, verificando o token original
+e a renovação posterior na mesma sessão. Requer Docker e Python com `cryptography`;
+detalhes, inspeção de `exp`/`iat`, painel e resultados esperados estão no
+[roteiro T55](tests/t55/README.md). Cada execução cria projetos aleatórios com
+PostgreSQL 16.6 e Keycloak 26.0.7, rede/volumes próprios e portas loopback dinâmicas,
+sem ler `.env`; ao terminar para os contêineres e preserva os volumes.
+
+[Resultados anteriores para T42](tests/t55/RESULTADOS.md) e a
+[revalidação da resolução](tests/t55/RESULTADOS-POS-MERGE.md) distinguem a cobertura
+de infraestrutura dos cenários integrados e preservam as evidências de cada execução. O teste longo não é substituído por
+expiração acelerada. O Compose definitivo e o CI remoto permanecem pendentes.
 
 ## RabbitMQ: topologia e permissões
 
@@ -293,14 +430,15 @@ porque as imagens públicas comunitárias do MinIO e do cliente não estão mais
 do servidor requer Go 1.24.2 e o do cliente requer Go 1.22; a imagem de compilação fixa Go 1.24.6,
 compatível com ambos.
 
-`minio-init` espera o MinIO ficar saudável e provisiona os dois buckets abaixo. Na criação limpa,
+`minio-init` espera o MinIO ficar saudável e provisiona os buckets abaixo. Para evidências e PDFs definitivos,
 `mc mb --with-lock` habilita Object Lock e versionamento; a retenção padrão GOVERNANCE de 180 dias
-é aplicada a cada nova versão. Ambos permanecem privados.
+é aplicada a cada nova versão. Todos os buckets são privados.
 
 | Bucket | Object Lock e versionamento | Retenção padrão | Lifecycle |
 | --- | --- | --- | --- |
 | `argos-evidence` | Habilitados | GOVERNANCE, 180 dias | Expira versão corrente aos 180 dias, versões não correntes após 1 dia de não-corrência e marcadores órfãos. |
 | `argos-relatorios` | Habilitados | GOVERNANCE, 180 dias | Igual ao bucket de evidências. |
+| `argos-relatorios-temporarios` (padrão) | Versionamento habilitado | Sem retenção padrão definida pelo job | Sem expiração automática. |
 
 Em bucket versionado, expirar a versão corrente cria um delete marker; isso não apaga a versão
 protegida. A regra de versão não corrente em um dia permite que o scanner a remova assim que a
@@ -308,11 +446,11 @@ retenção de 180 dias deixar de bloqueá-la. A remoção é assíncrona e pode 
 elegibilidade. Object Lock protege a versão, não impede que uma escrita na mesma chave crie outra
 versão: aplicações devem guardar a referência imutável, incluindo o version ID, quando necessário.
 
-| Identidade | `argos-evidence` | `argos-relatorios` |
-| --- | --- | --- |
-| API | Listar e ler objetos | Listar e ler objetos |
-| Evidências | Gravar somente `sessoes/*` | Sem acesso |
-| Relatórios | Listar e ler objetos | Gravar somente `relatorios/*` |
+| Identidade | `argos-evidence` | `argos-relatorios` | Bucket temporário |
+| --- | --- | --- | --- |
+| API | Listar e ler objetos | Listar e ler objetos | Sem acesso |
+| Evidências | Gravar somente `sessoes/*` | Sem acesso | Sem acesso |
+| Relatórios | Listar e ler objetos | Ler a versão atual e gravar somente em `relatorios/*` | `PutObject` e `GetObjectVersion` em `tmp/*` |
 
 Nenhuma identidade de serviço recebe exclusão, alteração de retenção, administração de bucket,
 políticas ou `s3:BypassGovernanceRetention`.
@@ -324,8 +462,9 @@ e de Relatórios são preservadas, inclusive de objetos antigos fora dos prefixo
 
 O [contrato do backend](../argos-backend/docs/contracts/messaging.md) define evidências como
 `sessoes/{session_id}/{participation_id}/{evidence_id}.jpg`. O subcaminho de relatórios
-`relatorios/{sessao}/{relatorio}.pdf` permanece Proposta no contrato. A infra obriga apenas os
-prefixos `sessoes/` e `relatorios/`; não cria outra estrutura. Serviços escritores devem ajustar
+`relatorios/{sessao}/{relatorio}.pdf` permanece Proposta no contrato. Para os buckets de
+evidências e PDFs definitivos, a Infra restringe a escrita aos prefixos `sessoes/` e `relatorios/`.
+Serviços escritores devem ajustar
 suas storage keys antes da atualização; nenhum objeto antigo é movido ou excluído.
 
 Multipart direto (iniciar, enviar partes, concluir) foi validado com `PutObject` dentro dos
@@ -333,11 +472,35 @@ prefixos, e recusado fora deles. Listagem de partes e abort não eram concedidos
 recusados, inclusive dentro do prefixo. Integrações que precisem dessas operações deverão
 justificar as permissões adicionais, restritas ao mesmo Resource de objetos.
 
-O provisionamento aceita uma política já idêntica ou reduz **somente** a versão anterior
-conhecida da T08, trocando `bucket/*` pelo prefixo. Políticas personalizadas divergentes exigem
+O provisionamento aceita a política vigente e as versões exatas da T08. A versão
+v1.0 tem a escrita restringida ao prefixo. A política de Relatórios da T08,
+com escrita no prefixo, recebe também `s3:GetObject` nesse mesmo prefixo.
+Políticas personalizadas divergentes exigem
 revisão. Antes de atualizar, verifica todas as identidades: políticas adicionais e participação
 em grupos causam erro, para impedir que outra associação conceda acesso mais amplo. A política
 de leitura da API não é alterada. Confirme o sucesso do job antes de liberar os escritores.
+
+### Finalização e limpeza de temporários da T48
+
+O Report grava em `tmp/<report_id>/<uuid>.pdf` e retoma a finalização pela chave e
+pelo `version_id` registrados no backend. Use o mesmo valor de `MINIO_REPORTS_TEMP_BUCKET`
+ao configurar o adaptador. O Compose provisiona o bucket e a política, e o consumidor segue desativado.
+Defina o nome antes da instalação. Trocar o nome em um ambiente já provisionado requer revisão
+da política instalada e das referências persistidas.
+
+O upload definitivo usa `If-None-Match: *` em `CompleteMultipartUpload` no fallback
+do Report. Operadores podem abortar uploads multipart incompletos com uma identidade
+administrativa identificando a chave e o `uploadId`. Inspecione se a tentativa perdeu
+a disputa ou foi abandonada antes de abortar. O aborto afeta apenas as partes do upload
+incompleto.
+
+A limpeza de versões temporárias fica pendente da integração com a reserva do backend.
+Ela deve excluir por bucket, chave e versão somente após confirmar a conclusão definitiva
+ou provar que o temporário ficou órfão e já não pode ser registrado por uma tentativa em curso.
+A expiração da concessão permite que outra tentativa retome a finalização e, sozinha, não
+autoriza a exclusão. Preserve todas as versões referenciadas por finalizações pendentes.
+Até existir essa verificação, mantenha as versões temporárias. O provisionamento recusa
+regras de expiração habilitadas nesse bucket.
 
 ### Atualização segura de bucket existente
 
@@ -389,13 +552,13 @@ abaixo usam somente credenciais fictícias de `.env.example` e dados sintéticos
 
 ```bash
 export ARGOS_DEV_PASSWORD=ArgosDev-2026 T08_TEST_NETWORK=argos-t08-validation
-docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f tests/compose.t08-isolated.yaml up -d --build
-docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f tests/compose.t08-isolated.yaml ps -a
-docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f tests/compose.t08-isolated.yaml --profile test run --rm rabbitmq-amqp-test
-docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f tests/compose.t08-isolated.yaml run --rm --no-deps -v "$PWD/tests/t08/minio-validate.sh:/test.sh:ro" --entrypoint /bin/sh minio-init /test.sh
+docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f compose.override.yaml -f tests/compose.t08-isolated.yaml up -d --build
+docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f compose.override.yaml -f tests/compose.t08-isolated.yaml ps -a
+docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f compose.override.yaml -f tests/compose.t08-isolated.yaml --profile test run --rm rabbitmq-amqp-test
+docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f compose.override.yaml -f tests/compose.t08-isolated.yaml run --rm --no-deps -v "$PWD/tests/t08/minio-validate.sh:/test.sh:ro" --entrypoint /bin/sh minio-init /test.sh
 docker run --rm --network argos-t08-validation --env-file .env.example -v "$PWD/tests/t08/minio-retention-denial.go:/test.go:ro" --entrypoint /bin/sh golang:1.24.6-alpine3.21 -ec 'mkdir /tmp/s3test; cd /tmp/s3test; cp /test.go main.go; go mod init argos-t08-s3 >/dev/null; go get github.com/minio/minio-go/v7@v7.0.91 >/dev/null; go run .'
-docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f tests/compose.t08-isolated.yaml run --rm --no-deps -v "$PWD/tests/t08/rabbitmq-dlq-validate.sh:/test.sh:ro" --entrypoint /bin/sh rabbitmq-init /test.sh
-docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f tests/compose.t08-isolated.yaml stop
+docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f compose.override.yaml -f tests/compose.t08-isolated.yaml run --rm --no-deps -v "$PWD/tests/t08/rabbitmq-dlq-validate.sh:/test.sh:ro" --entrypoint /bin/sh rabbitmq-init /test.sh
+docker compose -p argos-t08-validation --env-file .env.example -f compose.yaml -f compose.override.yaml -f tests/compose.t08-isolated.yaml stop
 ```
 
 Além dos comandos anteriores, a suíte AMQP inclui Quorum, contagem, ack, DLQs e comparação

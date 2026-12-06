@@ -1,0 +1,15 @@
+# Nginx temporário para o primeiro certificado (scripts/deploy.sh certificado).
+# Só responde o desafio do Let's Encrypt na porta 80; o resto recebe 503.
+server {
+    listen 80;
+    server_name ${ARGOS_DOMAIN};
+    server_tokens off;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 503;
+    }
+}

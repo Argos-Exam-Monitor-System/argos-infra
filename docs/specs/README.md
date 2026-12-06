@@ -21,11 +21,11 @@ Status permitidos: AGUARDANDO ESPECIFICAÇÃO, RASCUNHO, APROVADA, EM IMPLEMENTA
 | [#9](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/9) | T45 | Pendências do Plano de Testes | — | AGUARDANDO ESPECIFICAÇÃO | — | Plano e decisões a revisar |
 | [#10](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/10) | T50 | Domínio, máquina e cadastro SUAP | — | AGUARDANDO ESPECIFICAÇÃO | — | Definições externas |
 | [#11](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/11) | T08 | Filas com DLQ e buckets com Object Lock e retenção | [SPEC-011](011-filas-dlq-object-lock-retencao.md) | EM TESTES | — | v1.1 — revisão PR #28: Quorum/3 tentativas e prefixos; resultados em tests/t08/RESULTADOS-PR28.md; casos integrais e CI T40 pendentes |
-| [#12](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/12) | T34 | Compose do sistema e deploy | — | AGUARDANDO ESPECIFICAÇÃO | #7 | Deploy e segurança |
+| [#12](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/12) | T34 | Dockerfiles, Compose de produção e deploy | [SPEC-012](012-compose-producao-deploy.md) | EM REVISÃO | #7, #29, #10 | Domínio (T50); evidências e relatórios sem código; primeiro deploy |
 | [#13](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/13) | T44 | Artefatos de gerência | — | AGUARDANDO ESPECIFICAÇÃO | — | Fontes de planejamento |
 | [#14](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/14) | T33 | Federação SUAP | — | AGUARDANDO ESPECIFICAÇÃO | #6, #12, #10 | Cadastro e integração |
 | [#15](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/15) | T35-infra | Observabilidade | — | AGUARDANDO ESPECIFICAÇÃO | #12 | Detalhamento |
-| [#16](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/16) | T40-infra | Validação no CI | — | AGUARDANDO ESPECIFICAÇÃO | #7 | Workflow inexistente |
+| [#16](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/16) | T40-infra | Validação do Compose no CI | [SPEC-016](016-validacao-compose-ci.md) | EM IMPLEMENTAÇÃO | #7 | Ausência inicial do `compose.prod.yaml` aceita com aviso (#12); após #12, exigir arquivo; integrada em 05/12 (PR #35), check obrigatório no Ruleset configurado em 05/12; falta a comprovação do bloqueio (CA-07) |
 | [#17](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/17) | T36 | Ensaio 1 | — | CONCLUÍDA | Dashboard #12, client #15, report #1 | Execução não verificada |
 | [#18](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/18) | T38 | Carga LOAD-001 a LOAD-004 | — | AGUARDANDO ESPECIFICAÇÃO | #12 | Plano v5.5 |
 | [#19](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/19) | T39 | Escala de relatórios | — | AGUARDANDO ESPECIFICAÇÃO | report #1, #15 | Plano v5.5 |
@@ -34,5 +34,7 @@ Status permitidos: AGUARDANDO ESPECIFICAÇÃO, RASCUNHO, APROVADA, EM IMPLEMENTA
 | [#22](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/22) | T43-infra | LGPD e README | — | AGUARDANDO ESPECIFICAÇÃO | #12 | Plano v5.5 |
 | [#23](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/23) | T46 | Kanban e diário de bordo | — | CONCLUÍDA | — | Evidências não verificadas |
 | [#24](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/24) | T47 | Tag v1.0 nos seis repositórios | — | AGUARDANDO ESPECIFICAÇÃO | #22 e T43 nos outros repositórios | Publicação e revisão |
+| [#51](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/51) | T56 | Deploy automático por release | [SPEC-051](051-deploy-automatico-por-release.md) | EM IMPLEMENTAÇÃO | #12, #24 | Chave e segredos no GitHub, deploy.yml nos serviços, release de teste e rollback |
+| [#29](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/29) | T55 | Realm: validade dos tokens e realm de produção | [SPEC-029](029-realms-validade-tokens-producao.md) | EM TESTES | #6 | Realms em keycloak/realms conforme INF-I8, 18000/36000 e URLs parametrizadas; revalidação em tests/t55/RESULTADOS-POS-MERGE.md; inatividade >30 min, domínio T50, Compose definitivo T34, CI remoto e revisão pendentes |
 
 Issues abertas não fornecem evidência suficiente para distinguir implementação, testes ou revisão: não se infere progresso da ausência de labels. Fechadas sem evidência técnica suficiente não receberam spec retrospectiva.
