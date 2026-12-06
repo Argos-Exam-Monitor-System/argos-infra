@@ -2,7 +2,7 @@
 
 Regras comuns ao cliente (que gera e assina os eventos), à API (que recebe, confere e reaplica a blacklist) e à dashboard (que mostra). O formato das rotas e dos campos JSON está no OpenAPI do backend; este documento fixa o que precisa ser igual dos dois lados.
 
-Decisões de origem: `PT-PD-01`, `PT-PD-06`, `API-Q-10`, `T16`, `0412-classification`, `0412-HMAC` e as `015-*` (spec 015 do backend, T20) no [registro de decisões](../decisoes.md).
+Decisões de origem: `PT-PD-01`, `PT-PD-06`, `API-Q-10`, `T16`, `0412-classification`, `0412-HMAC`, as `015-*` (spec 015 do backend, T20) e as `028-*` (spec 028 do backend, T54) no [registro de decisões](../decisoes.md).
 
 ## Classificação
 
@@ -88,6 +88,15 @@ O alerta de print cujo evento não chega (`0312-Q2`) ainda não tem `type` nem p
 | `event_chain_broken` | `sequence_reused` | `{"reason", "sequence", "event_id", "rejected_event_id"}`: mesma sequência com outro `id`; o novo não é gravado (`015-Q-05`) |
 | `event_chain_broken` | `sequence_regressed` | `{"reason", "previous_last_sequence", "reported_last_sequence"}`: heartbeat com `last_sequence` menor que o anterior (`015-Q-10`) |
 | `client_restarted_offline` | — | `{"unsigned_events", "from_sequence", "to_sequence"}`, um por trecho contínuo sem HMAC em cada lote |
+
+### Dados dos eventos da troca de computador
+
+`028-Q-04` e `028-Q-06`. Sem sequência nem HMAC (`PT-PD-01`); `ocorrido_em` no instante da autorização ou da detecção.
+
+| `type` | Classificação | Conexão | `data` |
+| --- | --- | --- | --- |
+| `computer_switch_authorized` | registro | a nova, autorizada | `{"previous_connection_id"}`: a conexão encerrada pela troca |
+| `simultaneous_connection` | alerta | a que passou a dar sinal | `{"other_connection_id"}`: a outra conexão aberta da participação, que já dava sinal |
 
 ## Forma canônica do HMAC
 
