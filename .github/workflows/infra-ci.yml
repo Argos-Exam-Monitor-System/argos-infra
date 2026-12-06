@@ -25,9 +25,10 @@ jobs:
         run: env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=ci-only-fake-password docker compose --env-file .env.example -f compose.yaml -f compose.override.yaml config --quiet
       - name: Validar realms do Keycloak
         run: |
-          set -- keycloak/realms/*.json
-          [ -e "$1" ] || { echo "::error::Nenhum realm em keycloak/realms/."; exit 1; }
-          for realm in "$@"; do
+          for required in keycloak/realms/argos-dev.json keycloak/realms/argos.json; do
+            [ -f "$required" ] || { echo "::error file=$required::Realm obrigatório ausente."; exit 1; }
+          done
+          for realm in keycloak/realms/*.json; do
             jq -se 'length == 1 and (.[0] | type == "object")' "$realm" > /dev/null
           done
       - name: Validar definições do RabbitMQ

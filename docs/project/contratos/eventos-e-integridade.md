@@ -2,7 +2,7 @@
 
 Regras comuns ao cliente (que gera e assina os eventos), à API (que recebe, confere e reaplica a blacklist) e à dashboard (que mostra). O formato das rotas e dos campos JSON está no OpenAPI do backend; este documento fixa o que precisa ser igual dos dois lados.
 
-Decisões de origem: `PT-PD-01`, `PT-PD-06`, `API-Q-10`, `T16`, `0412-classification` e `0412-HMAC` no [registro de decisões](../decisoes.md).
+Decisões de origem: `PT-PD-01`, `PT-PD-06`, `API-Q-10`, `T16`, `0412-classification`, `0412-HMAC` e as `015-*` (spec 015 do backend, T20) no [registro de decisões](../decisoes.md).
 
 ## Classificação
 
@@ -11,6 +11,24 @@ Decisões de origem: `PT-PD-01`, `PT-PD-06`, `API-Q-10`, `T16`, `0412-classifica
 - A classificação não depende do `type`: é alerta quando o evento bate com a blacklist da sessão. Os sinais gerais (RN-19) são sempre alerta.
 - Todo alerta do cliente aciona uma captura de tela (RF-36). O print não é um `type`: vem no evento de alerta que o gerou, com `evidence_id` e `evidence_sha256`.
 - A API reaplica a blacklist da versão do evento e sinaliza a divergência de classificação (RF-39).
+
+### Reaplicação e divergência
+
+- A API usa a versão `blacklist_version` do evento; ausente ou inexistente na sessão, usa a vigente (`015-Q-08`).
+- Sinais gerais, sempre alerta: `window_hidden_from_capture`, `virtual_machine_detected`, `network_changed`, `proxy_changed`, `monitor_connected`, `client_tampering_detected`, `clock_changed`, `windows_session_locked`, `windows_session_switched` e `debugger_attached`.
+- Os demais `type` são alerta quando o `data` bate com as regras (`rules`) de algum item da versão, pelos campos da tabela abaixo; `type` fora da tabela é registro.
+- O evento guarda a classificação e o item enviados pelo cliente, que o HMAC protege, e `divergencia_classificacao = true` quando a reaplicação discorda. O evento conta como alerta quando `classificacao = alerta` ou há divergência (`015-P-06`). Exemplo: item da blacklist enviado como registro fica `registro` com divergência e conta como alerta (CT-057).
+
+### Campos de `data` usados na reaplicação
+
+`015-P-03`. Campos de texto; ausentes ou vazios não batem com nenhuma regra.
+
+| `type` | Campos de `data` | Regra e comparação |
+| --- | --- | --- |
+| `process_started`, `process_ended` | `name`, `original_name`, `signer`, `command_line` (e `path`, só informativo) | `process_names` com `name` e `original_names` com `original_name`, iguais sem diferenciar maiúsculas; `signers` igual; `command_line_contains` como trecho de `command_line`, sem diferenciar maiúsculas |
+| `browser_url_changed` | `url` | `domains`: host igual ou subdomínio; `urls`: prefixo, sem diferenciar maiúsculas |
+| `browser_extension_detected`, `vscode_extension_detected` | `extension_id` | `extension_ids`, igual sem diferenciar maiúsculas |
+| `window_focus_changed` | `window_title` | Não reaplicada: o título é registro (`PT-PD-03`) |
 
 ## Origem
 
@@ -59,6 +77,18 @@ Acesso remoto chega como `process_started` com o item da blacklist. Navegador n�
 
 O alerta de print cujo evento não chega (`0312-Q2`) ainda não tem `type` nem prazo; os dois entram nesta tabela na T23.
 
+### Dados dos eventos de integridade
+
+`015-Q-07`. Os dois são alerta, com `ocorrido_em` no horário da detecção (no `client_restarted_offline`, o `occurred_at` do primeiro evento do trecho).
+
+| `type` | `reason` | `data` |
+| --- | --- | --- |
+| `event_chain_broken` | `invalid_hmac` | `{"reason", "sequence", "event_id"}` |
+| `event_chain_broken` | `sequence_gap` | `{"reason", "missing_from", "missing_to"}`: falta continuar aberta 60 s depois de percebida (`015-P-04`) |
+| `event_chain_broken` | `sequence_reused` | `{"reason", "sequence", "event_id", "rejected_event_id"}`: mesma sequência com outro `id`; o novo não é gravado (`015-Q-05`) |
+| `event_chain_broken` | `sequence_regressed` | `{"reason", "previous_last_sequence", "reported_last_sequence"}`: heartbeat com `last_sequence` menor que o anterior (`015-Q-10`) |
+| `client_restarted_offline` | — | `{"unsigned_events", "from_sequence", "to_sequence"}`, um por trecho contínuo sem HMAC em cada lote |
+
 ## Forma canônica do HMAC
 
 Decisão `T16`, de 03/12. Vale igual no Rust (cliente e argos-evidence) e no Java (API).
@@ -73,6 +103,16 @@ Decisão `T16`, de 03/12. Vale igual no Rust (cliente e argos-evidence) e no Jav
 
 O vetor de teste fica em [vetor-hmac.json](vetor-hmac.json): chave, 3 eventos encadeados, a mensagem canônica de cada um e os HMACs esperados. O cliente, o backend e o argos-evidence guardam uma cópia idêntica em `docs/vetor-hmac.json` e rodam o mesmo teste (T16).
 
+## Cadeia e troca de chave
+
+`015-P-01`. Cada entrega da chave abre uma cadeia nova a partir do `from_sequence` do `hmac_key_reissued` (a `last_sequence` informada no heartbeat mais 1):
+
+- O evento com `sequence` igual ao `from_sequence` usa 64 zeros como `hmac_anterior`.
+- Os seguintes usam o `hmac` do evento `sequence − 1`.
+- Evento assinado cujo anterior, na mesma chave, chegou sem HMAC não confere e gera `event_chain_broken`.
+- O cliente não precisa guardar HMAC entre reinícios: depois de reinício, recebe uma chave nova e começa outra cadeia.
+- A API confere quando o evento e o anterior estão gravados, então a chegada fora de ordem não gera alerta falso.
+
 ## Chave HMAC
 
 - A chave fica só em memória, no serviço ARGOS do cliente (RNF-21, `PT-PD-06`).
@@ -83,4 +123,7 @@ O vetor de teste fica em [vetor-hmac.json](vetor-hmac.json): chave, 3 eventos en
 
 - Idempotência pelo id gerado no cliente e pelo par (conexão, sequência) (RNF-07).
 - Evento ocorrido antes do fim e enviado depois é aceito; evento com ocorrência posterior ao encerramento é recusado (RNF-24).
-- A ordem segue a sequência e o horário do sistema central (RNF-08).
+- A ordem segue a sequência e o horário do sistema central (RNF-08): `sequence` dentro da conexão; entre conexões, horário de recebimento e depois de ocorrência (`015-Q-11`).
+- Janela: do início da sessão ao fim da conexão, com tolerância de 5 s; fora dela, `422` com o erro em `events[i].occurred_at` (`015-Q-02`).
+- O `202` só sai depois da confirmação do broker; broker fora ou sem confirmação, `503` com `Retry-After: 10`; sobrecarga, `429` com `Retry-After: 5`. Sem `202`, o cliente mantém o lote e reenvia (`015-Q-03`).
+- Evento sem `hmac` é gravado com assinatura vazia (`015-P-02`); `occurred_at` é gravado com a precisão recebida e o HMAC usa o valor truncado ao segundo (`015-Q-14`).

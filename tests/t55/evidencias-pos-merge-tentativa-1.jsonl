@@ -1,0 +1,4 @@
+{"test": "ambiente", "project": "argos-t55-argos-dev-f97f23e8", "realm": "argos-dev", "keycloak": "26.0.7", "compose": "PASS", "url": "http://127.0.0.1:32768", "realm_file": "/home/vitor/Documentos/IFRN/6°periodo/integrador/argos-infra/keycloak/realms/argos-dev.json"}
+{"test": "preservacao", "project": "argos-t55-argos-dev-f97f23e8", "containers": "parados", "volumes": "preservados", "network": "isolada"}
+{"test": "preservacao", "project": "argos-t55-argos-4b083777", "containers": "parados", "volumes": "preservados", "network": "isolada"}
+{"test": "suite", "status": "FAIL", "error_type": "RuntimeError", "reason": "Docker Compose falhou: up; saída omitida para proteger credenciais"}
