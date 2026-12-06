@@ -34,25 +34,12 @@ jobs:
       - name: Validar definições do RabbitMQ
         run: jq -se 'length == 1 and (.[0] | type == "object")' rabbitmq/definitions.json > /dev/null
       - name: Validar Compose de produção
-        env:
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          if [ -e compose.prod.yaml ] || [ -L compose.prod.yaml ]; then
-            if [ ! -e .env.prod.example ]; then
-              echo "::error file=compose.prod.yaml::compose.prod.yaml exige .env.prod.example com valores fictícios."
-              exit 1
-            fi
-            env -i PATH="$PATH" HOME="$HOME" docker compose --env-file .env.prod.example -f compose.yaml -f compose.prod.yaml --profile '*' config --quiet
-          else
-            # O checkout do PR contém o merge; consulte também o commit base exato.
-            git fetch --no-tags --depth=1 origin "$PR_BASE_SHA"
-            base_entry=$(git ls-tree --name-only "$PR_BASE_SHA" -- compose.prod.yaml)
-            if [ -n "$base_entry" ]; then
-              echo "::error file=compose.prod.yaml::O arquivo existe na branch base e foi removido pelo PR. Sua validação é obrigatória."
-              exit 1
-            fi
-            echo "::warning file=compose.prod.yaml::Arquivo ausente na branch base e no conteúdo validado pelo PR. Sua criação está prevista na issue #12; ausência temporariamente aceita pela T40-infra. Após integrar a #12, tornar sua existência obrigatória."
-          fi
+          # Obrigatórios desde a T34 (issue #12): sem eles, ou com um link quebrado, o job falha.
+          for required in compose.prod.yaml .env.prod.example; do
+            [ -f "$required" ] || { echo "::error file=$required::Arquivo obrigatório ausente (T34, issue #12)."; exit 1; }
+          done
+          env -i PATH="$PATH" HOME="$HOME" docker compose --env-file .env.prod.example -f compose.yaml -f compose.prod.yaml --profile '*' config --quiet
       - name: Validar configuração do Nginx
         run: |
           imagem=$(env -i PATH="$PATH" HOME="$HOME" docker compose --env-file .env.prod.example -f compose.yaml -f compose.prod.yaml config --format json | jq -r .services.nginx.image)
