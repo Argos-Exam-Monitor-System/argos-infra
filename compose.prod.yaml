@@ -26,6 +26,12 @@ services:
       KC_PROXY_HEADERS: xforwarded
       # Origem da dashboard usada pelo realm argos (redirect URIs e web origins).
       ARGOS_DASHBOARD_ORIGIN: https://${ARGOS_DOMAIN:?Set ARGOS_DOMAIN in .env}
+      # Console de administração só pelo túnel SSH (0612-admin-keycloak): o Nginx não o
+      # publica, e o Keycloak o serve no endereço do túnel.
+      KC_HOSTNAME_ADMIN: http://localhost:8081/auth
+    # Só no loopback do servidor, para o túnel SSH; de fora, só o Nginx tem portas.
+    ports:
+      - "127.0.0.1:8081:8080"
     volumes:
       # Só o realm de produção; o argos-dev fica no compose.override.yaml (0312-Q13).
       - ./keycloak/realms/argos.json:/opt/keycloak/data/import/argos-realm.json:ro

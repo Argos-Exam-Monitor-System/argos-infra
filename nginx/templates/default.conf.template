@@ -71,6 +71,16 @@ server {
         proxy_pass http://$evidence;
     }
 
+    # Console de administração e realm master do Keycloak fora da internet
+    # (0612-admin-keycloak): só pelo túnel SSH descrito em docs/infra/deploy.md.
+    location ^~ /auth/admin {
+        return 404;
+    }
+
+    location ^~ /auth/realms/master {
+        return 404;
+    }
+
     # Keycloak com KC_HTTP_RELATIVE_PATH=/auth.
     location /auth/ {
         set $keycloak keycloak:8080;
