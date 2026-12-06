@@ -57,6 +57,15 @@ services:
       RABBITMQ_PORT: "5672"
       RABBITMQ_API_USER: ${RABBITMQ_API_USER:?Set RABBITMQ_API_USER in .env}
       RABBITMQ_API_PASSWORD: ${RABBITMQ_API_PASSWORD:?Set RABBITMQ_API_PASSWORD in .env}
+      # Chave ES256 do token da prova e da blacklist (014-Q-11) e segredo das chaves HMAC
+      # (014-P-01). Fora do profile local a API não sobe sem eles; gere-os no servidor
+      # (docs/infra/deploy.md, passo 2).
+      ARGOS_SIGNING_KEY: ${ARGOS_SIGNING_KEY:?Set ARGOS_SIGNING_KEY in .env}
+      ARGOS_HMAC_SECRET: ${ARGOS_HMAC_SECRET:?Set ARGOS_HMAC_SECRET in .env}
+      # Chaves das rotas internas do Serviço de Relatórios, diferentes entre si
+      # (0612-chaves-internas). Sem elas, essas rotas respondem 503.
+      ARGOS_REPORT_DATA_API_KEY: ${ARGOS_REPORT_DATA_API_KEY:?Set ARGOS_REPORT_DATA_API_KEY in .env}
+      ARGOS_REPORT_RESERVATION_API_KEY: ${ARGOS_REPORT_RESERVATION_API_KEY:?Set ARGOS_REPORT_RESERVATION_API_KEY in .env}
     healthcheck:
       test:
         [
@@ -120,6 +129,11 @@ services:
     # Variáveis propostas para a T48. Sem porta fixa: escala com deploy.replicas (INF-I7).
     environment:
       ARGOS_API_URL: http://api:8080
+      # As mesmas chaves da API, uma para os dados (T51) e outra para a reserva (T48).
+      ARGOS_REPORT_DATA_API_KEY: ${ARGOS_REPORT_DATA_API_KEY:?Set ARGOS_REPORT_DATA_API_KEY in .env}
+      ARGOS_REPORT_RESERVATION_API_KEY: ${ARGOS_REPORT_RESERVATION_API_KEY:?Set ARGOS_REPORT_RESERVATION_API_KEY in .env}
+      # Sem isto o Serviço de Relatórios sobe sem consumir a fila (spec T48 do argos-report).
+      ARGOS_REPORT_CONSUMER_ENABLED: "true"
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_PORT: "5672"
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_RELATORIOS_USER:?Set RABBITMQ_RELATORIOS_USER in .env}
@@ -127,6 +141,8 @@ services:
       MINIO_ENDPOINT: http://minio:9000
       MINIO_EVIDENCE_BUCKET: ${MINIO_EVIDENCE_BUCKET:?Set MINIO_EVIDENCE_BUCKET in .env}
       MINIO_REPORTS_BUCKET: ${MINIO_REPORTS_BUCKET:?Set MINIO_REPORTS_BUCKET in .env}
+      # Bucket da finalização da T48 (0612-bucket-temporario), o mesmo do minio-init.
+      MINIO_REPORTS_TEMP_BUCKET: ${MINIO_REPORTS_TEMP_BUCKET:-argos-relatorios-temporarios}
       MINIO_ACCESS_KEY: ${MINIO_RELATORIOS_ACCESS_KEY:?Set MINIO_RELATORIOS_ACCESS_KEY in .env}
       MINIO_SECRET_KEY: ${MINIO_RELATORIOS_SECRET_KEY:?Set MINIO_RELATORIOS_SECRET_KEY in .env}
     deploy:
