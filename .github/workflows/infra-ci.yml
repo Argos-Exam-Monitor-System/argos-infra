@@ -42,7 +42,7 @@ jobs:
               echo "::error file=compose.prod.yaml::compose.prod.yaml exige .env.prod.example com valores fictícios."
               exit 1
             fi
-            env -i PATH="$PATH" HOME="$HOME" docker compose --env-file .env.prod.example -f compose.yaml -f compose.prod.yaml config --quiet
+            env -i PATH="$PATH" HOME="$HOME" docker compose --env-file .env.prod.example -f compose.yaml -f compose.prod.yaml --profile '*' config --quiet
           else
             # O checkout do PR contém o merge; consulte também o commit base exato.
             git fetch --no-tags --depth=1 origin "$PR_BASE_SHA"
@@ -53,3 +53,25 @@ jobs:
             fi
             echo "::warning file=compose.prod.yaml::Arquivo ausente na branch base e no conteúdo validado pelo PR. Sua criação está prevista na issue #12; ausência temporariamente aceita pela T40-infra. Após integrar a #12, tornar sua existência obrigatória."
           fi
+      - name: Validar configuração do Nginx
+        run: |
+          imagem=$(env -i PATH="$PATH" HOME="$HOME" docker compose --env-file .env.prod.example -f compose.yaml -f compose.prod.yaml config --format json | jq -r .services.nginx.image)
+          dominio=argos.example.invalid
+          certificados="$(mktemp -d)"
+          mkdir -p "$certificados/$dominio"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=$dominio" \
+            -keyout "$certificados/$dominio/privkey.pem" -out "$certificados/$dominio/fullchain.pem" 2>/dev/null
+          chmod -R a+rX "$certificados"
+          docker run --rm -e ARGOS_DOMAIN="$dominio" \
+            -v "$PWD/nginx/templates:/etc/nginx/templates:ro" \
+            -v "$certificados:/etc/letsencrypt/live:ro" \
+            "$imagem" nginx -t
+          docker run --rm -e ARGOS_DOMAIN="$dominio" \
+            -v "$PWD/nginx/bootstrap:/etc/nginx/templates:ro" \
+            "$imagem" nginx -t
+      - name: Validar scripts
+        run: |
+          for script in scripts/*.sh; do
+            bash -n "$script"
+          done
+          shellcheck scripts/*.sh

@@ -1,0 +1,213 @@
+# Produção (INF-I8). No servidor, o .env escolhe a base e este arquivo:
+#   COMPOSE_FILE=compose.yaml:compose.prod.yaml
+# As aplicações são construídas no próprio servidor a partir da URL do Git de cada
+# repositório, na tag indicada no .env (INF-I4). Só o Nginx publica portas (80 e 443).
+# Atualize um serviço com scripts/deploy.sh; o passo a passo está em docs/infra/deploy.md.
+services:
+  postgres:
+    restart: unless-stopped
+
+  rabbitmq:
+    restart: unless-stopped
+
+  minio:
+    restart: unless-stopped
+
+  keycloak:
+    restart: unless-stopped
+    # Modo de produção atrás do Nginx: HTTP interno, TLS no proxy, tudo em /auth (INF-I2, INF-I3).
+    command: start --import-realm
+    environment:
+      KC_HOSTNAME: https://${ARGOS_DOMAIN:?Set ARGOS_DOMAIN in .env}/auth
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_RELATIVE_PATH: /auth
+      # Sem isto, a interface de gestão herdaria /auth e o healthcheck da base deixaria de valer.
+      KC_HTTP_MANAGEMENT_RELATIVE_PATH: /
+      KC_PROXY_HEADERS: xforwarded
+      # Origem da dashboard usada pelo realm argos (redirect URIs e web origins).
+      ARGOS_DASHBOARD_ORIGIN: https://${ARGOS_DOMAIN:?Set ARGOS_DOMAIN in .env}
+    volumes:
+      # Só o realm de produção; o argos-dev fica no compose.override.yaml (0312-Q13).
+      - ./keycloak/realms/argos.json:/opt/keycloak/data/import/argos-realm.json:ro
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+
+  api:
+    build:
+      context: https://github.com/Argos-Exam-Monitor-System/argos-backend.git#${BACKEND_REF:?Set BACKEND_REF in .env}
+    image: argos-api:${BACKEND_REF:?Set BACKEND_REF in .env}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq-init:
+        condition: service_completed_successfully
+      minio-init:
+        condition: service_completed_successfully
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      # Fora do profile local a API não sobe sem o emissor (007-R-02).
+      KEYCLOAK_ISSUER_URI: https://${ARGOS_DOMAIN:?Set ARGOS_DOMAIN in .env}/auth/realms/argos
+      # Nomes da decisão 015-Q-03, lidos pelo application.yml da API.
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_API_USER: ${RABBITMQ_API_USER:?Set RABBITMQ_API_USER in .env}
+      RABBITMQ_API_PASSWORD: ${RABBITMQ_API_PASSWORD:?Set RABBITMQ_API_PASSWORD in .env}
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /actuator/health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"HTTP/1.1 200\" <&3'",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+    networks:
+      - argos
+
+  evidence:
+    # Ligue com COMPOSE_PROFILES=evidencias quando o argos-evidence tiver código (T22).
+    profiles: ["evidencias"]
+    build:
+      context: https://github.com/Argos-Exam-Monitor-System/argos-evidence.git#${EVIDENCE_REF:?Set EVIDENCE_REF in .env}
+    image: argos-evidence:${EVIDENCE_REF:?Set EVIDENCE_REF in .env}
+    restart: unless-stopped
+    depends_on:
+      rabbitmq-init:
+        condition: service_completed_successfully
+      minio-init:
+        condition: service_completed_successfully
+    # Variáveis propostas para a T22; o serviço responde em /evidence na porta 8082.
+    environment:
+      ARGOS_EVIDENCE_LISTEN: 0.0.0.0:8082
+      ARGOS_EVIDENCE_JWKS_URL: http://api:8080/.well-known/jwks.json
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_BUCKET: ${MINIO_EVIDENCE_BUCKET:?Set MINIO_EVIDENCE_BUCKET in .env}
+      MINIO_ACCESS_KEY: ${MINIO_EVIDENCIAS_ACCESS_KEY:?Set MINIO_EVIDENCIAS_ACCESS_KEY in .env}
+      MINIO_SECRET_KEY: ${MINIO_EVIDENCIAS_SECRET_KEY:?Set MINIO_EVIDENCIAS_SECRET_KEY in .env}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: ${RABBITMQ_EVIDENCIAS_USER:?Set RABBITMQ_EVIDENCIAS_USER in .env}
+      RABBITMQ_PASSWORD: ${RABBITMQ_EVIDENCIAS_PASSWORD:?Set RABBITMQ_EVIDENCIAS_PASSWORD in .env}
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+    networks:
+      - argos
+
+  report:
+    # Ligue com COMPOSE_PROFILES=relatorios quando o argos-report tiver código (T48).
+    profiles: ["relatorios"]
+    build:
+      context: https://github.com/Argos-Exam-Monitor-System/argos-report.git#${REPORT_REF:?Set REPORT_REF in .env}
+    image: argos-report:${REPORT_REF:?Set REPORT_REF in .env}
+    restart: unless-stopped
+    depends_on:
+      rabbitmq-init:
+        condition: service_completed_successfully
+      minio-init:
+        condition: service_completed_successfully
+    # Variáveis propostas para a T48. Sem porta fixa: escala com deploy.replicas (INF-I7).
+    environment:
+      ARGOS_API_URL: http://api:8080
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: "5672"
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_RELATORIOS_USER:?Set RABBITMQ_RELATORIOS_USER in .env}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_RELATORIOS_PASSWORD:?Set RABBITMQ_RELATORIOS_PASSWORD in .env}
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_EVIDENCE_BUCKET: ${MINIO_EVIDENCE_BUCKET:?Set MINIO_EVIDENCE_BUCKET in .env}
+      MINIO_REPORTS_BUCKET: ${MINIO_REPORTS_BUCKET:?Set MINIO_REPORTS_BUCKET in .env}
+      MINIO_ACCESS_KEY: ${MINIO_RELATORIOS_ACCESS_KEY:?Set MINIO_RELATORIOS_ACCESS_KEY in .env}
+      MINIO_SECRET_KEY: ${MINIO_RELATORIOS_SECRET_KEY:?Set MINIO_RELATORIOS_SECRET_KEY in .env}
+    deploy:
+      replicas: ${REPORT_REPLICAS:-1}
+      resources:
+        limits:
+          memory: 768m
+    networks:
+      - argos
+
+  dashboard:
+    build:
+      context: https://github.com/Argos-Exam-Monitor-System/argos-dashboard.git#${DASHBOARD_REF:?Set DASHBOARD_REF in .env}
+      args:
+        # O Vite grava estes valores no build: mudar o domínio exige novo build.
+        VITE_API_BASE_URL: ""
+        VITE_DATA_SOURCE: api
+        VITE_KEYCLOAK_URL: https://${ARGOS_DOMAIN:?Set ARGOS_DOMAIN in .env}/auth
+        VITE_KEYCLOAK_REALM: argos
+        VITE_KEYCLOAK_CLIENT_ID: argos-dashboard
+    image: argos-dashboard:${DASHBOARD_REF:?Set DASHBOARD_REF in .env}
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 64m
+    networks:
+      - argos
+
+  nginx:
+    image: nginx:1.28-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      ARGOS_DOMAIN: ${ARGOS_DOMAIN:?Set ARGOS_DOMAIN in .env}
+    # Recarrega a cada 6 h para pegar o certificado renovado pelo certbot.
+    command:
+      - /bin/sh
+      - -c
+      - while :; do sleep 6h & wait $${!}; nginx -s reload; done & exec /docker-entrypoint.sh nginx -g 'daemon off;'
+    volumes:
+      - ./nginx/templates:/etc/nginx/templates:ro
+      - letsencrypt:/etc/letsencrypt:ro
+      - certbot_www:/var/www/certbot:ro
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+    networks:
+      - argos
+
+  certbot:
+    image: certbot/certbot:v5.8.0
+    restart: unless-stopped
+    entrypoint:
+      - /bin/sh
+      - -c
+      - trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done
+    volumes:
+      - letsencrypt:/etc/letsencrypt
+      - certbot_www:/var/www/certbot
+
+  # Só para emitir o primeiro certificado (scripts/deploy.sh certificado): responde o desafio
+  # do Let's Encrypt na porta 80 enquanto o certificado ainda não existe.
+  nginx-bootstrap:
+    profiles: ["certificado"]
+    image: nginx:1.28-alpine
+    ports:
+      - "80:80"
+    environment:
+      ARGOS_DOMAIN: ${ARGOS_DOMAIN:?Set ARGOS_DOMAIN in .env}
+    volumes:
+      - ./nginx/bootstrap:/etc/nginx/templates:ro
+      - certbot_www:/var/www/certbot:ro
+
+networks:
+  argos:
+    name: argos
+
+volumes:
+  letsencrypt:
+  certbot_www:

@@ -21,7 +21,7 @@ Status permitidos: AGUARDANDO ESPECIFICAÇÃO, RASCUNHO, APROVADA, EM IMPLEMENTA
 | [#9](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/9) | T45 | Pendências do Plano de Testes | — | AGUARDANDO ESPECIFICAÇÃO | — | Plano e decisões a revisar |
 | [#10](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/10) | T50 | Domínio, máquina e cadastro SUAP | — | AGUARDANDO ESPECIFICAÇÃO | — | Definições externas |
 | [#11](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/11) | T08 | Filas com DLQ e buckets com Object Lock e retenção | [SPEC-011](011-filas-dlq-object-lock-retencao.md) | EM TESTES | — | v1.1 — revisão PR #28: Quorum/3 tentativas e prefixos; resultados em tests/t08/RESULTADOS-PR28.md; casos integrais e CI T40 pendentes |
-| [#12](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/12) | T34 | Compose do sistema e deploy | — | AGUARDANDO ESPECIFICAÇÃO | #7 | Deploy e segurança |
+| [#12](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/12) | T34 | Dockerfiles, Compose de produção e deploy | [SPEC-012](012-compose-producao-deploy.md) | EM REVISÃO | #7, #29, #10 | Domínio (T50); evidências e relatórios sem código; primeiro deploy |
 | [#13](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/13) | T44 | Artefatos de gerência | — | AGUARDANDO ESPECIFICAÇÃO | — | Fontes de planejamento |
 | [#14](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/14) | T33 | Federação SUAP | — | AGUARDANDO ESPECIFICAÇÃO | #6, #12, #10 | Cadastro e integração |
 | [#15](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/15) | T35-infra | Observabilidade | — | AGUARDANDO ESPECIFICAÇÃO | #12 | Detalhamento |
