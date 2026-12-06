@@ -5,6 +5,8 @@
 // a sessão guarda a cópia das regras), PD-09 (participação única por sessão, recusado volta a pendente),
 // PD-18 (código único só entre sessões não finalizadas), tabela Auditoria (T52) e sha256/páginas em Relatorios.
 // Nenhuma chave estrangeira apaga em cascata (DER-012). PD-06 (guarda da chave HMAC) segue em aberto.
+// Mudanças de 05/12 (015-P-02, 015-P-07; V4 do backend): evento do cliente pode vir sem assinatura (PT-PD-06),
+// e Eventos ganha evidencia_id e evidencia_sha256.
 
 Table CatalogoItensBlacklist {
  id uuid [pk]
@@ -153,10 +155,12 @@ Table Eventos {
  dados_evento json [not null]
  ocorrido_em datetime [not null]
  recebido_em datetime [not null]
- assinatura char(64) [note: 'HMAC; vazio nos eventos do servidor']
+ assinatura char(64) [note: 'HMAC; vazio nos eventos do servidor e nos do cliente enviados sem chave depois de reinício sem rede (015-P-02)']
  divergencia_classificacao boolean [not null]
  analisado_em datetime
  analisado_por_id uuid
+ evidencia_id uuid [note: '015-P-07: print declarado no evento do cliente; junto com evidencia_sha256']
+ evidencia_sha256 char(64) [note: '015-P-07: hash declarado; entra no HMAC (0412-HMAC)']
 
  indexes {
  (conexao_id, numero_sequencia) [unique]
