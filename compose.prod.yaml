@@ -52,10 +52,11 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       # Fora do profile local a API não sobe sem o emissor (007-R-02).
       KEYCLOAK_ISSUER_URI: https://${ARGOS_DOMAIN:?Set ARGOS_DOMAIN in .env}/auth/realms/argos
-      SPRING_RABBITMQ_HOST: rabbitmq
-      SPRING_RABBITMQ_PORT: "5672"
-      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_API_USER:?Set RABBITMQ_API_USER in .env}
-      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_API_PASSWORD:?Set RABBITMQ_API_PASSWORD in .env}
+      # Nomes da decisão 015-Q-03, lidos pelo application.yml da API.
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_API_USER: ${RABBITMQ_API_USER:?Set RABBITMQ_API_USER in .env}
+      RABBITMQ_API_PASSWORD: ${RABBITMQ_API_PASSWORD:?Set RABBITMQ_API_PASSWORD in .env}
     healthcheck:
       test:
         [
