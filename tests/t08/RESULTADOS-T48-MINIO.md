@@ -1,5 +1,57 @@
 # Validação MinIO da T48
 
+## Bucket temporário e finalização condicional
+
+Foram usados dois projetos isolados da T08, sem portas publicadas, com o
+mesmo MinIO e mc fixados no Compose. A instalação nova usou
+`argos-t48-staging-custom` para verificar que o nome configurado também
+define o ARN da política. A atualização partiu do provisionamento do
+commit `b064da1`, gravou um PDF sintético pela T08 e só então executou
+o job novo, com o nome padrão `argos-relatorios-temporarios`.
+
+| Verificação | Resultado nos dois ambientes |
+| --- | --- |
+| Relatórios grava duas versões no mesmo `tmp/<report_id>/…` e lê pelo ID da primeira | HTTP 200, IDs distintos e bytes iguais aos da primeira versão |
+| Relatórios grava ou lê uma versão fora de `tmp/`, lista o bucket ou exclui a versão registrada | HTTP 403 |
+| API lê a versão registrada ou a versão atual, lista ou grava no temporário | HTTP 403 |
+| Leitura anônima da versão temporária | HTTP 403 |
+| Dois commits multipart com `If-None-Match: *` no destino | HTTP 200 e 412, uma única versão definitiva |
+| Download definitivo com a identidade da API | HTTP 200, versão e bytes esperados |
+| Aborto do multipart perdedor | Relatórios recebeu 403, administração recebeu 204 e a inspeção do upload retornou 404 |
+| Retenção e migração | A versão definitiva recebeu GOVERNANCE por 180 dias. A versão, os metadados e o lifecycle do PDF existente foram preservados. |
+
+`minio-validate.sh`, `minio-policy-migration.sh` e `minio-report-reads.sh`
+passaram. A reaplicação do job preservou as versões temporárias e as regras
+da T08. A sintaxe dos scripts, a validação de Compose base e de desenvolvimento
+e `git diff --check` passaram. A leitura versionada segue o contrato do adaptador. Uma sondagem
+adicional de GET sem `versionId` com Relatórios também retornou HTTP 200 no
+MinIO fixado, mesmo com apenas `s3:GetObjectVersion` para leitura no temporário.
+
+Para reproduzir, execute na raiz com um nome de projeto e rede ainda não
+usado. Na atualização, execute as duas linhas comentadas antes do job novo.
+
+```powershell
+$env:ARGOS_DEV_PASSWORD='synthetic-t48-validation'
+$env:T08_TEST_NETWORK='argos-t48-stage-repro'
+$env:MINIO_REPORTS_TEMP_BUCKET='argos-relatorios-temporarios'
+$t48Compose=@('-p',$env:T08_TEST_NETWORK,'--env-file','.env.example','-f','compose.yaml','-f','compose.override.yaml','-f','tests/compose.t08-isolated.yaml')
+docker compose @t48Compose config --quiet
+docker compose @t48Compose up -d --wait --build minio
+docker compose @t48Compose build minio-init
+# git show b064da1:minio/provision.sh | docker compose @t48Compose run --rm -T --no-deps --entrypoint /bin/sh minio-init -ec "tr -d '\r' | sh"
+# docker compose @t48Compose run --rm -T --no-deps -v "${PWD}/tests/t08/minio-validate.sh:/test.sh:ro" --entrypoint /bin/sh minio-init /test.sh
+docker compose @t48Compose run --rm -T --no-deps minio-init
+docker run --rm --network $env:T08_TEST_NETWORK --env-file .env.example -e MINIO_REPORTS_TEMP_BUCKET -v "${PWD}/tests/t08/minio-report-finalization.sh:/test.sh:ro" --entrypoint /bin/sh argos-local-minio:2025-09-06 /test.sh
+docker compose @t48Compose stop minio
+```
+
+A validação exercita as operações S3 do adaptador. A limpeza de versões
+temporárias aguarda integração com a reserva do backend, conforme o
+[procedimento de limpeza](../../README.md#finalização-e-limpeza-de-temporários-da-t48).
+O consumidor segue desativado.
+
+## Leitura de PDFs já gerados
+
 O ajuste atende à consulta de PDFs já gerados na T48. O provisionamento aceita a política vigente, a política T08 de escrita limitada ao prefixo e a versão T08 v1.0. A escrita, a retenção GOVERNANCE de 180 dias e o ciclo de vida continuam cobertos pelos testes da T08. Esta evidência cobre a Infra usada por RPT-004 e pela idempotência da T48.
 
 ## Comandos

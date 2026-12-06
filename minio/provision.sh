@@ -6,6 +6,7 @@ set -eu
 : "${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD is required}"
 : "${MINIO_EVIDENCE_BUCKET:?MINIO_EVIDENCE_BUCKET is required}"
 : "${MINIO_REPORTS_BUCKET:?MINIO_REPORTS_BUCKET is required}"
+: "${MINIO_REPORTS_TEMP_BUCKET:=argos-relatorios-temporarios}"
 : "${MINIO_API_ACCESS_KEY:?MINIO_API_ACCESS_KEY is required}"
 : "${MINIO_API_SECRET_KEY:?MINIO_API_SECRET_KEY is required}"
 : "${MINIO_EVIDENCIAS_ACCESS_KEY:?MINIO_EVIDENCIAS_ACCESS_KEY is required}"
@@ -17,6 +18,12 @@ if [ "$MINIO_EVIDENCE_BUCKET" != argos-evidence ] || [ "$MINIO_REPORTS_BUCKET" !
   echo 'Bucket names must match the versioned S3 policies.' >&2
   exit 1
 fi
+case "$MINIO_REPORTS_TEMP_BUCKET" in
+  "$MINIO_EVIDENCE_BUCKET"|"$MINIO_REPORTS_BUCKET"|*[!a-z0-9.-]*)
+    echo 'The temporary reports bucket must have a distinct, valid S3 bucket name.' >&2
+    exit 1
+    ;;
+esac
 for name in "$MINIO_API_ACCESS_KEY" "$MINIO_EVIDENCIAS_ACCESS_KEY" "$MINIO_RELATORIOS_ACCESS_KEY"; do
   if [ "$name" = "$MINIO_ROOT_USER" ]; then
     echo 'MinIO service identities must differ from root.' >&2
@@ -107,6 +114,19 @@ ensure_lifecycle() {
   fi
 }
 
+ensure_temporary_bucket() {
+  target="${alias_name}/${MINIO_REPORTS_TEMP_BUCKET}"
+  mc mb --ignore-existing "$target"
+  read_lifecycle "$target"
+  if ! jq -e 'all(.Rules[]?; .Status != "Enabled" or
+    (.Expiration == null and .NoncurrentVersionExpiration == null))' /tmp/argos-lifecycle.json >/dev/null; then
+    echo 'The temporary reports bucket has expiration rules; review them before use with pending finalizations.' >&2
+    exit 1
+  fi
+  mc anonymous set private "$target"
+  mc version enable "$target"
+}
+
 # MinIO serializes Action/Resource sets in varying orders; compare canonical
 # arrays while preserving every permission, resource and condition.
 upsert_policy() {
@@ -116,13 +136,13 @@ upsert_policy() {
     if ! jq -e --slurpfile desired "$file" 'def canonical: walk(if type == "array" then sort else . end);
       (.policyInfo.Policy | canonical) == ($desired[0] | canonical)' \
       /tmp/argos-minio-policy.json >/dev/null; then
-      # Accept only exact historical policies: T08 v1.0 and, for Reports,
-      # the T08 policy with writes restricted to relatorios/.
+      # Accept only exact historical policies.
       case "$policy" in
         argos-evidencias-write|argos-relatorios-read-write) ;;
         *) echo "Unexpected MinIO policy $policy; review required." >&2; exit 1 ;;
       esac
-      if ! jq -e --arg policy "$policy" --slurpfile desired "$file" '
+      if ! jq -e --arg policy "$policy" --slurpfile desired "$file" \
+        --slurpfile reports /policies/relatorios-read-write.json '
         def canonical: walk(if type == "array" then sort else . end);
         def t08:
           if $policy == "argos-relatorios-read-write" then
@@ -135,9 +155,11 @@ upsert_policy() {
             else . end
           else . end);
         (.policyInfo.Policy | canonical) as $installed |
-        ($desired[0] | t08) as $t08 |
+        (if $policy == "argos-relatorios-read-write" then $reports[0] else $desired[0] end) as $previous |
+        ($previous | t08) as $t08 |
         ($installed == ($t08 | legacy | canonical)) or
-        ($policy == "argos-relatorios-read-write" and $installed == ($t08 | canonical))' \
+        ($policy == "argos-relatorios-read-write" and
+          ($installed == ($t08 | canonical) or $installed == ($previous | canonical)))' \
         /tmp/argos-minio-policy.json >/dev/null; then
         echo "MinIO policy $policy differs from the approved versions; review required." >&2
         exit 1
@@ -186,10 +208,20 @@ ensure_bucket "$MINIO_EVIDENCE_BUCKET"
 ensure_bucket "$MINIO_REPORTS_BUCKET"
 ensure_lifecycle "${alias_name}/${MINIO_EVIDENCE_BUCKET}"
 ensure_lifecycle "${alias_name}/${MINIO_REPORTS_BUCKET}"
+ensure_temporary_bucket
+
+# Keep the definitive policy as the exact pre-staging migration baseline.
+jq --arg resource "arn:aws:s3:::${MINIO_REPORTS_TEMP_BUCKET}/tmp/*" '
+  .Statement += [{
+    Effect: "Allow",
+    Action: ["s3:PutObject", "s3:GetObjectVersion"],
+    Resource: [$resource]
+  }]
+' /policies/relatorios-read-write.json >/tmp/argos-report-policy.json
 
 upsert_policy argos-api-read /policies/api-read.json
 upsert_policy argos-evidencias-write /policies/evidencias-write.json
-upsert_policy argos-relatorios-read-write /policies/relatorios-read-write.json
+upsert_policy argos-relatorios-read-write /tmp/argos-report-policy.json
 
 upsert_user "$MINIO_API_ACCESS_KEY" "$MINIO_API_SECRET_KEY" argos-api-read
 upsert_user "$MINIO_EVIDENCIAS_ACCESS_KEY" "$MINIO_EVIDENCIAS_SECRET_KEY" argos-evidencias-write

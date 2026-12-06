@@ -67,6 +67,7 @@ utilizáveis.
 | `RABBITMQ_API_USER`, `RABBITMQ_API_PASSWORD`, `RABBITMQ_EVIDENCIAS_USER`, `RABBITMQ_EVIDENCIAS_PASSWORD`, `RABBITMQ_RELATORIOS_USER`, `RABBITMQ_RELATORIOS_PASSWORD` | Três identidades AMQP de serviço. | Mantenha nomes distintos e troque todas as senhas. |
 | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `MINIO_API_PORT`, `MINIO_CONSOLE_PORT` | Administração e portas do MinIO. | Troque a senha; ela não é para aplicações. |
 | `MINIO_EVIDENCE_BUCKET`, `MINIO_REPORTS_BUCKET` | Buckets oficiais `argos-evidence` e `argos-relatorios`. | Preserve os nomes de contrato. |
+| `MINIO_REPORTS_TEMP_BUCKET` | Bucket privado da finalização T48. O padrão é `argos-relatorios-temporarios`. | Use o mesmo nome ao configurar `ReservedReportStorage` no Report. |
 | `MINIO_API_ACCESS_KEY`, `MINIO_API_SECRET_KEY`, `MINIO_EVIDENCIAS_ACCESS_KEY`, `MINIO_EVIDENCIAS_SECRET_KEY`, `MINIO_RELATORIOS_ACCESS_KEY`, `MINIO_RELATORIOS_SECRET_KEY` | Três identidades S3 de serviço. | Mantenha chaves distintas e troque as três chaves secretas. |
 
 O `.env` é ignorado pelo Git e não deve ser versionado. Use senhas locais diferentes por serviço;
@@ -437,14 +438,15 @@ porque as imagens públicas comunitárias do MinIO e do cliente não estão mais
 do servidor requer Go 1.24.2 e o do cliente requer Go 1.22; a imagem de compilação fixa Go 1.24.6,
 compatível com ambos.
 
-`minio-init` espera o MinIO ficar saudável e provisiona os dois buckets abaixo. Na criação limpa,
+`minio-init` espera o MinIO ficar saudável e provisiona os buckets abaixo. Para evidências e PDFs definitivos,
 `mc mb --with-lock` habilita Object Lock e versionamento; a retenção padrão GOVERNANCE de 180 dias
-é aplicada a cada nova versão. Ambos permanecem privados.
+é aplicada a cada nova versão. Todos os buckets são privados.
 
 | Bucket | Object Lock e versionamento | Retenção padrão | Lifecycle |
 | --- | --- | --- | --- |
 | `argos-evidence` | Habilitados | GOVERNANCE, 180 dias | Expira versão corrente aos 180 dias, versões não correntes após 1 dia de não-corrência e marcadores órfãos. |
 | `argos-relatorios` | Habilitados | GOVERNANCE, 180 dias | Igual ao bucket de evidências. |
+| `argos-relatorios-temporarios` (padrão) | Versionamento habilitado | Sem retenção padrão definida pelo job | Sem expiração automática. |
 
 Em bucket versionado, expirar a versão corrente cria um delete marker; isso não apaga a versão
 protegida. A regra de versão não corrente em um dia permite que o scanner a remova assim que a
@@ -452,11 +454,11 @@ retenção de 180 dias deixar de bloqueá-la. A remoção é assíncrona e pode 
 elegibilidade. Object Lock protege a versão, não impede que uma escrita na mesma chave crie outra
 versão: aplicações devem guardar a referência imutável, incluindo o version ID, quando necessário.
 
-| Identidade | `argos-evidence` | `argos-relatorios` |
-| --- | --- | --- |
-| API | Listar e ler objetos | Listar e ler objetos |
-| Evidências | Gravar somente `sessoes/*` | Sem acesso |
-| Relatórios | Listar e ler objetos | Ler a versão atual e gravar somente em `relatorios/*` |
+| Identidade | `argos-evidence` | `argos-relatorios` | Bucket temporário |
+| --- | --- | --- | --- |
+| API | Listar e ler objetos | Listar e ler objetos | Sem acesso |
+| Evidências | Gravar somente `sessoes/*` | Sem acesso | Sem acesso |
+| Relatórios | Listar e ler objetos | Ler a versão atual e gravar somente em `relatorios/*` | `PutObject` e `GetObjectVersion` em `tmp/*` |
 
 Nenhuma identidade de serviço recebe exclusão, alteração de retenção, administração de bucket,
 políticas ou `s3:BypassGovernanceRetention`.
@@ -468,8 +470,9 @@ e de Relatórios são preservadas, inclusive de objetos antigos fora dos prefixo
 
 O [contrato do backend](../argos-backend/docs/contracts/messaging.md) define evidências como
 `sessoes/{session_id}/{participation_id}/{evidence_id}.jpg`. O subcaminho de relatórios
-`relatorios/{sessao}/{relatorio}.pdf` permanece Proposta no contrato. A infra obriga apenas os
-prefixos `sessoes/` e `relatorios/`; não cria outra estrutura. Serviços escritores devem ajustar
+`relatorios/{sessao}/{relatorio}.pdf` permanece Proposta no contrato. Para os buckets de
+evidências e PDFs definitivos, a Infra restringe a escrita aos prefixos `sessoes/` e `relatorios/`.
+Serviços escritores devem ajustar
 suas storage keys antes da atualização; nenhum objeto antigo é movido ou excluído.
 
 Multipart direto (iniciar, enviar partes, concluir) foi validado com `PutObject` dentro dos
@@ -484,6 +487,28 @@ Políticas personalizadas divergentes exigem
 revisão. Antes de atualizar, verifica todas as identidades: políticas adicionais e participação
 em grupos causam erro, para impedir que outra associação conceda acesso mais amplo. A política
 de leitura da API não é alterada. Confirme o sucesso do job antes de liberar os escritores.
+
+### Finalização e limpeza de temporários da T48
+
+O Report grava em `tmp/<report_id>/<uuid>.pdf` e retoma a finalização pela chave e
+pelo `version_id` registrados no backend. Use o mesmo valor de `MINIO_REPORTS_TEMP_BUCKET`
+ao configurar o adaptador. O Compose provisiona o bucket e a política, e o consumidor segue desativado.
+Defina o nome antes da instalação. Trocar o nome em um ambiente já provisionado requer revisão
+da política instalada e das referências persistidas.
+
+O upload definitivo usa `If-None-Match: *` em `CompleteMultipartUpload` no fallback
+do Report. Operadores podem abortar uploads multipart incompletos com uma identidade
+administrativa identificando a chave e o `uploadId`. Inspecione se a tentativa perdeu
+a disputa ou foi abandonada antes de abortar. O aborto afeta apenas as partes do upload
+incompleto.
+
+A limpeza de versões temporárias fica pendente da integração com a reserva do backend.
+Ela deve excluir por bucket, chave e versão somente após confirmar a conclusão definitiva
+ou provar que o temporário ficou órfão e já não pode ser registrado por uma tentativa em curso.
+A expiração da concessão permite que outra tentativa retome a finalização e, sozinha, não
+autoriza a exclusão. Preserve todas as versões referenciadas por finalizações pendentes.
+Até existir essa verificação, mantenha as versões temporárias. O provisionamento recusa
+regras de expiração habilitadas nesse bucket.
 
 ### Atualização segura de bucket existente
 
