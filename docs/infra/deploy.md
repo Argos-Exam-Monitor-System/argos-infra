@@ -144,4 +144,10 @@ docker builder prune --keep-storage 5GB
 - O `.env` tem `chmod 600` e pertence ao `deploy`. Os segredos são gerados no servidor e não passam por chat, issue ou repositório.
 - O root não entra por SSH; o acesso é pelo usuário `argos`, com `sudo`.
 - As rotas `/api/v1/internal/` respondem 404 no proxy; só o Serviço de Relatórios as usa, pela rede interna.
-- O console de administração do Keycloak fica em `https://<domínio>/auth/admin`. Restringir esse caminho fica para depois do primeiro deploy.
+- O console de administração do Keycloak não fica na internet (`0612-admin-keycloak`): o Nginx responde 404 em `/auth/admin` e `/auth/realms/master`, e o Keycloak publica a porta 8081 só no loopback do servidor. Para administrar, abra um túnel SSH a partir do seu computador e acesse `http://localhost:8081/auth/admin/` no navegador:
+
+  ```bash
+  ssh -L 8081:127.0.0.1:8081 argos@<servidor>
+  ```
+
+  O login é o `KEYCLOAK_ADMIN` do `.env`. O túnel vale enquanto a sessão SSH estiver aberta.
