@@ -1,0 +1,89 @@
+{
+  "realm": "argos",
+  "enabled": true,
+  "registrationAllowed": false,
+  "ssoSessionIdleTimeout": 18000,
+  "ssoSessionMaxLifespan": 36000,
+  "roles": {
+    "realm": [
+      {
+        "name": "professor"
+      },
+      {
+        "name": "coordenador"
+      },
+      {
+        "name": "participante"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "argos-dashboard",
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "${ARGOS_DASHBOARD_ORIGIN}/sessoes",
+        "${ARGOS_DASHBOARD_ORIGIN}/login"
+      ],
+      "webOrigins": [
+        "${ARGOS_DASHBOARD_ORIGIN}"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${ARGOS_DASHBOARD_ORIGIN}/login"
+      },
+      "protocolMappers": [
+        {
+          "name": "matricula",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "matricula",
+            "claim.name": "matricula",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "argos-client",
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://127.0.0.1/*"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "access.token.lifespan": "18000"
+      },
+      "protocolMappers": [
+        {
+          "name": "matricula",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "matricula",
+            "claim.name": "matricula",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ]
+}
