@@ -62,6 +62,9 @@ services:
       # (docs/infra/deploy.md, passo 2).
       ARGOS_SIGNING_KEY: ${ARGOS_SIGNING_KEY:?Set ARGOS_SIGNING_KEY in .env}
       ARGOS_HMAC_SECRET: ${ARGOS_HMAC_SECRET:?Set ARGOS_HMAC_SECRET in .env}
+      # Chave do /actuator/prometheus da API (T35-backend, header X-API-Key). Só o coletor da
+      # T35-infra usa; a rota não passa pelo Nginx. Sem ela, o scrape é negado.
+      ARGOS_METRICS_API_KEY: ${ARGOS_METRICS_API_KEY:?Set ARGOS_METRICS_API_KEY in .env}
       # Chaves das rotas internas do Serviço de Relatórios, diferentes entre si
       # (0612-chaves-internas). Sem elas, essas rotas respondem 503.
       ARGOS_REPORT_DATA_API_KEY: ${ARGOS_REPORT_DATA_API_KEY:?Set ARGOS_REPORT_DATA_API_KEY in .env}
