@@ -1,0 +1,28 @@
+{
+  "alias": "suap",
+  "displayName": "SUAP",
+  "providerId": "oauth2",
+  "enabled": false,
+  "trustEmail": false,
+  "storeToken": false,
+  "addReadTokenRoleOnCreate": false,
+  "linkOnly": false,
+  "firstBrokerLoginFlowAlias": "t33-primeiro-login",
+  "config": {
+    "t33.managed.version": "1",
+    "authorizationUrl": "https://suap.ifrn.edu.br/o/authorize/",
+    "tokenUrl": "https://suap.ifrn.edu.br/o/token/",
+    "userInfoUrl": "https://suap.ifrn.edu.br/api/rh/eu/",
+    "clientId": "${SUAP_CLIENT_ID}",
+    "clientSecret": "${SUAP_CLIENT_SECRET}",
+    "clientAuthMethod": "client_secret_post",
+    "defaultScope": "identificacao email",
+    "userIDClaim": "identificacao",
+    "userNameClaim": "identificacao",
+    "fullNameClaim": "nome",
+    "emailClaim": "email_academico",
+    "syncMode": "FORCE",
+    "givenNameClaim": "primeiro_nome",
+    "familyNameClaim": "ultimo_nome"
+  }
+}

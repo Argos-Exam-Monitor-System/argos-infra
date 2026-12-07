@@ -1,0 +1,9 @@
+{
+  "test": "mapper-reproducible-build",
+  "date": "2026-12-06",
+  "status": "PASS",
+  "mapper_version": "1.0.1",
+  "keycloak_version": "26.8.2",
+  "sha256": "54815af69adbe6bd672000e7970068bbe62378caeb05522e748f3593aedf4f86",
+  "java_tests": 9
+}

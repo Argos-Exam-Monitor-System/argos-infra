@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "verification": {
+    "level": "provisional",
+    "evidenceReference": "Login OAuth2 Code e acesso aos dados em localhost confirmados pelo responsável na conversa; sem perfil/token real armazenado",
+    "scopesAuthorized": false,
+    "profileConfirmed": true,
+    "stableIdentifierConfirmed": false,
+    "oauthCodeLoginConfirmed": true,
+    "scopesRequestedInSuccessfulLocalLogin": [
+      "identificacao",
+      "email"
+    ]
+  },
+  "authorizationUrl": "https://suap.ifrn.edu.br/o/authorize/",
+  "tokenUrl": "https://suap.ifrn.edu.br/o/token/",
+  "userInfoUrl": "https://suap.ifrn.edu.br/api/rh/eu/",
+  "clientAuthMethod": "client_secret_post",
+  "scopes": [
+    "identificacao",
+    "email"
+  ],
+  "profileScopeParameter": false,
+  "fields": {
+    "idField": "/identificacao",
+    "registrationField": "/identificacao",
+    "nameField": "/nome",
+    "emailField": "/email_academico",
+    "affiliationField": "/tipo_usuario",
+    "givenNameField": "/primeiro_nome",
+    "familyNameField": "/ultimo_nome"
+  },
+  "studentValues": [
+    "Aluno"
+  ],
+  "staffValues": [
+    "Docente"
+  ],
+  "profileEvidence": {
+    "registration": "identificacao observado como matrícula String",
+    "Aluno": "observado diretamente em consulta autenticada",
+    "Docente": "informado pela equipe com experiência anterior; confirmar no login de professor",
+    "oauthCodeCompatibility": "local real login reported by responsible; not executed by agent"
+  },
+  "emailPolicy": {
+    "status": "native-single-claim",
+    "selectedField": "/email_academico",
+    "required": false,
+    "verified": false,
+    "extraAddressesStored": false
+  },
+  "affiliationType": "String",
+  "affiliationPolicy": "suap-authenticated-identity"
+}

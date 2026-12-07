@@ -1,0 +1,22 @@
+{
+  "date": "2026-12-06",
+  "official_image": "quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3",
+  "custom_java_module_removed": true,
+  "maven_removed": true,
+  "custom_keycloak_dockerfile_removed": true,
+  "spi_installer_removed": true,
+  "duplicate_runtime_removed": true,
+  "custom_build_steps_in_ci": false,
+  "unit_static_tests": 27,
+  "t33_official_runtime": "PASS_WITH_DOCUMENTED_LIMITATIONS",
+  "failure_cleanup": "PASS_EXPECTED_EXIT_1",
+  "homologation_tls": "PASS",
+  "t55_official_runtime": "PASS",
+  "compose_base_dev_prod": "PASS",
+  "remaining_test_containers": 0,
+  "remaining_test_networks": 0,
+  "t55_volumes": "PRESERVED",
+  "historical_evidence": "PRESERVED",
+  "production_deployment": "NOT_EXECUTED",
+  "official_cases": "BLOCKED"
+}
