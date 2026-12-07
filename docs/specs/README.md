@@ -24,7 +24,7 @@ Status permitidos: AGUARDANDO ESPECIFICAÇÃO, RASCUNHO, APROVADA, EM IMPLEMENTA
 | [#12](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/12) | T34 | Dockerfiles, Compose de produção e deploy | [SPEC-012](012-compose-producao-deploy.md) | EM REVISÃO | #7, #29, #10 | Domínio (T50); evidências e relatórios sem código; primeiro deploy |
 | [#13](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/13) | T44 | Artefatos de gerência | — | AGUARDANDO ESPECIFICAÇÃO | — | Fontes de planejamento |
 | [#14](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/14) | T33 | Federação SUAP | — | AGUARDANDO ESPECIFICAÇÃO | #6, #12, #10 | Cadastro e integração |
-| [#15](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/15) | T35-infra | Observabilidade | — | AGUARDANDO ESPECIFICAÇÃO | #12 | Detalhamento |
+| 015 | [Observabilidade: Prometheus e Grafana](015-observabilidade-prometheus-grafana.md) | #15 | APROVADA |
 | [#16](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/16) | T40-infra | Validação do Compose no CI | [SPEC-016](016-validacao-compose-ci.md) | EM IMPLEMENTAÇÃO | #7 | Ausência inicial do `compose.prod.yaml` aceita com aviso (#12); após #12, exigir arquivo; integrada em 05/12 (PR #35), check obrigatório no Ruleset configurado em 05/12; falta a comprovação do bloqueio (CA-07) |
 | [#17](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/17) | T36 | Ensaio 1 | — | CONCLUÍDA | Dashboard #12, client #15, report #1 | Execução não verificada |
 | [#18](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/18) | T38 | Carga LOAD-001 a LOAD-004 | — | AGUARDANDO ESPECIFICAÇÃO | #12 | Plano v5.5 |
