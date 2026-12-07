@@ -83,6 +83,55 @@ bash scripts/deploy.sh api v1.2.0
 
 A migração do Flyway não é desfeita: se a versão nova da API mudou o banco, voltar pode exigir uma correção para frente.
 
+## Deploy automático por release
+
+Modelo da `0612-deploy-release` (T56, [SPEC-051](../specs/051-deploy-automatico-por-release.md)):
+
+1. O trabalho entra no `develop` por PR. Para publicar, abre-se o PR `develop → main` (correção urgente: `hotfix/x.y.z` a partir da `main`, com merge de volta no `develop`).
+2. Na `main`, publica-se a release `vX.Y.Z` (SemVer) no GitHub, com as notas geradas automaticamente.
+3. A release dispara o `deploy.yml` do repositório, que pede aprovação no environment `production` e então roda `deploy.sh <serviço> <tag>` no servidor pela chave do Actions.
+4. O workflow mostra o `status` e espera até 5 min que a dashboard, o `/auth` e a API respondam; se não responderem, falha e indica como voltar.
+
+| Repositório | Serviço |
+| --- | --- |
+| argos-backend | `api` |
+| argos-dashboard | `dashboard` |
+| argos-evidence | `evidence` |
+| argos-report | `report` |
+| argos-infra | `infra` |
+
+**Voltar uma versão:** publique de novo a release anterior (Re-run do workflow dela) ou rode `bash scripts/deploy.sh <serviço> <tag anterior>` no servidor. A migration do Flyway não é desfeita.
+
+### Configuração (uma vez)
+
+1. **Chave do Actions**, gerada no seu computador, sem senha e só para isto:
+
+   ```bash
+   ssh-keygen -t ed25519 -N "" -C argos-deploy -f argos-deploy
+   ```
+
+2. **No servidor**, como `deploy`, acrescente a chave pública com o comando forçado (troque `AAAA...` pelo conteúdo de `argos-deploy.pub`):
+
+   ```bash
+   install -d -m 700 ~/.ssh
+   echo 'command="bash /opt/argos/argos-infra/scripts/deploy-remoto.sh",restrict ssh-ed25519 AAAA... argos-deploy' >> ~/.ssh/authorized_keys
+   chmod 600 ~/.ssh/authorized_keys
+   ```
+
+   Com `command=` e `restrict`, essa chave não abre shell, não faz túnel e não chega ao `sudo`: só executa o `deploy-remoto.sh`, que aceita `status` ou `<serviço> vX.Y.Z`.
+
+3. **Identidade do servidor**, para o `known_hosts`: rode `ssh-keyscan -t ed25519 <servidor>` no seu computador e confira a impressão digital com `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` no servidor antes de usar.
+
+4. **No GitHub**, na organização (Settings > Secrets and variables > Actions), com acesso aos cinco repositórios:
+   - segredos `DEPLOY_SSH_KEY` (conteúdo de `argos-deploy`), `DEPLOY_HOST` (endereço do servidor) e `DEPLOY_KNOWN_HOSTS` (saída do passo 3);
+   - variável `ARGOS_DOMAIN` (`argos.murlok.dev`).
+
+   Depois, apague `argos-deploy` do seu computador: a chave privada fica só no GitHub.
+
+5. **Em cada repositório** (Settings > Environments), crie o environment `production` com você como revisor obrigatório e só a `main` e as tags `v*` como origem permitida.
+
+6. **Teste:** `ssh -i argos-deploy deploy@<servidor> status` mostra o status; `ssh -i argos-deploy deploy@<servidor>` sem comando, ou com outro comando, é recusado.
+
 ## Segredos da API
 
 | Variável | O que é | Como gerar |
