@@ -74,8 +74,16 @@ Acesso remoto chega como `process_started` com o item da blacklist. Navegador n�
 | `client_restarted_offline` | Reinício do cliente sem rede, com eventos sem HMAC (`PT-PD-06`) | T20 |
 | `event_chain_broken` | Lacuna na sequência ou HMAC inválido | T20 |
 | `evidence_inconsistent` | Hash do print diferente do declarado no evento | T23 |
+| `evidence_event_missing` | Evento correspondente ausente 10 min após a primeira persistência do aviso, com conexão de origem comprovada (`0812-T23-P01`) | T23 |
 
-O alerta de print cujo evento não chega (`0312-Q2`) ainda não tem `type` nem prazo; os dois entram nesta tabela na T23.
+Os dois tipos de evidência são alertas do servidor. O `data` de `evidence_inconsistent`
+contém `evidence_id` e `event_id` do evento original. O de `evidence_event_missing`
+contém `evidence_id`. A detecção define `ocorrido_em`. A rotina de arquivo sem evento
+reavalia a cada 30 s, preserva a primeira observação em duplicatas e conserva o alerta
+quando o evento original chega depois. A atribuição do aviso legado sem evento permanece
+pendente quando a conexão não pode ser comprovada. A origem verificável vem
+do `connection_id` autenticado no recibo da T22, validado contra o escopo da
+chave (`0812-T23-P02`). O alerta orienta análise humana.
 
 ### Dados dos eventos de integridade
 
