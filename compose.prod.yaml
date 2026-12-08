@@ -77,6 +77,12 @@ services:
       # (0612-chaves-internas). Sem elas, essas rotas respondem 503.
       ARGOS_REPORT_DATA_API_KEY: ${ARGOS_REPORT_DATA_API_KEY:?Set ARGOS_REPORT_DATA_API_KEY in .env}
       ARGOS_REPORT_RESERVATION_API_KEY: ${ARGOS_REPORT_RESERVATION_API_KEY:?Set ARGOS_REPORT_RESERVATION_API_KEY in .env}
+      # Download dos relatórios (022-Q-07): só leitura, com o usuário da política
+      # argos-api-read do minio-init. Sem elas a API sobe e o download responde 503.
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_REPORTS_BUCKET: ${MINIO_REPORTS_BUCKET:?Set MINIO_REPORTS_BUCKET in .env}
+      MINIO_API_ACCESS_KEY: ${MINIO_API_ACCESS_KEY:?Set MINIO_API_ACCESS_KEY in .env}
+      MINIO_API_SECRET_KEY: ${MINIO_API_SECRET_KEY:?Set MINIO_API_SECRET_KEY in .env}
     healthcheck:
       test:
         [
