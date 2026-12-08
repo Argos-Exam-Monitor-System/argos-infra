@@ -2,14 +2,15 @@
 
 Regras comuns ao cliente (que gera e assina os eventos), à API (que recebe, confere e reaplica a blacklist) e à dashboard (que mostra). O formato das rotas e dos campos JSON está no OpenAPI do backend; este documento fixa o que precisa ser igual dos dois lados.
 
-Decisões de origem: `PT-PD-01`, `PT-PD-06`, `API-Q-10`, `T16`, `0412-classification`, `0412-HMAC`, as `015-*` (spec 015 do backend, T20) e as `028-*` (spec 028 do backend, T54) no [registro de decisões](../decisoes.md).
+Decisões de origem: `PT-PD-01`, `PT-PD-06`, `API-Q-10`, `T16`, `0412-classification`, `0412-HMAC`, as `015-*` (spec 015 do backend, T20), as `028-*` (spec 028 do backend, T54) e as `CLI-007-*` (spec 007 do argos-client, T11) no [registro de decisões](../decisoes.md).
 
 ## Classificação
 
 - Todo evento é registro ou alerta (RF-35, RN-13).
 - No JSON das rotas e das filas, o campo `classification` vale `record` para registro e `alert` para alerta, como no esquema `EventClassification` do OpenAPI (`0412-classification`). O banco continua guardando `registro` e `alerta`; a conversão é feita na borda da API.
 - A classificação não depende do `type`: é alerta quando o evento bate com a blacklist da sessão. Os sinais gerais (RN-19) são sempre alerta.
-- Todo alerta do cliente aciona uma captura de tela (RF-36). O print não é um `type`: vem no evento de alerta que o gerou, com `evidence_id` e `evidence_sha256`.
+- Todo alerta do cliente aciona uma captura de tela (RF-36). O print não é um `type`: vem em um evento de alerta, com `evidence_id` e `evidence_sha256`.
+- Nos alertas de processo, a captura sai quando uma janela do item está em foco, em um evento novo do mesmo `type` com `still_active = true`. O alerta de abertura, o de encerramento e o de um item que nunca tem janela em foco ficam sem print (`CLI-007-P-11`).
 - A API reaplica a blacklist da versão do evento e sinaliza a divergência de classificação (RF-39).
 
 ### Reaplicação e divergência
@@ -29,6 +30,18 @@ Decisões de origem: `PT-PD-01`, `PT-PD-06`, `API-Q-10`, `T16`, `0412-classifica
 | `browser_url_changed` | `url` | `domains`: host igual ou subdomínio; `urls`: prefixo, sem diferenciar maiúsculas |
 | `browser_extension_detected`, `vscode_extension_detected` | `extension_id` | `extension_ids`, igual sem diferenciar maiúsculas |
 | `window_focus_changed` | `window_title` | Não reaplicada: o título é registro (`PT-PD-03`) |
+
+O cliente não envia `signer` (`CLI-007-D-06`): a assinatura digital do executável não é lida. A regra `signers` continua valendo para um evento que traga o campo.
+
+### Campos de `data` que mudam a leitura do evento
+
+`CLI-007-P-02`, `CLI-007-P-08` e `CLI-007-P-12`. Valem para `process_started`, `process_ended` e `window_hidden_from_capture`; ausentes quando não se aplicam.
+
+| Campo | Significado |
+| --- | --- |
+| `still_active` | `true` no evento de captura repetida de uma ocorrência que continua. Não é uma nova abertura |
+| `already_running` | `true` quando o programa da blacklist já estava aberto no início do monitoramento ou na troca de versão da blacklist |
+| `process_count` | Quantidade de processos da instância do programa, quando há mais de um |
 
 ## Origem
 
