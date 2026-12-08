@@ -110,3 +110,31 @@ jobs:
             ${{ runner.temp }}/t33-homologation-results.jsonl
           if-no-files-found: ignore
           retention-days: 14
+
+  validate-load-scripts:
+    name: validate-load-scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar k6 de referência
+        run: |
+          set -euo pipefail
+          version=v2.4.0
+          archive="k6-${version}-linux-amd64.tar.gz"
+          curl --fail --silent --show-error --location \
+            "https://github.com/grafana/k6/releases/download/${version}/${archive}" \
+            --output "${RUNNER_TEMP}/${archive}"
+          tar -xzf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}"
+          echo "${RUNNER_TEMP}/k6-${version}-linux-amd64" >> "${GITHUB_PATH}"
+      - name: Validar helpers e vetor oficial da T16
+        run: bash carga/check.sh
+      - name: Validar observabilidade opcional de desenvolvimento
+        run: |
+          ARGOS_DEV_PASSWORD=ci-only-fake-password docker compose --env-file .env.example \
+            -f compose.yaml -f compose.override.yaml -f compose.observability-host.yaml \
+            --profile observabilidade config --quiet
+          docker run --rm --network none --entrypoint /bin/promtool \
+            -v "${PWD}/observability/prometheus/prometheus.host.yml:/etc/prometheus/prometheus.yml:ro" \
+            -v "${PWD}/.env.example:/run/secrets/argos_metrics_api_key:ro" \
+            prom/prometheus:v3.5.5 check config /etc/prometheus/prometheus.yml
