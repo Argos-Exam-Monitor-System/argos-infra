@@ -32,7 +32,7 @@ def expiration(token, issuer):
 
 def main():
     if len(sys.argv) < 2:
-        raise SystemExit("Uso: python carga/renovar-token.py <k6> run <argumentos>")
+        raise SystemExit("Uso: python carga/load-007/renovar-token.py <k6> run <argumentos>")
     environment = dict(os.environ)
     issuer = environment["T39_ISSUER"]
     if not re.fullmatch(r"http://(?:127\.0\.0\.1|localhost):[0-9]+/realms/argos-dev", issuer):

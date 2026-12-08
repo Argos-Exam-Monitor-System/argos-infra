@@ -1,5 +1,7 @@
 # T38 • Testes de carga do ARGOS
 
+Para o ensaio de escala do Serviço de Relatórios, consulte a [T39 · LOAD-007](load-007/README.md).
+
 Execute a partir de `argos-infra`, em Linux, com o ambiente local reservado. Os scripts usam o Compose habitual para PostgreSQL, RabbitMQ, MinIO e Keycloak. API, Dashboard, Evidências e Relatórios podem rodar nos respectivos repositórios. O [diagnóstico para a T42](resultados/README.md) registra as revisões encontradas e o estado inicial dos casos.
 
 ## Instalar o gerador e o navegador

@@ -30,7 +30,7 @@ Medir o efeito de usar três réplicas em vez de uma na vazão de relatórios ge
 
 ## 3. Escopo
 
-- Após aprovação, preparar o script em `carga/` com instruções de execução local, autenticação PKCE, coleta e rastreabilidade dos pedidos.
+- Após aprovação, preparar o script em `carga/load-007/` com instruções de execução local, autenticação PKCE, coleta e rastreabilidade dos pedidos.
 - Preparar massa, configuração isolada e observação do ensaio. Fazer piloto, congelar o perfil e executar seis rodadas oficiais.
 - Verificar MQ-013 e NFR-35 em cenários próprios. Consolidar LOAD-007 e NFR-36 e entregar relatório de 3 a 5 páginas com evidências para a issue #19 e a T42.
 
@@ -144,7 +144,7 @@ Antes de MQ-013, verificar que a coleta captura todas as entradas e saídas do r
 - [x] Registrar a aprovação explícita da versão 0.2.
 - [ ] Resolver as pré-condições da seção 11.
 - [x] Fixar a composição isolada e os artefatos. Preparar carga da massa real e comprovar observabilidade e rastreabilidade por ID.
-- [x] Implementar o k6 em `carga/` e verificar a configuração e os caminhos principais sem carga. [Roteiro](../../carga/README-T39.md)
+- [x] Implementar o k6 em `carga/load-007/` e verificar a configuração e os caminhos principais sem carga. [Roteiro](../../carga/load-007/README.md)
 - [x] Fazer piloto, registrar ajustes e congelar o perfil antes das rodadas oficiais.
 - [x] Executar LOAD-007 nas duas escalas na ordem definida, e verificar MQ-013 e NFR-35 em separado.
 - [x] Consolidar resultados, executar validações locais e preparar o relatório e as evidências para revisão humana.
@@ -156,7 +156,7 @@ Antes de MQ-013, verificar que a coleta captura todas as entradas e saídas do r
 | T27 · backend #22 | **Confirmada no Compose isolado.** [PR #51](https://github.com/Argos-Exam-Monitor-System/argos-backend/pull/51) integrado ao `develop` no merge `0507084`. A imagem desse commit, construída em checkout descartável, aceitou o pedido público e serviu o PDF esperado. O checkout local anterior `01b0f3b`, que ainda contém o controller de exemplo, foi preservado. | Manter o ID da imagem fixado durante a série. |
 | T51 e reserva da T48 no backend | **Confirmadas no Compose isolado.** T51 no merge `4a0860d` (PR #45), reserva e migração V5 no merge `100b97c` (PR #43). O Report autenticado no Nginx interno concluiu a massa. A projeção T51 real correspondeu ao fixture. | Conciliar as aplicações da reserva por ID com a versão definitiva no relatório. |
 | T48 · Report e concorrência | **Confirmadas no código e em evidência anterior.** Report local `6fca28e` em `docs/t43-ADR-do-argos-rport`, com `develop` local `a861df5`. A SPEC T48 registra corrida de finalização com uma versão definitiva e MQ-013 com 30 pedidos, 10 por JVM, correspondência de recibos e PDFs. Integração histórica usa seed e publicação de teste. [PR Report #14](https://github.com/Argos-Exam-Monitor-System/argos-report/pull/14), merge `6fac9e9` na `main`, corrige o `pending` observado na T27 quando MinIO falha antes da reserva. A sincronização com `develop` veio no PR #18. | Usar imagem que inclua a correção e a integração de métricas. Retestar a combinação escolhida. Recuperação se `failed` não for confirmado e limpeza do bucket temporário seguem pendências registradas da T48. |
-| Massa de 50 na stack real | **Confirmada.** O carregador `carga/massa-t48.py` gerou SQL transacional, aplicado no banco da T39. O professor do realm é dono da sessão, a API T51 devolveu a projeção esperada e os 80 objetos do MinIO conferiram pelo SHA-256. | A T22/T23 permanece **não verificada** para uma preparação futura por ingestão real. A escolha aprovada deste ensaio é carregar o estado sintético persistido. |
+| Massa de 50 na stack real | **Confirmada.** O carregador `carga/load-007/massa-t48.py` gerou SQL transacional, aplicado no banco da T39. O professor do realm é dono da sessão, a API T51 devolveu a projeção esperada e os 80 objetos do MinIO conferiram pelo SHA-256. | A T22/T23 permanece **não verificada** para uma preparação futura por ingestão real. A escolha aprovada deste ensaio é carregar o estado sintético persistido. |
 | T35-infra · #15 | **Confirmada na preparação.** [PR #59](https://github.com/Argos-Exam-Monitor-System/argos-infra/pull/59), merge `cf03623` no `develop`. [Resultados históricos](../../tests/t35/RESULTADOS.md) e nova conferência no projeto T39 com 3 alvos Report, fila, DLQs, recursos disponíveis no Docker e exportação de eventos por instância. | Preservar séries, relógios e rastreabilidade por tentativa. O scrape padrão do Grafana permanece 15 s. A coleta dedicada usa atualização do RabbitMQ a cada 1 s na topologia isolada. |
 | Compose do sistema e PKCE | **Confirmados no notebook.** O overlay da T39 preserva os recursos isolados e usa o serviço `report` sem portas fixas. O professor foi autenticado com Authorization Code e PKCE S256 em `argos-dashboard`. A renovação em memória mantém a duração padrão dos tokens. | Manter ordem dos overlays, imagens versionadas e perfis registrados. |
 | Método específico da T39 | **Aprovado na versão 0.2.** A origem de `gerado_em` está confirmada no merge da T27. | Fixar a imagem que contém o merge e reconfirmar a semântica se for escolhido um sucessor. Verificar antes das rodadas a coleta de relógios, fila e renderização por ID. |
@@ -200,7 +200,7 @@ Cada coluna usa a mediana das três rodadas oficiais da escala, incluindo as jan
 
 O aumento de vazão observado foi de aproximadamente **70,8%** na descrição. Duas janelas com três instâncias ficaram abaixo do mínimo de três mensagens prontas. A R3 chegou a zero e a R6 chegou a uma. O LOAD-007 teve execução e conclusão funcionais comprovadas. A comparação formal com o limiar de 20% e o aceite integral do **NFR-36 ficaram inconclusivos**. **MQ-013 e NFR-35 passaram** nos cenários separados, conforme as evidências da tabela. Uma nova medição com disponibilidade de fila nas duas escalas permanece como pendência futura.
 
-A revisão documental atualizou o relatório de quatro páginas com os cálculos descritivos. SHA-256 da versão revisada `eec0d3696dcd490e644a42e042d1068237862c8ace667b8eacfddd90f7e94874`. O relatório original e o ZIP de evidências permanecem preservados.
+A revisão documental atualizou o [relatório de quatro páginas](../../carga/load-007/relatorio/T39-LOAD-007-relatorio.pdf) com os cálculos descritivos. SHA-256 da versão revisada `eec0d3696dcd490e644a42e042d1068237862c8ace667b8eacfddd90f7e94874`. As [evidências essenciais e instruções de consulta](../../carga/load-007/evidencias/README.md) acompanham o relatório. O relatório original e o ZIP de evidências permanecem preservados.
 
 ## 13. Definition of Done
 
