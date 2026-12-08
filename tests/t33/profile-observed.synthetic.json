@@ -1,0 +1,21 @@
+{
+  "identificacao": "00000000000001",
+  "nome_social": "",
+  "nome_usual": "USUARIO TESTE",
+  "nome_registro": "USUARIO COMPLETO TESTE",
+  "nome": "USUARIO TESTE",
+  "primeiro_nome": "USUARIO",
+  "ultimo_nome": "TESTE",
+  "email": "",
+  "email_secundario": "secondary@t33.example.invalid",
+  "email_google_classroom": "classroom@t33.example.invalid",
+  "email_academico": "academic@t33.example.invalid",
+  "campus": "TEST",
+  "tipo_usuario": "Aluno",
+  "email_preferencial": "preferred@t33.example.invalid",
+  "cpf": "SYNTHETIC-NOT-A-CPF",
+  "data_nascimento": "SYNTHETIC-NOT-A-BIRTHDATE",
+  "sexo": "SYNTHETIC-NOT-PERSONAL",
+  "passaporte": "SYNTHETIC-NOT-A-PASSPORT",
+  "foto": "https://photo.t33.example.invalid/unneeded"
+}

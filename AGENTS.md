@@ -33,7 +33,7 @@ docker compose down                 # remove contêineres e rede; preserva volum
 sh -n postgres/init-keycloak-db.sh  # sintaxe do script
 ```
 
-O README documenta verificações adicionais e o procedimento para banco já existente. O workflow `Infra CI` valida a base, os Compose de desenvolvimento e de produção e os JSON em todo PR (job `validate-infrastructure`, check obrigatório); não há suíte automatizada de execução dos serviços. `docker compose config --quiet` pode validar com `--env-file .env.example` sem imprimir valores.
+O README documenta verificações adicionais e o procedimento para banco já existente. O workflow `Infra CI` valida a base, os Compose de desenvolvimento e de produção e os JSON em todo PR (job `validate-infrastructure`, check obrigatório); a T33 testa o broker OAuth2 nativo e a regressão T55 na imagem oficial 26.8.2, sem extensão Java ou build próprio (`tests/t33/`). Usa somente dados sintéticos em projetos isolados e registra as limitações em `tests/t33/REVISAO-NATIVA.md`. `docker compose config --quiet` pode validar com `--env-file .env.example` sem imprimir valores.
 
 ## Git e revisão
 

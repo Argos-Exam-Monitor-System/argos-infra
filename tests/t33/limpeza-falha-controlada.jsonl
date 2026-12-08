@@ -1,0 +1,4 @@
+{"test": "ambiente", "project": "argos-t33-2820f69d8fe7", "logs": "/tmp/argos-t33-2820f69d8fe7-0bi24nbn", "synthetic_only": true}
+{"test": "limpeza", "status": "PASS", "project": "argos-t33-2820f69d8fe7", "containers": 0, "networks": 0, "persistent_volumes": 0, "logs": "/tmp/argos-t33-2820f69d8fe7-0bi24nbn"}
+{"test": "demais-projetos", "status": "PASS", "containers_networks": "preservados"}
+{"test": "suite-t33", "status": "FAIL", "error_type": "AssertionError", "reason": "Falha controlada para testar limpeza"}

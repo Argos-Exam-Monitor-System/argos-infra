@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-06",
+  "static_preparation_tests": 8,
+  "contract_tools_tests": 11,
+  "static_t02_t55_tests": 5,
+  "java_tests": 6,
+  "compose_base_dev_prod": "PASS",
+  "python_ast_json_jsonl_yaml": "PASS",
+  "diff_check": "PASS",
+  "image": "argos-keycloak:26.8.2-t33.1",
+  "image_jar_sha256": "81dc491cabe7dea19715a7e9cf61208422b96f79f8e7683f8f79d7c2d9676032",
+  "image_jar_matches_reproducible_build": true,
+  "remaining_t33_t55_containers": 0,
+  "remaining_t33_t55_networks": 0,
+  "t55_volumes": "PRESERVED",
+  "real_suap_login": "NOT_EXECUTED",
+  "production_activation": "NOT_EXECUTED",
+  "official_cases": "BLOCKED"
+}

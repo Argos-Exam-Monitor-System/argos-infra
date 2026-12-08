@@ -1,0 +1,4 @@
+{"test": "execution-context", "date": "2026-12-06", "phase": "tls-failure-intermediate-image", "image": "argos-keycloak:26.8.2-t33.2", "real_suap_login": "NOT_EXECUTED"}
+{"test": "homologation-created", "project": "argos-t33-homolog-29b74f8036f3", "real_suap_login": "NOT_EXECUTED", "production": "UNTOUCHED"}
+{"test": "homologation-cleanup", "status": "PASS", "project": "argos-t33-homolog-29b74f8036f3", "containers": 0, "networks": 0, "persistent_volumes": 0}
+{"test": "homologation-invalid-tls", "status": "PASS", "expected_exit": 1, "observed_exit": 1, "tls_validation": "NOT_BYPASSED", "real_suap_login": "NOT_EXECUTED"}

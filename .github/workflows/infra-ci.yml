@@ -12,6 +12,7 @@ jobs:
   validate-infrastructure:
     name: validate-infrastructure
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -41,6 +42,11 @@ jobs:
           for realm in keycloak/realms/*.json; do
             jq -se 'length == 1 and (.[0] | type == "object")' "$realm" > /dev/null
           done
+          jq -se 'length == 1 and (.[0] | type == "object")' keycloak/suap/provider.json > /dev/null
+          jq -se 'length == 1 and (.[0] | type == "object")' keycloak/suap/protected-attributes.json > /dev/null
+          jq -se 'length == 1 and (.[0] | type == "object")' keycloak/suap/contract.example.json > /dev/null
+          jq -se 'length == 1 and (.[0] | type == "object")' keycloak/suap/roles.json > /dev/null
+          jq -se 'length == 1 and (.[0] | type == "object")' tests/t33/profile-observed.synthetic.json > /dev/null
       - name: Validar definições do RabbitMQ
         run: jq -se 'length == 1 and (.[0] | type == "object")' rabbitmq/definitions.json > /dev/null
       - name: Validar Compose de produção
@@ -73,3 +79,34 @@ jobs:
           done
           shellcheck scripts/*.sh
           shellcheck tests/t35/*.sh rabbitmq/provision.sh minio/provision.sh
+      - name: Validar preparação da federação (Plano B)
+        run: |
+          python3 tests/t33/check_config.py
+          python3 tests/t33/test_contract_tools.py
+      - name: Validar ensaio localhost nativo sem acesso ao SUAP
+        run: |
+          set -o pipefail
+          env -i PATH="$PATH" HOME="$HOME" docker compose --env-file .env.example -f tests/compose.t33-homologation.yaml config --quiet
+          python3 tools/keycloak_t33_homologation.py --smoke-test \
+            | tee "$RUNNER_TEMP/t33-homologation-results.jsonl"
+      - name: Testar Keycloak real com OAuth2 sintético (sem SUAP real)
+        run: |
+          set -o pipefail
+          python3 -m venv "$RUNNER_TEMP/t33-venv"
+          "$RUNNER_TEMP/t33-venv/bin/pip" install 'cryptography==46.0.5'
+          "$RUNNER_TEMP/t33-venv/bin/python" tests/t33/runtime.py | tee "$RUNNER_TEMP/t33-results.jsonl"
+      - name: Regressão T02 e T55 na imagem oficial
+        run: |
+          set -o pipefail
+          T55_KEYCLOAK_IMAGE=quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3 "$RUNNER_TEMP/t33-venv/bin/python" tests/t55/runtime.py | tee "$RUNNER_TEMP/t55-results.jsonl"
+      - name: Preservar evidências anonimizadas T33
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t33-runtime-evidence
+          path: |
+            ${{ runner.temp }}/t33-results.jsonl
+            ${{ runner.temp }}/t55-results.jsonl
+            ${{ runner.temp }}/t33-homologation-results.jsonl
+          if-no-files-found: ignore
+          retention-days: 14
