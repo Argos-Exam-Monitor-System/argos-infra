@@ -10,7 +10,7 @@
 | Sprint | 7 |
 | Estimativa | 3 SP |
 | Dificuldade | Média |
-| Status | APROVADA |
+| Status | EM TESTES |
 | Branch | feature/observabilidade-prometheus-grafana |
 | Dependência formal | argos-infra#12 — T34 |
 | Integração técnica | argos-backend#20 — T35-backend |
@@ -292,19 +292,21 @@ Confirmar os nomes na versão integrada do backend.
 
 ### 9.2. Métricas propostas de Relatórios
 
-Os nomes abaixo são candidatos e deverão ser conciliados com os nomes existentes no serviço.
-
 | Métrica | Tipo | Unidade |
 |---|---|---|
 | argos_reports_generated_total | Counter | Relatório |
-| argos_report_generation_duration_seconds | Histogram | Segundos |
-| argos_report_size_bytes | Histogram | Bytes |
+| argos_reports_generation_seconds | Histogram | Segundos |
+| argos_reports_pdf_size_bytes | Histogram | Bytes |
 
-Os histogramas deverão disponibilizar as séries correspondentes de contagem, soma e buckets.
+O contador é emitido no worker após a autorização `ready` da API na T48, com PDF
+definitivo verificado. A republicação de um recibo concluído não incrementa.
+As distribuições reutilizam os nomes existentes e expõem contagem, soma e buckets.
+O tamanho é o do PDF definitivo. A duração monotônica cobre consulta dos dados,
+resolução das evidências e renderização. O sucesso é observado após autorização
+da finalização, quando houve renderização nessa entrega.
 
-Selecionar buckets compatíveis com o tamanho e duração reais dos relatórios.
-
-Definir se o tamanho corresponde ao artefato final armazenado ou outra representação exigida pelo contrato vigente.
+A decisão 0312-Q10 é aplicada literalmente. Tamanho e duração ficam disponíveis
+em Prometheus, sem painéis provisionados no Grafana e sem campos novos na mensagem.
 
 Não incluir identificadores de relatório, sessão ou usuário como labels.
 
@@ -547,3 +549,16 @@ Utilizar os estados PASS, FAIL, BLOCKED e A EXECUTAR.
 | Versão | Alteração |
 |---|---|
 | 1.0 | Especificação inicial da T35-infra |
+| 1.1 | Entrega local de Compose, painel, métricas de Relatórios e logs documentados |
+
+## 17. Registro de implementação e validação
+
+- [Contrato de observabilidade, acesso, retenção e logs](../infra/observability.md)
+- [Roteiro único de homologação e Insomnia](../../tests/t35/README.md)
+- [Resultados por critério, evidências T42 e ordem de PRs](../../tests/t35/RESULTADOS.md)
+
+O ensaio local comprovou scrape de API, RabbitMQ e duas réplicas de Relatórios.
+Evidências depende da T22. O fluxo de Relatórios pela interface pública depende
+da T27, enquanto a autorização da geração real foi verificada com pedido
+sintético válido no projeto isolado. Revisão, CI remoto da T35-infra e integração
+permanecem pendentes.

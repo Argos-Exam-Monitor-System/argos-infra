@@ -23,6 +23,16 @@ jobs:
         run: env -i PATH="$PATH" HOME="$HOME" docker compose --env-file .env.example -f compose.yaml config --quiet
       - name: Validar Compose de desenvolvimento
         run: env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=ci-only-fake-password docker compose --env-file .env.example -f compose.yaml -f compose.override.yaml config --quiet
+      - name: Validar Prometheus e consultas do painel ARGOS
+        run: bash tests/t35/check-config.sh
+      - name: Verificar provisioning em Compose isolado
+        timeout-minutes: 4
+        run: bash tests/t35/check-provisioning.sh
+      - name: Validar Compose isolado da T35
+        run: |
+          env -i PATH="$PATH" HOME="$HOME" docker compose -p argos-t35-ci \
+            --env-file .env.prod.example -f compose.yaml -f compose.prod.yaml \
+            -f tests/t35/compose.yaml --profile observabilidade --profile relatorios config --quiet
       - name: Validar realms do Keycloak
         run: |
           for required in keycloak/realms/argos-dev.json keycloak/realms/argos.json; do
@@ -62,3 +72,4 @@ jobs:
             bash -n "$script"
           done
           shellcheck scripts/*.sh
+          shellcheck tests/t35/*.sh rabbitmq/provision.sh minio/provision.sh

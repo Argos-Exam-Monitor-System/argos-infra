@@ -2,9 +2,33 @@
 # Não publica portas nem define o modo do Keycloak; isso fica em cada ambiente:
 #   desenvolvimento: compose.override.yaml, carregado automaticamente pelo docker compose;
 #   produção: compose.prod.yaml, escolhido pelo COMPOSE_FILE do .env do servidor.
+x-logging: &rotating-logs
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   postgres:
     image: postgres:16.6-alpine
+    logging: *rotating-logs
+    # O coletor escreve JSON em PGDATA/log. O nome reutiliza sete dias de arquivos horários.
+    command:
+      - postgres
+      - -c
+      - logging_collector=on
+      - -c
+      - log_destination=jsonlog
+      - -c
+      - log_filename=postgresql-%u-%H.log
+      - -c
+      - log_rotation_age=60min
+      - -c
+      - log_rotation_size=0
+      - -c
+      - log_truncate_on_rotation=on
+      - -c
+      - log_timezone=UTC
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
       POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
@@ -30,11 +54,14 @@ services:
 
   rabbitmq:
     image: rabbitmq:3.13.7-management-alpine
+    logging: *rotating-logs
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER in .env}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS in .env}
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
+      - ./rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+      - ./rabbitmq/observability.conf:/etc/rabbitmq/conf.d/90-argos-observability.conf:ro
     healthcheck:
       test: ["CMD-SHELL", "rabbitmq-diagnostics -q ping"]
       interval: 10s
@@ -45,6 +72,7 @@ services:
       - argos
 
   rabbitmq-init:
+    logging: *rotating-logs
     build:
       context: ./rabbitmq
       target: init
@@ -71,12 +99,13 @@ services:
       - argos
 
   minio:
+    logging: *rotating-logs
     build:
       context: ./minio
       target: server
       args:
         MINIO_VERSION: RELEASE.2025-09-06T17-38-46Z
-    command: server /data --console-address ":9001"
+    command: server /data --console-address ":9001" --json
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in .env}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}
@@ -92,6 +121,7 @@ services:
       - argos
 
   minio-init:
+    logging: *rotating-logs
     build:
       context: ./minio
       target: client
@@ -124,6 +154,7 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.0.7
+    logging: *rotating-logs
     depends_on:
       postgres:
         condition: service_healthy
@@ -137,6 +168,7 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:?Set KEYCLOAK_ADMIN in .env}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}
       KC_HEALTH_ENABLED: "true"
+      KC_LOG_CONSOLE_OUTPUT: json
     volumes:
       - keycloak_data:/opt/keycloak/data
     healthcheck:
@@ -152,11 +184,78 @@ services:
     networks:
       - argos
 
+  prometheus:
+    image: prom/prometheus:v3.5.5
+    profiles: ["observabilidade"]
+    logging: *rotating-logs
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=2GB
+      - --log.format=json
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    secrets:
+      - argos_metrics_api_key
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    networks:
+      - argos
+      - observabilidade
+
+  grafana:
+    image: grafana/grafana:12.4.16
+    profiles: ["observabilidade"]
+    logging: *rotating-logs
+    restart: unless-stopped
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-argos-observabilidade}
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
+      GF_LOG_MODE: console
+      GF_LOG_CONSOLE_FORMAT: json
+      GF_DATABASE_WAL: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    secrets:
+      - grafana_admin_password
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+    networks:
+      - observabilidade
+
 networks:
   argos:
+  observabilidade:
+    internal: true
 
 volumes:
   postgres_data:
   rabbitmq_data:
   minio_data:
   keycloak_data:
+  prometheus_data:
+  grafana_data:
+
+secrets:
+  argos_metrics_api_key:
+    environment: ARGOS_METRICS_API_KEY
+  grafana_admin_password:
+    environment: GRAFANA_ADMIN_PASSWORD

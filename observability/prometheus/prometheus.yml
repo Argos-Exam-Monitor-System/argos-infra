@@ -1,0 +1,34 @@
+global:
+  scrape_interval: 15s
+  scrape_timeout: 5s
+
+scrape_configs:
+  - job_name: api
+    metrics_path: /actuator/prometheus
+    http_headers:
+      X-API-Key:
+        files:
+          - /run/secrets/argos_metrics_api_key
+    static_configs:
+      - targets: ["api:8080"]
+
+  - job_name: evidence
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["evidence:8082"]
+
+  - job_name: reports
+    metrics_path: /actuator/prometheus
+    dns_sd_configs:
+      - names: ["report"]
+        type: A
+        port: 8080
+        refresh_interval: 15s
+
+  - job_name: rabbitmq
+    metrics_path: /metrics/detailed
+    params:
+      family: ["queue_coarse_metrics"]
+      vhost: ["/"]
+    static_configs:
+      - targets: ["rabbitmq:15692"]

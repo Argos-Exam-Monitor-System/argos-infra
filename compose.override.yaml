@@ -32,6 +32,16 @@ services:
     volumes:
       - ./keycloak/realms/argos-dev.json:/opt/keycloak/data/import/argos-dev-realm.json:ro
 
+  prometheus:
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+
+  grafana:
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+
 networks:
   argos:
     name: argos-local
+  observabilidade:
+    internal: false

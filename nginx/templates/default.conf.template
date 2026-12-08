@@ -6,9 +6,31 @@
 # recriado pelo deploy volta a responder sem recarregar o Nginx.
 resolver 127.0.0.11 valid=10s ipv6=off;
 
+map $uri $argos_route {
+    default                  dashboard;
+    ~^/\.well-known/acme-    acme;
+    ~^/api/                  api;
+    ~^/auth/                 keycloak;
+    ~^/evidence              evidence;
+    ~^/(actuator|metrics)    metrics;
+}
+
+map $status $argos_level {
+    ~^5 error;
+    ~^4 warn;
+    default info;
+}
+
+log_format argos_json escape=json
+    '{"timestamp":"$time_iso8601","service":"nginx","level":"$argos_level",'
+    '"message":"HTTP request","route":"$argos_route","method":"$request_method",'
+    '"status":$status,"duration_seconds":$request_time,"request_id":"$request_id"}';
+
 server {
     listen 80;
     server_name ${ARGOS_DOMAIN};
+    access_log /dev/stdout argos_json;
+    error_log /dev/stderr crit;
 
     # Desafio do Let's Encrypt para emitir e renovar o certificado.
     location /.well-known/acme-challenge/ {
@@ -25,6 +47,8 @@ server {
     http2 on;
     server_name ${ARGOS_DOMAIN};
     server_tokens off;
+    access_log /dev/stdout argos_json;
+    error_log /dev/stderr crit;
 
     ssl_certificate /etc/letsencrypt/live/${ARGOS_DOMAIN}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/${ARGOS_DOMAIN}/privkey.pem;
@@ -49,6 +73,10 @@ server {
     location ^~ /api/v1/internal/ {
         return 404;
     }
+
+    location = /metrics { return 404; }
+    location = /actuator { return 404; }
+    location ^~ /actuator/ { return 404; }
 
     # SSE da sessão (INF-I3): sem buffer e com timeout longo.
     location ~ ^/api/v1/sessions/[^/]+/stream$ {
@@ -83,5 +111,25 @@ server {
     location / {
         set $dashboard dashboard:8080;
         proxy_pass http://$dashboard;
+    }
+}
+
+# Listener de reserva/T51. A porta fica na rede Docker e usa o certificado da T34.
+server {
+    listen 8443 ssl;
+    server_name ${ARGOS_DOMAIN};
+    server_tokens off;
+    ssl_certificate /etc/letsencrypt/live/${ARGOS_DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${ARGOS_DOMAIN}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    access_log /dev/stdout argos_json;
+    error_log /dev/stderr crit;
+
+    location ^~ /api/v1/internal/ {
+        set $api api:8080;
+        proxy_pass http://$api;
+    }
+    location / {
+        return 404;
     }
 }
