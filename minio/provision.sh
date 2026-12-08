@@ -2,6 +2,11 @@
 
 set -eu
 
+log() {
+  jq -cn --arg timestamp "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg level "$1" --arg message "$2" \
+    '{timestamp: $timestamp, service: "minio-init", level: $level, message: $message}'
+}
+
 : "${MINIO_ROOT_USER:?MINIO_ROOT_USER is required}"
 : "${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD is required}"
 : "${MINIO_EVIDENCE_BUCKET:?MINIO_EVIDENCE_BUCKET is required}"
@@ -15,25 +20,25 @@ set -eu
 : "${MINIO_RELATORIOS_SECRET_KEY:?MINIO_RELATORIOS_SECRET_KEY is required}"
 
 if [ "$MINIO_EVIDENCE_BUCKET" != argos-evidence ] || [ "$MINIO_REPORTS_BUCKET" != argos-relatorios ]; then
-  echo 'Bucket names must match the versioned S3 policies.' >&2
+  log error 'Bucket names must match the versioned S3 policies.' >&2
   exit 1
 fi
 case "$MINIO_REPORTS_TEMP_BUCKET" in
   "$MINIO_EVIDENCE_BUCKET"|"$MINIO_REPORTS_BUCKET"|*[!a-z0-9.-]*)
-    echo 'The temporary reports bucket must have a distinct, valid S3 bucket name.' >&2
+    log error 'The temporary reports bucket must have a distinct, valid S3 bucket name.' >&2
     exit 1
     ;;
 esac
 for name in "$MINIO_API_ACCESS_KEY" "$MINIO_EVIDENCIAS_ACCESS_KEY" "$MINIO_RELATORIOS_ACCESS_KEY"; do
   if [ "$name" = "$MINIO_ROOT_USER" ]; then
-    echo 'MinIO service identities must differ from root.' >&2
+    log error 'MinIO service identities must differ from root.' >&2
     exit 1
   fi
 done
 if [ "$MINIO_API_ACCESS_KEY" = "$MINIO_EVIDENCIAS_ACCESS_KEY" ] ||
    [ "$MINIO_API_ACCESS_KEY" = "$MINIO_RELATORIOS_ACCESS_KEY" ] ||
    [ "$MINIO_EVIDENCIAS_ACCESS_KEY" = "$MINIO_RELATORIOS_ACCESS_KEY" ]; then
-  echo 'MinIO service identities must be distinct.' >&2
+  log error 'MinIO service identities must be distinct.' >&2
   exit 1
 fi
 
@@ -72,7 +77,7 @@ ensure_bucket() {
   target="${alias_name}/${bucket}"
 
   if mc ls "$target" >/dev/null 2>&1; then
-    echo "MinIO bucket ${bucket} already exists; preserving its objects."
+    log info "MinIO bucket ${bucket} already exists; preserving its objects."
     mc ls --recursive --versions "$target" > /tmp/argos-existing-versions
     if [ -s /tmp/argos-existing-versions ]; then
       # Older versions may be unprotected: do not silently add lifecycle.
@@ -80,7 +85,7 @@ ensure_bucket() {
          ! lifecycle_has current </tmp/argos-lifecycle.json ||
          ! lifecycle_has noncurrent </tmp/argos-lifecycle.json ||
          ! lifecycle_has marker </tmp/argos-lifecycle.json; then
-        echo "Bucket ${bucket} has existing versions and an unverified lifecycle; migration review is required." >&2
+        log error "Bucket ${bucket} has existing versions and an unverified lifecycle; migration review is required." >&2
         exit 1
       fi
     fi
@@ -120,7 +125,7 @@ ensure_temporary_bucket() {
   read_lifecycle "$target"
   if ! jq -e 'all(.Rules[]?; .Status != "Enabled" or
     (.Expiration == null and .NoncurrentVersionExpiration == null))' /tmp/argos-lifecycle.json >/dev/null; then
-    echo 'The temporary reports bucket has expiration rules; review them before use with pending finalizations.' >&2
+    log error 'The temporary reports bucket has expiration rules; review them before use with pending finalizations.' >&2
     exit 1
   fi
   mc anonymous set private "$target"
@@ -139,7 +144,7 @@ upsert_policy() {
       # Accept only exact historical policies.
       case "$policy" in
         argos-evidencias-write|argos-relatorios-read-write) ;;
-        *) echo "Unexpected MinIO policy $policy; review required." >&2; exit 1 ;;
+        *) log error "Unexpected MinIO policy $policy; review required." >&2; exit 1 ;;
       esac
       if ! jq -e --arg policy "$policy" --slurpfile desired "$file" \
         --slurpfile reports /policies/relatorios-read-write.json '
@@ -161,7 +166,7 @@ upsert_policy() {
         ($policy == "argos-relatorios-read-write" and
           ($installed == ($t08 | canonical) or $installed == ($previous | canonical)))' \
         /tmp/argos-minio-policy.json >/dev/null; then
-        echo "MinIO policy $policy differs from the approved versions; review required." >&2
+        log error "MinIO policy $policy differs from the approved versions; review required." >&2
         exit 1
       fi
       mc admin policy create "$alias_name" "$policy" "$file"
@@ -171,7 +176,7 @@ upsert_policy() {
     fi
     return
   elif ! grep -Fq 'XMinioAdminNoSuchPolicy' /tmp/argos-minio-policy.json; then
-    echo "Unable to inspect MinIO policy $policy." >&2
+    log error "Unable to inspect MinIO policy $policy." >&2
     exit 1
   fi
   mc admin policy create "$alias_name" "$policy" "$file"
@@ -184,11 +189,11 @@ check_user() {
     if ! jq -e --arg policy "$policy" \
       '(.policyName == "" or .policyName == $policy) and ((.memberOf // []) == []) and ((.groups // []) == [])' \
       /tmp/argos-minio-user.json >/dev/null; then
-      echo "MinIO user $access_key has other policies or groups; review required." >&2
+      log error "MinIO service identity has other policies or groups; review required." >&2
       exit 1
     fi
   elif ! grep -Fq 'XMinioAdminNoSuchUser' /tmp/argos-minio-user.json; then
-    echo "Unable to inspect MinIO user $access_key." >&2
+    log error "Unable to inspect MinIO service identity." >&2
     exit 1
   fi
 }
@@ -227,4 +232,4 @@ upsert_user "$MINIO_API_ACCESS_KEY" "$MINIO_API_SECRET_KEY" argos-api-read
 upsert_user "$MINIO_EVIDENCIAS_ACCESS_KEY" "$MINIO_EVIDENCIAS_SECRET_KEY" argos-evidencias-write
 upsert_user "$MINIO_RELATORIOS_ACCESS_KEY" "$MINIO_RELATORIOS_SECRET_KEY" argos-relatorios-read-write
 
-echo 'MinIO buckets, Object Lock, lifecycle rules, policies, and service identities provisioned.'
+log info 'MinIO buckets, Object Lock, lifecycle rules, policies, and service identities provisioned.'

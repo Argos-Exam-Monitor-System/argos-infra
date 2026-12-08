@@ -12,3 +12,4 @@
 # Local logs and generated files
 *.log
 __pycache__/
+*.pyc

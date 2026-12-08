@@ -4,7 +4,7 @@ Este repositório fornece os serviços locais e reproduzíveis usados pelo ARGOS
 RabbitMQ, MinIO e Keycloak. Eles se comunicam pela rede Docker interna `argos-local` e todas as
 portas de desenvolvimento são vinculadas somente a `127.0.0.1`.
 
-Os quatro serviços permanentes são PostgreSQL, RabbitMQ, MinIO e Keycloak. `rabbitmq-init` e
+Os serviços permanentes da base são PostgreSQL, RabbitMQ, MinIO e Keycloak. `rabbitmq-init` e
 `minio-init` são jobs temporários de provisionamento: importam a topologia/identidades e
 configuram armazenamento/identidades, respectivamente, encerrando com sucesso. Nenhuma conta
 externa precisa ser criada; todas as credenciais deste repositório existem apenas na máquina local.
@@ -18,6 +18,7 @@ externa precisa ser criada; todas as credenciais deste repositório existem apen
 | `compose.prod.yaml` | Produção ([issue #12](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/12), T34); no servidor, o `COMPOSE_FILE` do `.env` escolhe a base e este arquivo |
 | `.env.prod.example` | Variáveis de produção com valores fictícios; no servidor vira o `.env` |
 | `nginx/` | Proxy público (`templates/`) e Nginx temporário do primeiro certificado (`bootstrap/`) |
+| `observability/` | Configuração Prometheus, provisioning Grafana e painel ARGOS |
 | `scripts/deploy.sh` | Deploy por serviço, da infraestrutura e do certificado |
 | `keycloak/realms/` | `argos-dev.json` no desenvolvimento; `argos.json` em produção (T55) |
 | `.gitattributes` | Mantém LF nos scripts `.sh`, que são montados em contêineres Linux |
@@ -33,6 +34,18 @@ está em [docs/infra/deploy.md](docs/infra/deploy.md).
 - Docker Engine com Docker Compose v2 ou mais recente.
 - Uma porta local livre para cada serviço listado abaixo.
 - Um clone do [`argos-backend`](../argos-backend) para usar o PostgreSQL com o Spring Boot.
+
+## Observabilidade
+
+Preencha a chave de métricas e a credencial inicial do Grafana no `.env` local e ative o perfil.
+
+```bash
+docker compose --profile observabilidade up -d --wait
+```
+
+O override local publica Prometheus em `http://127.0.0.1:9090` e Grafana em `http://127.0.0.1:3000`.
+Para incluir as aplicações, use o [Compose de homologação e roteiro Insomnia](tests/t35/README.md).
+O [contrato de observabilidade](docs/infra/observability.md) descreve as métricas, o acesso privado em produção, a retenção e os logs.
 
 ## Configurar e iniciar
 

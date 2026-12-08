@@ -3,6 +3,12 @@
 # As aplicações são construídas no próprio servidor a partir da URL do Git de cada
 # repositório, na tag indicada no .env (INF-I4). Só o Nginx publica portas (80 e 443).
 # Atualize um serviço com scripts/deploy.sh; o passo a passo está em docs/infra/deploy.md.
+x-logging: &rotating-logs
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   postgres:
     restart: unless-stopped
@@ -42,6 +48,7 @@ services:
           memory: 1g
 
   api:
+    logging: *rotating-logs
     build:
       context: https://github.com/Argos-Exam-Monitor-System/argos-backend.git#${BACKEND_REF:?Set BACKEND_REF in .env}
     image: argos-api:${BACKEND_REF:?Set BACKEND_REF in .env}
@@ -72,6 +79,7 @@ services:
       # Chave do /actuator/prometheus da API (T35-backend, header X-API-Key). Só o coletor da
       # T35-infra usa; a rota não passa pelo Nginx. Sem ela, o scrape é negado.
       ARGOS_METRICS_API_KEY: ${ARGOS_METRICS_API_KEY:?Set ARGOS_METRICS_API_KEY in .env}
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
       # Chaves das rotas internas do Serviço de Relatórios, diferentes entre si
       # (0612-chaves-internas). Sem elas, essas rotas respondem 503.
       ARGOS_REPORT_DATA_API_KEY: ${ARGOS_REPORT_DATA_API_KEY:?Set ARGOS_REPORT_DATA_API_KEY in .env}
@@ -100,6 +108,7 @@ services:
       - argos
 
   evidence:
+    logging: *rotating-logs
     # Ligue com COMPOSE_PROFILES=evidencias quando o argos-evidence tiver código (T22).
     profiles: ["evidencias"]
     build:
@@ -131,7 +140,8 @@ services:
       - argos
 
   report:
-    # Ligue com COMPOSE_PROFILES=relatorios quando o argos-report tiver código (T48).
+    # A reserva usa o listener interno 8443 do Nginx e o certificado da T34.
+    logging: *rotating-logs
     profiles: ["relatorios"]
     build:
       context: https://github.com/Argos-Exam-Monitor-System/argos-report.git#${REPORT_REF:?Set REPORT_REF in .env}
@@ -142,9 +152,10 @@ services:
         condition: service_completed_successfully
       minio-init:
         condition: service_completed_successfully
-    # Variáveis propostas para a T48. Sem porta fixa: escala com deploy.replicas (INF-I7).
+    # Sem porta publicada: escala com deploy.replicas (INF-I7).
     environment:
-      ARGOS_API_URL: http://api:8080
+      ARGOS_API_URL: https://${ARGOS_DOMAIN:?Set ARGOS_DOMAIN in .env}:8443
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
       # As mesmas chaves da API, uma para os dados (T51) e outra para a reserva (T48).
       ARGOS_REPORT_DATA_API_KEY: ${ARGOS_REPORT_DATA_API_KEY:?Set ARGOS_REPORT_DATA_API_KEY in .env}
       ARGOS_REPORT_RESERVATION_API_KEY: ${ARGOS_REPORT_RESERVATION_API_KEY:?Set ARGOS_REPORT_RESERVATION_API_KEY in .env}
@@ -161,6 +172,12 @@ services:
       MINIO_REPORTS_TEMP_BUCKET: ${MINIO_REPORTS_TEMP_BUCKET:-argos-relatorios-temporarios}
       MINIO_ACCESS_KEY: ${MINIO_RELATORIOS_ACCESS_KEY:?Set MINIO_RELATORIOS_ACCESS_KEY in .env}
       MINIO_SECRET_KEY: ${MINIO_RELATORIOS_SECRET_KEY:?Set MINIO_RELATORIOS_SECRET_KEY in .env}
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /actuator/health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"HTTP/1.1 200\" <&3'"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     deploy:
       replicas: ${REPORT_REPLICAS:-1}
       resources:
@@ -168,8 +185,10 @@ services:
           memory: 768m
     networks:
       - argos
+      - report_api
 
   dashboard:
+    logging: *rotating-logs
     build:
       context: https://github.com/Argos-Exam-Monitor-System/argos-dashboard.git#${DASHBOARD_REF:?Set DASHBOARD_REF in .env}
       args:
@@ -189,6 +208,7 @@ services:
       - argos
 
   nginx:
+    logging: *rotating-logs
     image: nginx:1.28-alpine
     restart: unless-stopped
     ports:
@@ -210,15 +230,28 @@ services:
         limits:
           memory: 128m
     networks:
-      - argos
+      argos: {}
+      report_api:
+        aliases:
+          - ${ARGOS_DOMAIN:?Set ARGOS_DOMAIN in .env}
 
   certbot:
+    logging: *rotating-logs
     image: certbot/certbot:v5.8.0
     restart: unless-stopped
     entrypoint:
       - /bin/sh
       - -c
-      - trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done
+      - |
+        trap exit TERM
+        while :; do
+          level=info
+          result=0
+          certbot renew --webroot -w /var/www/certbot --quiet || { result=$$?; level=error; }
+          printf '{"timestamp":"%s","service":"certbot","level":"%s","message":"Certificate renewal finished","exit_code":%s}\n' \
+            "$$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$$level" "$$result"
+          sleep 12h & wait $${!}
+        done
     volumes:
       - letsencrypt:/etc/letsencrypt
       - certbot_www:/var/www/certbot
@@ -226,6 +259,7 @@ services:
   # Só para emitir o primeiro certificado (scripts/deploy.sh certificado): responde o desafio
   # do Let's Encrypt na porta 80 enquanto o certificado ainda não existe.
   nginx-bootstrap:
+    logging: *rotating-logs
     profiles: ["certificado"]
     image: nginx:1.28-alpine
     ports:
@@ -239,6 +273,8 @@ services:
 networks:
   argos:
     name: argos
+  report_api:
+    internal: true
 
 volumes:
   letsencrypt:
