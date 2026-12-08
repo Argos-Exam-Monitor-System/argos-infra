@@ -1,0 +1,48 @@
+{
+  "date": "2026-12-07",
+  "static_tests": {
+    "preparation": 8,
+    "contract": 18,
+    "T02_T55": 5,
+    "status": "PASS"
+  },
+  "keycloak": "official 26.8.2 pinned by digest",
+  "runtime_evidence": [
+    "native-roles-evidencias.jsonl",
+    "native-roles-t55.jsonl",
+    "native-roles-localhost.jsonl"
+  ],
+  "compose": [
+    "base",
+    "development",
+    "production",
+    "localhost"
+  ],
+  "compose_status": "PASS",
+  "actionlint": {
+    "version": "1.7.7",
+    "status": "PASS"
+  },
+  "shellcheck": {
+    "version": "0.11.0",
+    "status": "PASS"
+  },
+  "nginx_templates_and_bootstrap": "PASS",
+  "existing_containers_and_networks_unchanged": true,
+  "existing_volumes_preserved": true,
+  "T55_own_new_volumes_preserved": 4,
+  "production_activation": false,
+  "real_login_executed_by_agent": false,
+  "prior_real_login_reported_by_responsible": true,
+  "remaining_limits": [
+    "invalid arrays can grant roles",
+    "native extraction trims scalar Strings",
+    "group mapper not declared compatible with generic OAuth2"
+  ],
+  "not_executed": [
+    "remote CI",
+    "long idle 31min",
+    "integrated official application cases",
+    "real SUAP roles after this change"
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "groups": [
+    {"name": "suap-alunos", "realmRoles": ["participante"], "attributes": {"t33.roles.version": ["1"]}},
+    {"name": "suap-docentes", "realmRoles": ["professor"], "attributes": {"t33.roles.version": ["1"]}}
+  ],
+  "identityProviderMappers": [
+    {
+      "name": "t33-suap-alunos",
+      "identityProviderAlias": "suap",
+      "identityProviderMapper": "oidc-advanced-group-idp-mapper",
+      "config": {
+        "claims": "[{\"key\":\"tipo_usuario\",\"value\":\"Aluno\"}]",
+        "are.claim.values.regex": "false",
+        "group": "/suap-alunos",
+        "syncMode": "FORCE",
+        "t33.roles.version": "1"
+      }
+    },
+    {
+      "name": "t33-suap-docentes",
+      "identityProviderAlias": "suap",
+      "identityProviderMapper": "oidc-advanced-group-idp-mapper",
+      "config": {
+        "claims": "[{\"key\":\"tipo_usuario\",\"value\":\"Docente\"}]",
+        "are.claim.values.regex": "false",
+        "group": "/suap-docentes",
+        "syncMode": "FORCE",
+        "t33.roles.version": "1"
+      }
+    }
+  ]
+}

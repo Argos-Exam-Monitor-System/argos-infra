@@ -1,0 +1,11 @@
+{
+  "institutional": [
+    "matricula"
+  ],
+  "standard": [
+    "username",
+    "email",
+    "firstName",
+    "lastName"
+  ]
+}

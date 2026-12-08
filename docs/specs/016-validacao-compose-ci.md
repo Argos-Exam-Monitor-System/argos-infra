@@ -8,8 +8,8 @@
 | Issue | #16 |
 | Tarefa | T40-infra |
 | Tipo | Feature |
-| Status | APROVADA |
-| Versão | 1.1 |
+| Status | EM TESTES |
+| Versão | 1.2 |
 | Responsável | @vix-git |
 | Sprint | Sprint 5 |
 | Estimativa | 1 SP |
@@ -21,7 +21,7 @@
 
 Issue oficial: https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/16
 
-> **Atualização de 05/12/2026 (`INF-I8`).** O Compose do sistema passou a se chamar `compose.prod.yaml` e é validado junto com a base, com `.env.prod.example`: `docker compose --env-file .env.prod.example -f compose.yaml -f compose.prod.yaml config --quiet`. O Compose principal virou a base (`compose.yaml`, validada sozinha) mais o desenvolvimento (`compose.override.yaml`), e o realm passou para `keycloak/realms/`, com todos os arquivos da pasta validados. Onde esta spec diz `compose.sistema.yaml`, leia `compose.prod.yaml`. As regras de ausência temporária e de proteção contra remoção continuam iguais.
+> **Atualização de 05/12/2026 (`INF-I8`).** O Compose do sistema passou a se chamar `compose.prod.yaml` e é validado junto com a base, com `.env.prod.example`: `docker compose --env-file .env.prod.example -f compose.yaml -f compose.prod.yaml config --quiet`. O Compose principal virou a base (`compose.yaml`, validada sozinha) mais o desenvolvimento (`compose.override.yaml`), e o realm passou para `keycloak/realms/`, com todos os arquivos da pasta validados. Onde esta spec diz `compose.sistema.yaml`, leia `compose.prod.yaml`. Desde o PR #49, a ausência reprova a validação: a exceção temporária foi encerrada.
 
 ## 1. Contexto
 
@@ -41,7 +41,7 @@ Implementar um workflow de integração contínua utilizando GitHub Actions para
 
 - Criar ou adaptar um workflow do GitHub Actions.
 - Validar `compose.yaml` utilizando `docker compose config`.
-- Validar `compose.sistema.yaml` utilizando `docker compose config` sempre que presente; aceitar temporariamente sua ausência somente se também ausente na base do PR, com aviso explícito sobre a #12.
+- Exigir `compose.prod.yaml` e `.env.prod.example` e validar produção com a base e todos os perfis; ausência, link quebrado ou configuração inválida reprovam o job.
 - Validar o JSON do realm do Keycloak.
 - Validar `rabbitmq/definitions.json`.
 - Executar as verificações automaticamente nos Pull Requests.
@@ -160,40 +160,21 @@ Adicionar `--env-file` quando necessário.
 
 A execução deverá falhar caso o arquivo contenha YAML inválido, configuração incompatível ou variáveis obrigatórias ausentes.
 
-### RT-06 — Validação do compose.sistema.yaml
+### RT-06 — Validação do Compose de produção
 
-Executar obrigatoriamente a validação do arquivo `compose.sistema.yaml` quando presente, propagando qualquer falha de `docker compose config`.
-
-Inspecionar previamente se esse arquivo é independente ou complementar ao `compose.yaml`.
-
-Caso seja independente:
+`INF-I8` e a T34 definem `compose.prod.yaml`, complementar à base. Desde o
+PR #49, integrado em 06/12/2026, o workflow exige os dois arquivos:
 
 ```bash
-docker compose -f compose.sistema.yaml config --quiet
+for required in compose.prod.yaml .env.prod.example; do
+  [ -f "$required" ] || { echo "Arquivo obrigatório ausente: $required"; exit 1; }
+done
+env -i PATH="$PATH" HOME="$HOME" docker compose --env-file .env.prod.example -f compose.yaml -f compose.prod.yaml --profile '*' config --quiet
 ```
 
-Caso seja um arquivo complementar:
-
-```bash
-docker compose -f compose.yaml \
-  -f compose.sistema.yaml config --quiet
-```
-
-Utilizar a forma de composição oficialmente adotada pelo projeto.
-
-Não modificar a estrutura do Compose apenas para permitir uma validação isolada artificial.
-
-Exceção temporária autorizada porque a #16 antecede a #12:
-
-- Se o arquivo estiver ausente no conteúdo validado pelo PR, buscar o commit base exato (`github.event.pull_request.base.sha`) e inspecionar sua árvore Git. O checkout padrão valida o merge do PR; não basta verificar apenas esse diretório.
-- Se também estiver ausente na base, emitir `::warning` explícito informando que sua criação está prevista na issue #12 e aceitar a ausência sem falhar o job.
-- Se já existir na base e estiver ausente no conteúdo validado, emitir `::error` e falhar: o PR não pode contornar a validação removendo o arquivo.
-- Se estiver presente, executar `docker compose config --quiet` independentemente de sua existência na base. Links quebrados também devem chegar ao validador e falhar.
-- Erros de busca ou inspeção da base devem falhar; não podem ser interpretados como ausência esperada.
-
-Após a integração da #12, tornar a existência do arquivo obrigatória, retirar a exceção de ausência e seu aviso, confirmar a composição e as variáveis fictícias necessárias, e repetir os testes com o arquivo real. Não criar um Compose definitivo, vazio ou fictício nesta tarefa; fixtures somente em diretórios temporários de teste.
-
-**Concluído em 06/12/2026, depois da integração da #12 (T34):** `compose.prod.yaml` e `.env.prod.example` passaram a ser obrigatórios, e a exceção de ausência, com o aviso e a consulta ao commit base, saiu do workflow. A proteção contra remoção continua coberta, porque a ausência agora sempre reprova o job.
+A ausência sempre reprova o job, inclusive links quebrados. Não há aviso de
+exceção nem consulta à árvore base. A lógica anterior de 04/12 permanece apenas
+no registro histórico da seção 11 e não descreve o comportamento atual.
 
 ### RT-07 — Validação do realm
 
@@ -308,7 +289,7 @@ Quando a validação executar conforme a composição utilizada pelo projeto,
 
 Então deverá terminar com sucesso.
 
-A ausência em ambas as árvores é temporariamente aceita com aviso explícito sobre a #12; presença inválida ou remoção de arquivo existente na base deve reprovar o CI. Após integrar a #12, a existência será obrigatória.
+A ausência de `compose.prod.yaml` ou `.env.prod.example`, configuração inválida ou link quebrado reprova o CI, conforme RT-06 atualizado após integrar a #12.
 
 ### CA-04 — JSON do Keycloak
 
@@ -369,9 +350,9 @@ O PR deverá apresentar todas as verificações aprovadas, receber revisão de o
 | VT-013 | Verificar bloqueio de merge | Merge impedido |
 | VT-014 | Corrigir arquivo inválido | CI verde novamente |
 | VT-015 | Revisar exposição de credenciais | Nenhum segredo real |
-| VT-016 | compose.sistema.yaml ausente na base e no PR | PASS com aviso explícito sobre a #12 |
+| VT-016 | compose.prod.yaml ausente | Rejeitado, independentemente da base |
 | VT-017 | Remover compose.sistema.yaml existente na base | Rejeitado |
-| VT-018 | Falhar busca ou inspeção da base com arquivo ausente no PR | Rejeitado |
+| VT-018 | .env.prod.example ausente ou link quebrado | Rejeitado sem consulta à base |
 
 Os identificadores VT pertencem exclusivamente a esta especificação.
 
@@ -511,3 +492,61 @@ A implementação local do workflow não representa a conclusão integral da iss
 - https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets
 - https://docs.docker.com/reference/cli/docker/compose/config/
 - https://jqlang.org/manual/
+
+
+## 14. Procedimentos atuais
+
+Atualização T33 em 06/12/2026. Aprovação do escopo da T40 preservada; status de
+implementação e índice passam a EM TESTES, pois CA-07 ainda carece de evidência.
+PRs #35 e #49 já integraram workflow e obrigatoriedade da produção; não repetir
+essas alterações. A consulta de leitura ao Ruleset 28764453 confirmou
+`validate-infrastructure` obrigatório em `main` e `develop`, com GitHub Actions
+(integração 15368). Não houve alteração administrativa nesta execução.
+
+### Reprodução local das validações declarativas
+
+```bash
+bash --noprofile --norc -e -o pipefail <<'BASH'
+docker compose version
+jq --version
+env -i PATH="$PATH" HOME="$HOME" docker compose --env-file .env.example -f compose.yaml config --quiet
+env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=ci-only-fake-password docker compose --env-file .env.example -f compose.yaml -f compose.override.yaml config --quiet
+for required in keycloak/realms/argos-dev.json keycloak/realms/argos.json; do
+  [ -f "$required" ] || { echo "::error file=$required::Realm obrigatório ausente."; exit 1; }
+done
+for realm in keycloak/realms/*.json; do
+  jq -se 'length == 1 and (.[0] | type == "object")' "$realm" > /dev/null
+done
+jq -se 'length == 1 and (.[0] | type == "object")' rabbitmq/definitions.json > /dev/null
+for required in compose.prod.yaml .env.prod.example; do
+  [ -f "$required" ] || { echo "::error file=$required::Arquivo obrigatório ausente (T34, issue #12)."; exit 1; }
+done
+env -i PATH="$PATH" HOME="$HOME" docker compose --env-file .env.prod.example -f compose.yaml -f compose.prod.yaml --profile '*' config --quiet
+BASH
+```
+
+O workflow também verifica `nginx -t` nas duas configurações, `bash -n`,
+`shellcheck` e a preparação/runtime sintético T33. Para estes últimos, consultar
+[tests/t33/README.md](../../tests/t33/README.md). JSONs do provider são validados
+além dos realms. O job mantém seu nome e possui timeout de 20 minutos.
+
+### CA-07 — procedimento externo, sem merge
+
+1. Em outro checkout, partir de `origin/develop` e criar uma branch exclusiva,
+   por exemplo `test/t40-ca07-yaml-invalido`. Não usar a branch T33.
+2. Nessa branch de ensaio, tornar **apenas** uma cópia versionada do Compose
+   inválida (por exemplo `services: [invalid`), publicar e abrir PR para
+   `develop`. O responsável humano faz commit/push/abertura; este trabalho não
+   executa essas operações.
+3. Aguardar `Infra CI / validate-infrastructure` falhar no Compose. Abrir a área
+   de merge e registrar a mensagem de bloqueio **pelo check obrigatório**.
+   Uma falta de aprovação, sozinha, não comprova CA-07. Não usar bypass nem
+   clicar em merge. Repetir para `main` se necessário para a evidência.
+4. Corrigir o arquivo somente na branch de ensaio, publicar e confirmar CI verde.
+   Registrar URL do PR, SHA inválido/corrigido, execuções do Actions, nome do check
+   e capturas sem dados sensíveis. Fechar o PR sem integrar a fixture inválida.
+5. Guardar o resultado para T42. Até essa execução, CA-07 permanece A EXECUTAR.
+
+Se o Ruleset mudar futuramente, um administrador deverá preservar as proteções
+existentes e confirmar o contexto `validate-infrastructure`. A T33 não configura
+Rulesets. Procedimentos antigos e consultas datadas na seção 11 são históricos.

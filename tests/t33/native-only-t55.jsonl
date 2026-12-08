@@ -1,0 +1,34 @@
+{"test": "ambiente", "project": "argos-t55-argos-dev-bd63fc3d", "realm": "argos-dev", "keycloak": "quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3", "compose": "PASS", "url": "http://127.0.0.1:32860", "realm_file": "keycloak/realms/argos-dev.json"}
+{"test": "ambiente", "project": "argos-t55-argos-ccd70bb6", "realm": "argos", "keycloak": "quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3", "compose": "PASS", "url": "http://127.0.0.1:32861", "realm_file": "keycloak/realms/argos.json"}
+{"test": "urls-observadas", "realm": "argos-dev", "redirects": ["http://localhost:5173/sessoes", "http://localhost:5173/login"], "origins": ["http://localhost:5173"], "logout": "http://localhost:5173/login"}
+{"test": "importacao-e-configuracao", "realm": "argos-dev", "users": 6, "cross_import": "ausente", "sso_idle": 18000, "sso_max": 36000, "dashboard_default": 300, "client_session_idle": 0, "client_session_max": 0, "urls": "PASS"}
+{"test": "urls-observadas", "realm": "argos", "redirects": ["https://dashboard.t55.example.invalid/login", "https://dashboard.t55.example.invalid/sessoes"], "origins": ["https://dashboard.t55.example.invalid"], "logout": "https://dashboard.t55.example.invalid/login"}
+{"test": "importacao-e-configuracao", "realm": "argos", "users": 0, "cross_import": "ausente", "sso_idle": 18000, "sso_max": 36000, "dashboard_default": 300, "client_session_idle": 0, "client_session_max": 0, "urls": "PASS"}
+{"test": "equivalencia-funcional", "status": "PASS"}
+{"test": "token", "realm": "argos-dev", "client": "argos-client", "exp_minus_iat": 18000, "iat": 1796606052, "exp": 1796624052, "signature": "PASS", "claims": "PASS"}
+{"test": "token", "realm": "argos-dev", "client": "argos-client", "exp_minus_iat": 18000, "iat": 1796606052, "exp": 1796624052, "signature": "PASS", "claims": "PASS"}
+{"test": "token", "realm": "argos-dev", "client": "argos-client", "exp_minus_iat": 18000, "iat": 1796606052, "exp": 1796624052, "signature": "PASS", "claims": "PASS"}
+{"test": "token", "realm": "argos-dev", "client": "argos-client", "exp_minus_iat": 18000, "iat": 1796606052, "exp": 1796624052, "signature": "PASS", "claims": "PASS"}
+{"test": "token", "realm": "argos-dev", "client": "argos-client", "exp_minus_iat": 18000, "iat": 1796606052, "exp": 1796624052, "signature": "PASS", "claims": "PASS"}
+{"test": "token", "realm": "argos-dev", "client": "argos-client", "exp_minus_iat": 18000, "iat": 1796606052, "exp": 1796624052, "signature": "PASS", "claims": "PASS"}
+{"test": "token", "realm": "argos-dev", "client": "argos-dashboard", "exp_minus_iat": 300, "iat": 1796606052, "exp": 1796606352, "signature": "PASS", "claims": "PASS"}
+{"test": "regressao-PKCE-redirects", "status": "PASS"}
+{"test": "token", "realm": "argos", "client": "argos-client", "exp_minus_iat": 18000, "iat": 1796606053, "exp": 1796624053, "signature": "PASS", "claims": "PASS"}
+{"test": "token", "realm": "argos", "client": "argos-dashboard", "exp_minus_iat": 300, "iat": 1796606053, "exp": 1796606353, "signature": "PASS", "claims": "PASS"}
+{"test": "atualizacao-dry-run", "realm": "argos-dev", "mode": "DRY-RUN", "before": {"ssoSessionIdleTimeout": 1800, "ssoSessionMaxLifespan": 36000, "clientAccessTokenLifespan": null}, "after": {"ssoSessionIdleTimeout": 18000, "ssoSessionMaxLifespan": 36000, "clientAccessTokenLifespan": "18000"}}
+{"test": "atualizacao-apply", "realm": "argos-dev", "mode": "APPLIED", "before": {"ssoSessionIdleTimeout": 1800, "ssoSessionMaxLifespan": 36000, "clientAccessTokenLifespan": null}, "after": {"ssoSessionIdleTimeout": 18000, "ssoSessionMaxLifespan": 36000, "clientAccessTokenLifespan": "18000"}}
+{"test": "atualizacao-preservacao", "realm": "argos-dev", "users": "PASS", "credentials": "PASS", "roles": "PASS", "clients": "PASS", "mappers": "PASS", "keys": "PASS", "sessions": "PASS", "idempotence": "PASS"}
+{"test": "token", "realm": "argos-dev", "client": "argos-client", "exp_minus_iat": 18000, "iat": 1796606068, "exp": 1796624068, "signature": "PASS", "claims": "PASS"}
+{"test": "reinicializacao", "realm": "argos-dev", "status": "PASS", "import_existing": "ignorado; marcador administrativo preservado"}
+{"test": "atualizacao-dry-run", "realm": "argos", "mode": "DRY-RUN", "before": {"ssoSessionIdleTimeout": 1800, "ssoSessionMaxLifespan": 36000, "clientAccessTokenLifespan": null}, "after": {"ssoSessionIdleTimeout": 18000, "ssoSessionMaxLifespan": 36000, "clientAccessTokenLifespan": "18000"}}
+{"test": "atualizacao-apply", "realm": "argos", "mode": "APPLIED", "before": {"ssoSessionIdleTimeout": 1800, "ssoSessionMaxLifespan": 36000, "clientAccessTokenLifespan": null}, "after": {"ssoSessionIdleTimeout": 18000, "ssoSessionMaxLifespan": 36000, "clientAccessTokenLifespan": "18000"}}
+{"test": "atualizacao-preservacao", "realm": "argos", "users": "PASS", "credentials": "PASS", "roles": "PASS", "clients": "PASS", "mappers": "PASS", "keys": "PASS", "sessions": "PASS", "idempotence": "PASS"}
+{"test": "token", "realm": "argos", "client": "argos-client", "exp_minus_iat": 18000, "iat": 1796606081, "exp": 1796624081, "signature": "PASS", "claims": "PASS"}
+{"test": "reinicializacao", "realm": "argos", "status": "PASS", "import_existing": "ignorado; marcador administrativo preservado"}
+{"test": "token", "realm": "argos-dev", "client": "argos-client", "exp_minus_iat": 18000, "iat": 1796606082, "exp": 1796624082, "signature": "PASS", "claims": "PASS"}
+{"test": "CT-098-infra", "status": "PASS", "keycloak": "indisponível", "offline_signature": "PASS", "tampering_rejected": "PASS", "integrated": "BLOCKED"}
+{"test": "CT-099-expiracao-complementar", "status": "PASS", "lifespan": 3, "local_rejection": "PASS", "keycloak_status": 401}
+{"test": "CT-099-inatividade", "status": "A EXECUTAR", "command": "python3 tests/t55/runtime.py --idle-seconds 1860"}
+{"test": "suite", "status": "PASS", "integrated_CT098": "BLOCKED", "integrated_CT099": "BLOCKED"}
+{"test": "preservacao", "project": "argos-t55-argos-dev-bd63fc3d", "containers": "removidos", "volumes": "preservados", "network": "removida", "logs": "/tmp/argos-t55-argos-dev-bd63fc3d-5flgfk7r.log"}
+{"test": "preservacao", "project": "argos-t55-argos-ccd70bb6", "containers": "removidos", "volumes": "preservados", "network": "removida", "logs": "/tmp/argos-t55-argos-ccd70bb6-d44hv7zs.log"}

@@ -14,6 +14,10 @@ services:
     restart: unless-stopped
 
   keycloak:
+    # T33: broker OAuth2 nativo e correções da versão fixa. Antes do upgrade,
+    # aplicar --prepare-profile e backup conforme tests/t33/README.md.
+    # Desenvolvimento permanece na imagem da base (26.0.7).
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
     restart: unless-stopped
     # Modo de produção atrás do Nginx: HTTP interno, TLS no proxy, tudo em /auth (INF-I2, INF-I3).
     command: start --import-realm
@@ -24,6 +28,9 @@ services:
       # Sem isto, a interface de gestão herdaria /auth e o healthcheck da base deixaria de valer.
       KC_HTTP_MANAGEMENT_RELATIVE_PATH: /
       KC_PROXY_HEADERS: xforwarded
+      # O broker nativo pode incluir corpo de erro do perfil em WARN. Evitar
+      # esse dump e o logger de perfil em produção; eventos de login continuam.
+      KC_LOG_LEVEL: "INFO,org.keycloak.broker:ERROR,org.keycloak.social.user_profile_dump:OFF"
       # Origem da dashboard usada pelo realm argos (redirect URIs e web origins).
       ARGOS_DASHBOARD_ORIGIN: https://${ARGOS_DOMAIN:?Set ARGOS_DOMAIN in .env}
     volumes:

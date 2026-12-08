@@ -1,0 +1,3 @@
+{"test": "homologation-ready", "status": "PASS", "project": "argos-t33-homolog-38e37a29268b", "issuer": "http://localhost:8081/realms/argos-dev", "callback": "http://localhost:8081/realms/argos-dev/broker/suap/endpoint", "provider_enabled": false, "native_only": true, "email_claim": "email_academico", "automatic_argos_roles": false, "real_suap_login": "NOT_EXECUTED"}
+{"test": "homologation-cleanup", "status": "PASS", "containers": 0, "networks": 0, "persistent_volumes": 0}
+{"test": "existing-docker-resources-preserved", "status": "PASS", "containers_unchanged": true, "networks_unchanged": true, "volumes_unchanged": true, "real_environment_used": false, "institutional_login_executed": false}

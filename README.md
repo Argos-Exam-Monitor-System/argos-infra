@@ -80,44 +80,14 @@ externo.
 
 ## Validação de infraestrutura no CI
 
-O workflow `Infra CI` executa em PRs abertos, atualizados ou reabertos para `main` e `develop`, sem filtro de caminhos. O job `validate-infrastructure` verifica a base (`compose.yaml`), o Compose de desenvolvimento (base e `compose.override.yaml`), o de produção (base e `compose.prod.yaml`, com `.env.prod.example`) e todos os objetos JSON em `keycloak/realms/` (exigindo `argos-dev.json` e `argos.json`) e do RabbitMQ, sem iniciar serviços. A verificação JSON é sintática e de tipo de raiz; não comprova a operação dos serviços.
+O workflow `Infra CI` roda em todos os PRs para `main` e `develop`, com o check
+obrigatório `validate-infrastructure`. Valida a base, desenvolvimento, produção
+(`compose.prod.yaml` e `.env.prod.example` obrigatórios), JSONs, Nginx e scripts.
+Os testes T33 usam somente Keycloak e OAuth2 sintético em ambiente isolado.
 
-`compose.prod.yaml` e `.env.prod.example` são obrigatórios desde a T34 ([issue #12](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/12)). Se um deles faltar, ou for um link quebrado, a etapa emite `::error` e falha; presentes, o Compose de produção é validado com todos os perfis por `docker compose config --quiet`, e qualquer erro reprova o job. A exceção temporária da T40-infra, que aceitava a ausência com aviso, saiu depois da integração da #12.
-
-Para reproduzir na raiz, instale Docker Compose v2 ou mais recente e jq. `.env.example` contém valores fictícios para PostgreSQL, Keycloak, RabbitMQ e MinIO (incluindo identidades de serviço); `ARGOS_DEV_PASSWORD=ci-only-fake-password` preenche o único exemplo vazio. O ambiente isolado evita que variáveis do shell ou o `.env` local interfiram:
-
-```bash
-bash --noprofile --norc -e -o pipefail <<'BASH'
-docker compose version
-jq --version
-env -i PATH="$PATH" HOME="$HOME" docker compose --env-file .env.example -f compose.yaml config --quiet
-env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=ci-only-fake-password docker compose --env-file .env.example -f compose.yaml -f compose.override.yaml config --quiet
-for required in keycloak/realms/argos-dev.json keycloak/realms/argos.json; do
-  [ -f "$required" ] || { echo "::error file=$required::Realm obrigatório ausente."; exit 1; }
-done
-for realm in keycloak/realms/*.json; do
-  jq -se 'length == 1 and (.[0] | type == "object")' "$realm" > /dev/null
-done
-jq -se 'length == 1 and (.[0] | type == "object")' rabbitmq/definitions.json > /dev/null
-for required in compose.prod.yaml .env.prod.example; do
-  [ -f "$required" ] || { echo "::error file=$required::Arquivo obrigatório ausente (T34, issue #12)."; exit 1; }
-done
-env -i PATH="$PATH" HOME="$HOME" docker compose --env-file .env.prod.example -f compose.yaml -f compose.prod.yaml --profile '*' config --quiet
-BASH
-```
-
-Para verificar falhas, use cópias em um diretório temporário: insira `services: [invalid` em uma cópia de um Compose e passe seu caminho com `-f`; insira `{ invalid json` em uma cópia de cada JSON e passe seu caminho ao mesmo comando `jq`. Ambos devem retornar código diferente de zero. Para testar variável ausente, crie uma cópia temporária de `.env.example`, deixe `POSTGRES_PASSWORD=` e use-a em `--env-file` com o mesmo ambiente isolado. Os demais arquivos continuam obrigatórios. Para testar o Compose de produção, rode a etapa numa cópia temporária do repositório sem `compose.prod.yaml`, sem `.env.prod.example` ou com um deles como link quebrado: as três situações devem falhar. Os resultados locais estão na [SPEC-016](docs/specs/016-validacao-compose-ci.md#11-registro-de-implementação-e-validação).
-
-No GitHub, obtenha um PR válido com CI verde, crie um PR de teste separado para `develop` (e repita para `main` se necessário), introduza YAML inválido em um Compose e confirme no Actions que a etapa falha. Com o check obrigatório configurado, verifique que o GitHub impede o merge; corrija o YAML e confirme nova execução verde. Não integre a alteração inválida.
-
-O check esperado é `validate-infrastructure` (workflow `Infra CI`); confirme o contexto efetivamente publicado na aba **Checks** após a primeira execução. Conforme a [issue #16](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/16), um responsável com acesso administrativo deve:
-
-1. Abrir **Settings → Rules → Rulesets → Git Flow: main e develop** ([Ruleset atual, ID 28764453](https://github.com/Argos-Exam-Monitor-System/argos-infra/rules/28764453)).
-2. Manter o Ruleset ativo e os alvos `refs/heads/main` e `refs/heads/develop`.
-3. Habilitar **Require status checks to pass before merging**, adicionar o check confirmado `validate-infrastructure` e selecionar **GitHub Actions** como origem esperada, quando disponível.
-4. Preservar PR obrigatório, uma aprovação de outra pessoa, bloqueio de push direto, de exclusão e de force-push, além das demais regras e restrições de bypass; salvar e comprovar o bloqueio com CI vermelho e a liberação após correção.
-
-Situação em 05/12/2026: o Ruleset exige o check `validate-infrastructure`, com origem GitHub Actions, além das regras anteriores (uma aprovação, descarte de aprovações antigas após novos pushes, resolução de discussões, bloqueio de exclusão e de force-push, e bypass de administradores somente via PR). Falta a comprovação remota do bloqueio com CI vermelho (CA-07 da SPEC-016). Consulte as [regras disponíveis no GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets).
+Comandos locais, testes negativos e procedimento administrativo/CA-07 estão na
+[SPEC-016](docs/specs/016-validacao-compose-ci.md#14-procedimentos-atuais).
+O roteiro e os limites da federação estão em [tests/t33](tests/t33/README.md).
 
 ## Endereços locais e consoles
 
@@ -318,6 +288,26 @@ sem ler `.env`; ao terminar para os contêineres e preserva os volumes.
 [revalidação da resolução](tests/t55/RESULTADOS-POS-MERGE.md) distinguem a cobertura
 de infraestrutura dos cenários integrados e preservam as evidências de cada execução. O teste longo não é substituído por
 expiração acelerada. O Compose definitivo e o CI remoto permanecem pendentes.
+
+### Federação SUAP — T33
+
+A T33 usa somente a imagem oficial 26.8.2 por digest. O SUAP informa tipo_usuario
+String: Aluno → /suap-alunos → participante; Docente → /suap-docentes → professor.
+Mappers nativos de grupo FORCE preservam roles administrativas e outros grupos;
+coordenador continua exclusivamente administrativo. Matrícula String vem do
+username; email é selecionado em email_academico, sem fallback personalizado.
+
+O responsável confirmou login real local e acesso aos dados antes desta revisão
+de grupos. A configuração via API usa mappers OIDC não anunciados para OAuth2
+genérico; arrays inválidos e espaços externos permanecem limitações explícitas.
+[Detalhes e contraexemplos](tests/t33/REVISAO-NATIVA.md).
+
+[Login local em dois comandos e verificação da role no token](tests/t33/HOMOLOGACAO.md),
+[testes/resultados](tests/t33/RESULTADOS.md) e [relatório](tests/t33/RELATORIO.md).
+Sem Java próprio, Maven ou imagem personalizada. Produção e Plano B continuam OFF.
+Compose prod propõe a imagem oficial 26.8.2; base/dev mantêm 26.0.7. Nenhum banco
+habitual é atualizado pelo ensaio; backup/perfil/transição são necessários antes
+de eventual atualização autorizada.
 
 ## RabbitMQ: topologia e permissões
 
