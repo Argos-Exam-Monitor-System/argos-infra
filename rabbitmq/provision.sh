@@ -2,6 +2,11 @@
 
 set -eu
 
+log() {
+  jq -cn --arg timestamp "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg level "$1" --arg message "$2" \
+    '{timestamp: $timestamp, service: "rabbitmq-init", level: $level, message: $message}'
+}
+
 : "${RABBITMQ_DEFAULT_USER:?RABBITMQ_DEFAULT_USER is required}"
 : "${RABBITMQ_DEFAULT_PASS:?RABBITMQ_DEFAULT_PASS is required}"
 : "${RABBITMQ_API_USER:?RABBITMQ_API_USER is required}"
@@ -14,14 +19,14 @@ set -eu
 # Do not overwrite the administrator or conflate service identities.
 for name in "$RABBITMQ_API_USER" "$RABBITMQ_EVIDENCIAS_USER" "$RABBITMQ_RELATORIOS_USER"; do
   if [ "$name" = "$RABBITMQ_DEFAULT_USER" ]; then
-    echo 'RabbitMQ service usernames must differ from the administrator.' >&2
+    log error 'RabbitMQ service usernames must differ from the administrator.' >&2
     exit 1
   fi
 done
 if [ "$RABBITMQ_API_USER" = "$RABBITMQ_EVIDENCIAS_USER" ] ||
    [ "$RABBITMQ_API_USER" = "$RABBITMQ_RELATORIOS_USER" ] ||
    [ "$RABBITMQ_EVIDENCIAS_USER" = "$RABBITMQ_RELATORIOS_USER" ]; then
-  echo 'RabbitMQ service usernames must be distinct.' >&2
+  log error 'RabbitMQ service usernames must be distinct.' >&2
   exit 1
 fi
 
@@ -43,7 +48,7 @@ wait_for_management_api() {
   until api "${management_url}/api/overview" >/dev/null; do
     attempt=$((attempt + 1))
     if [ "$attempt" -ge 30 ]; then
-      echo 'RabbitMQ Management API did not become available after 30 seconds.' >&2
+      log error 'RabbitMQ Management API did not become available after 30 seconds.' >&2
       exit 1
     fi
     sleep 1
@@ -61,16 +66,16 @@ put_user() {
     404) ;;
     200)
       if ! jq -e '(.tags == [] or .tags == "")' /tmp/argos-rabbit-user.json >/dev/null; then
-        echo "Refusing to modify RabbitMQ user with management tags: $user" >&2
+        log error "Refusing to modify a RabbitMQ service identity with management tags." >&2
         exit 1
       fi
       api "${management_url}/api/users/${encoded_user}/permissions" >/tmp/argos-rabbit-permissions.json
       if ! jq -e 'all(.[]; .vhost == "/")' /tmp/argos-rabbit-permissions.json >/dev/null; then
-        echo "RabbitMQ user $user has permissions in other vhosts; review required." >&2
+        log error "RabbitMQ service identity has permissions in other vhosts; review required." >&2
         exit 1
       fi
       ;;
-    *) echo "Unable to inspect RabbitMQ user $user (HTTP $status)." >&2; exit 1 ;;
+    *) log error "Unable to inspect RabbitMQ service identity (HTTP $status)." >&2; exit 1 ;;
   esac
   payload="$(jq -cn --arg password "$password" '{password: $password, tags: ""}')"
   api -X PUT --data "$payload" "${management_url}/api/users/${encoded_user}" >/dev/null
@@ -99,7 +104,7 @@ if ! jq -ne --slurpfile expected "$definitions_path" --slurpfile actual /tmp/arg
     all($actual[0][] | select(.name == $q.name);
       .type == ($q.arguments["x-queue-type"] // "classic")))
 ' >/dev/null; then
-  echo 'RabbitMQ queue type conflict (Classic/Quorum); stop and follow the README migration procedure. No queues were deleted.' >&2
+  log error 'RabbitMQ queue type conflict (Classic/Quorum); stop and follow the README migration procedure. No queues were deleted.' >&2
   exit 1
 fi
 
@@ -137,7 +142,7 @@ if ! jq -ne --slurpfile expected "$definitions_path" --slurpfile actual /tmp/arg
       .destination == $b.destination and .destination_type == $b.destination_type and
       .routing_key == $b.routing_key and .arguments == $b.arguments))
 ' >/dev/null; then
-  echo 'Imported RabbitMQ topology conflicts with existing resources; review migration without deleting queues.' >&2
+  log error 'Imported RabbitMQ topology conflicts with existing resources; review migration without deleting queues.' >&2
   exit 1
 fi
 
@@ -155,8 +160,8 @@ if ! jq -ne --slurpfile expected "$definitions_path" --slurpfile actual /tmp/arg
           ($p["dead-letter-strategy"] // "at-most-once") == "at-most-once")
        else true end)))
 ' >/dev/null; then
-  echo 'RabbitMQ runtime queue type or effective policy conflicts with the versioned contract; review required.' >&2
+  log error 'RabbitMQ runtime queue type or effective policy conflicts with the versioned contract; review required.' >&2
   exit 1
 fi
 
-echo 'RabbitMQ topology and least-privilege service identities provisioned.'
+log info 'RabbitMQ topology and least-privilege service identities provisioned.'

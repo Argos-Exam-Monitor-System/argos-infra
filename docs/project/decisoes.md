@@ -19,6 +19,7 @@ Cada decisão mantém o identificador com que nasceu, precedido da origem, para 
 | `MQ` | Revisão do PR #28 do argos-infra (filas e prefixos do MinIO, `RT-17` a `RT-24`) |
 | `0412` | Decisões de 04/12 com o Murilo |
 | `0612` | Decisões de 06/12 com o Murilo, registrando o que a T48, a T51 e a T55 já integraram |
+| `0812` | Decisões de 08/12 com o Murilo, na revisão do PR #59 do argos-infra (T35-infra) |
 | `007` | Spec 007 do backend, revisão 1.1.0 |
 | `011` | Spec 011 do backend (T13), propostas aprovadas em 04/12 |
 | `013` | Spec 013 do backend (T14), propostas aprovadas em 04/12 |
@@ -27,6 +28,7 @@ Cada decisão mantém o identificador com que nasceu, precedido da origem, para 
 | `018` | Spec 018 do backend (T21), decisões e propostas aprovadas em 06/12 |
 | `028` | Spec 028 do backend (T54), decisões e propostas aprovadas em 06/12 |
 | `022` | Spec 022 do backend (T27), decisões e propostas aprovadas em 06/12. Só as que afetam outros repositórios; as demais ficam na spec |
+| `023` | Spec 023 do backend (T28), decisões e propostas aprovadas em 07/12 e integradas em 08/12 (PR #53 do backend). Só as que afetam a T30 (`P-02` e `Q-01` a `Q-07`); as demais ficam na spec |
 
 Para mudar ou acrescentar uma decisão: abra PR no argos-infra alterando este arquivo, com a origem e a data; a revisão do Murilo aprova. Uma decisão substituída fica na tabela com o status "substituída" e a referência da nova.
 
@@ -191,6 +193,10 @@ Para mudar ou acrescentar uma decisão: abra PR no argos-infra alterando este ar
 | `018-Q-10` | 06/12 | `evidence` do `Event`: vem do Serviço de Evidências, pela API, quando a evidência existe; enquanto não existe, sai do próprio evento (`evidence_id` e `evidence_sha256` declarados) com `status: pending`; sem print, fica ausente. | T21, T23, T26 |
 | `018-Q-12` | 06/12 | A latência da `PT-PD-15` é medida no teste de integração do backend (50 participantes, p95 entre o `202` do lote e a mensagem `alerta`) e no teste manual atrás do Nginx; não há métrica no Prometheus na T21. | T21, T35, T42 |
 | `022-Q-10` | 06/12 | Mensagem `relatorio` do stream (`018-P-05`): enviada na criação do pedido (`pending`) e em cada transição aplicada (`processing`, `ready`, `failed`), com o `Report` completo, depois do commit. | T27, T30 |
+| `023-P-02` / `023-Q-03` | 07/12 | Período de `GET /api/v1/coordination/sessions` (`from`, `to`) pela data de criação da sessão (`created_at`), que existe em toda sessão, inclusive a que nunca começou, e não muda. Intervalo semiaberto: `from` ≤ `created_at` < `to`; cada um opcional. | T28, T30 |
+| `023-Q-01` / `023-Q-02` / `023-Q-05` | 07/12 | Filtros da coordenação, somados (E): `teacher_id` = id do professor (o `teacher.id` da resposta), id sem sessões devolve página vazia, sem `404` nem `422`, e UUID inválido, `400`; `class_group` por igualdade sem diferenciar maiúsculas e minúsculas e sem os espaços das pontas, não por trecho, vazio é sem filtro e mais de 100 caracteres, `400`; `status` em `created`, `in_progress` ou `finished`, outro valor `400`. A lista traz todas as sessões de todos os professores, inclusive as em andamento. | T28, T30 |
+| `023-Q-04` | 07/12 | `from` depois de `to`: `400` com o erro no campo `to`; `from` igual a `to`: página vazia. | T28, T30 |
+| `023-Q-06` / `023-Q-07` | 07/12 | Paginação e ordem da coordenação iguais às de `GET /sessions`: `page` ≥ 0 (padrão 0) e `size` de 1 a 200 (padrão 50), fora disso `400`; página além do fim devolve `items` vazio com o `total_items` real; da mais recente para a mais antiga por `created_at`, desempate por `id` decrescente. | T28, T30 |
 
 ## Infraestrutura e deploy
 
@@ -207,6 +213,7 @@ Para mudar ou acrescentar uma decisão: abra PR no argos-infra alterando este ar
 | `INF-I8` | 05/12 | Organização do Compose, do servidor e do deploy. No repositório: `compose.yaml` é a base comum, sem portas; `compose.override.yaml` é o desenvolvimento, carregado automaticamente pelo `docker compose`; `compose.prod.yaml` é a produção, com `.env.prod.example` de valores fictícios; os realms ficam em `keycloak/realms/` (`argos-dev.json` e `argos.json`). Cada serviço tem o `Dockerfile` na raiz do próprio repositório, e a produção constrói a imagem pela URL do Git na tag indicada no `.env` (por exemplo, `argos-backend.git#${BACKEND_REF:?}`), sem clonar os serviços. No servidor: clone do argos-infra em `/opt/argos/argos-infra`; só o `.env` não vem do Git (`chmod 600`), com segredos, domínio, `COMPOSE_FILE=compose.yaml:compose.prod.yaml` e a tag de cada serviço; os dados ficam em volumes do Docker. Deploy manual com `scripts/deploy.sh <serviço> <tag>`: troca a tag no `.env`, reconstrói e reinicia só aquele serviço, usa trava (`flock`) e registra cada troca; o rollback é o mesmo comando com a tag anterior. O número de instâncias do Serviço de Relatórios fica em `deploy.replicas`, para o deploy não desfazer a escala. Deploy automático (workflow no release, por SSH com chave restrita ao `deploy.sh`) fica para depois da T34; o modelo está na `0612-deploy-release`. | T34, T39, T55 |
 | `0612-deploy-release` | 06/12 | Git Flow com a `main` como produção: o trabalho entra no `develop`; publica-se por PR `develop → main` (ou `hotfix/*` a partir da `main`). A release `vX.Y.Z` (SemVer, sem sufixo) é publicada à mão no GitHub, na `main`, com notas automáticas, e dispara o deploy daquele serviço depois da aprovação no environment `production`. O workflow reutilizável do argos-infra entra por SSH com uma chave presa a `scripts/deploy-remoto.sh` (`command=` e `restrict`, sem shell) e confere o sistema publicado. O `develop` não vai para produção; versão calculada pelos commits fica fora (os commits não seguem Conventional Commits). | T56, T47, T34 |
 | `022-Q-07` | 06/12 | A API lê os PDFs do MinIO com o AWS SDK v2, só leitura, com o usuário da política `argos-api-read`. Variáveis `MINIO_ENDPOINT`, `MINIO_API_ACCESS_KEY`, `MINIO_API_SECRET_KEY` e `MINIO_REPORTS_BUCKET` (padrão `argos-relatorios`) no serviço `api` do `compose.prod.yaml`. Sem elas, a API sobe e o download responde `503`. | T27, T34 |
+| `0812-reserva-https` | 08/12 | Em produção, o Serviço de Relatórios chama a API (reserva da T48 e dados da T51) por `https://${ARGOS_DOMAIN}:8443`, porque o cliente da reserva recusa HTTP fora de loopback. O Nginx abre o listener 8443 só na rede Docker, sem porta publicada no host, com o certificado da T34; o domínio resolve para o Nginx pelo alias na rede interna `report_api`. Esse listener só encaminha `/api/v1/internal/` à API e responde `404` no resto; na entrada pública (443) essas rotas continuam com `404` (`0612-chaves-internas`). | T34, T35, T48, T51 |
 
 ## Escopo desta entrega e testes
 
