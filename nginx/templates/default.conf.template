@@ -30,7 +30,7 @@ server {
     listen 80;
     server_name ${ARGOS_DOMAIN};
     access_log /dev/stdout argos_json;
-    error_log /dev/stderr crit;
+    error_log /dev/stderr error;
 
     # Desafio do Let's Encrypt para emitir e renovar o certificado.
     location /.well-known/acme-challenge/ {
@@ -48,7 +48,7 @@ server {
     server_name ${ARGOS_DOMAIN};
     server_tokens off;
     access_log /dev/stdout argos_json;
-    error_log /dev/stderr crit;
+    error_log /dev/stderr error;
 
     ssl_certificate /etc/letsencrypt/live/${ARGOS_DOMAIN}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/${ARGOS_DOMAIN}/privkey.pem;
@@ -123,7 +123,7 @@ server {
     ssl_certificate_key /etc/letsencrypt/live/${ARGOS_DOMAIN}/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
     access_log /dev/stdout argos_json;
-    error_log /dev/stderr crit;
+    error_log /dev/stderr error;
 
     location ^~ /api/v1/internal/ {
         set $api api:8080;

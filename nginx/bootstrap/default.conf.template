@@ -15,7 +15,7 @@ server {
     server_name ${ARGOS_DOMAIN};
     server_tokens off;
     access_log /dev/stdout argos_json;
-    error_log /dev/stderr crit;
+    error_log /dev/stderr error;
 
     location /.well-known/acme-challenge/ {
         root /var/www/certbot;

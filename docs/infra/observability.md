@@ -32,7 +32,7 @@ Os buckets iniciais de duração são 0,1, 0,25, 0,5, 1, 2, 5, 10, 30 e 60 segun
 - Volumes `prometheus_data` e `grafana_data`. O Grafana usa SQLite com WAL, provisiona o datasource `argos-prometheus` com URL `http://prometheus:9090`, e o dashboard `argos-overview`, com atualização a cada 15 s. A autenticação anônima e o cadastro de usuários estão desabilitados.
 - Desenvolvimento publica Prometheus e Grafana apenas em `127.0.0.1`, portas padrão 9090 e 3000. A homologação isolada usa 19090 e 13000. Produção mantém os dois sem portas publicadas e Grafana em rede interna separada. Para acesso administrativo autorizado por SSH, obtenha o IP atual do contêiner no servidor e use `ssh -N -L 127.0.0.1:13000:<IP_GRAFANA>:3000 <usuario>@<servidor>`. O IP pode mudar ao recriar o contêiner. Aplique o mesmo procedimento à rede de Prometheus quando precisar de acesso administrativo a ele.
 - No servidor, acrescente `observabilidade` a `COMPOSE_PROFILES` e configure `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD` e a chave de métricas no `.env` protegido. Use credenciais próprias e gerencie a rotação de senha de uma instalação existente pelo Grafana. A variável só define a senha inicial em um volume novo.
-- Quando o perfil `relatorios` é usado em produção, o Nginx recebe `https://${ARGOS_DOMAIN}:8443` por uma rede Docker interna com alias para o domínio e usa o certificado da T34. Só as rotas `/api/v1/internal/` passam por esse listener. As mesmas rotas continuam bloqueadas na entrada pública. A homologação usa o mesmo template Nginx com certificado e truststore sintéticos.
+- Quando o perfil `relatorios` é usado em produção, o Nginx recebe `https://${ARGOS_DOMAIN}:8443` por uma rede Docker interna com alias para o domínio e usa o certificado da T34 (`0812-reserva-https`). Só as rotas `/api/v1/internal/` passam por esse listener. As mesmas rotas continuam bloqueadas na entrada pública. A homologação usa o mesmo template Nginx com certificado e truststore sintéticos.
 
 ## Logs
 
@@ -44,7 +44,7 @@ Os buckets iniciais de duração são 0,1, 0,25, 0,5, 1, 2, 5, 10, 30 e 60 segun
 | MinIO | `minio server … --json`. A imagem de desenvolvimento imprime `DEVELOPMENT.GOGET`, pois o Dockerfile compila da tag fixada no Compose. |
 | PostgreSQL | `jsonlog` via `logging_collector`. Em `PGDATA/log/`, o arquivo ativo consta em `PGDATA/current_logfiles`. Rotação horária UTC com nomes reutilizados a cada sete dias. O tamanho de cada arquivo depende do tráfego do período. O entrypoint e o script de primeiro provisionamento ainda podem escrever texto no console. |
 | Grafana, Prometheus | JSON de console nativo. Mensagens do entrypoint anteriores à aplicação podem ser texto. |
-| Proxy, bootstrap e Nginx do Dashboard | Acesso JSON com rota normalizada, sem IP, query string ou headers. O log nativo de erros críticos e a inicialização do Nginx são textuais. Status 4xx e 5xx ficam visíveis nos eventos de acesso. |
+| Proxy, bootstrap e Nginx do Dashboard | Acesso JSON com rota normalizada, sem IP, query string ou headers. O log nativo de erros (nível `error`, que inclui falhas de upstream) e a inicialização do Nginx são textuais. Status 4xx e 5xx ficam visíveis nos eventos de acesso. |
 | `rabbitmq-init`, `minio-init`, `certbot` | Eventos do script em JSON. Saída nativa do `mc`, `curl` e Certbot pode ser textual. O arquivo de log próprio do Certbot usa a rotação nativa. |
 | Evidências | O serviço depende da T22 para o formato e a validação de logs. |
 
