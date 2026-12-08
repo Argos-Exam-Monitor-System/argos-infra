@@ -1,0 +1,5 @@
+.local/
+.venv/
+__pycache__/
+resultados/*/
+resultados/t42.json
