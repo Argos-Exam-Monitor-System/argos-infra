@@ -28,6 +28,7 @@ Cada decisão mantém o identificador com que nasceu, precedido da origem, para 
 | `018` | Spec 018 do backend (T21), decisões e propostas aprovadas em 06/12 |
 | `028` | Spec 028 do backend (T54), decisões e propostas aprovadas em 06/12 |
 | `022` | Spec 022 do backend (T27), decisões e propostas aprovadas em 06/12. Só as que afetam outros repositórios; as demais ficam na spec |
+| `023` | Spec 023 do backend (T28), decisões e propostas aprovadas em 07/12 e integradas em 08/12 (PR #53 do backend). Só as que afetam a T30 (`P-02` e `Q-01` a `Q-07`); as demais ficam na spec |
 
 Para mudar ou acrescentar uma decisão: abra PR no argos-infra alterando este arquivo, com a origem e a data; a revisão do Murilo aprova. Uma decisão substituída fica na tabela com o status "substituída" e a referência da nova.
 
@@ -190,6 +191,10 @@ Para mudar ou acrescentar uma decisão: abra PR no argos-infra alterando este ar
 | `018-Q-10` | 06/12 | `evidence` do `Event`: vem do Serviço de Evidências, pela API, quando a evidência existe; enquanto não existe, sai do próprio evento (`evidence_id` e `evidence_sha256` declarados) com `status: pending`; sem print, fica ausente. | T21, T23, T26 |
 | `018-Q-12` | 06/12 | A latência da `PT-PD-15` é medida no teste de integração do backend (50 participantes, p95 entre o `202` do lote e a mensagem `alerta`) e no teste manual atrás do Nginx; não há métrica no Prometheus na T21. | T21, T35, T42 |
 | `022-Q-10` | 06/12 | Mensagem `relatorio` do stream (`018-P-05`): enviada na criação do pedido (`pending`) e em cada transição aplicada (`processing`, `ready`, `failed`), com o `Report` completo, depois do commit. | T27, T30 |
+| `023-P-02` / `023-Q-03` | 07/12 | Período de `GET /api/v1/coordination/sessions` (`from`, `to`) pela data de criação da sessão (`created_at`), que existe em toda sessão, inclusive a que nunca começou, e não muda. Intervalo semiaberto: `from` ≤ `created_at` < `to`; cada um opcional. | T28, T30 |
+| `023-Q-01` / `023-Q-02` / `023-Q-05` | 07/12 | Filtros da coordenação, somados (E): `teacher_id` = id do professor (o `teacher.id` da resposta), id sem sessões devolve página vazia, sem `404` nem `422`, e UUID inválido, `400`; `class_group` por igualdade sem diferenciar maiúsculas e minúsculas e sem os espaços das pontas, não por trecho, vazio é sem filtro e mais de 100 caracteres, `400`; `status` em `created`, `in_progress` ou `finished`, outro valor `400`. A lista traz todas as sessões de todos os professores, inclusive as em andamento. | T28, T30 |
+| `023-Q-04` | 07/12 | `from` depois de `to`: `400` com o erro no campo `to`; `from` igual a `to`: página vazia. | T28, T30 |
+| `023-Q-06` / `023-Q-07` | 07/12 | Paginação e ordem da coordenação iguais às de `GET /sessions`: `page` ≥ 0 (padrão 0) e `size` de 1 a 200 (padrão 50), fora disso `400`; página além do fim devolve `items` vazio com o `total_items` real; da mais recente para a mais antiga por `created_at`, desempate por `id` decrescente. | T28, T30 |
 
 ## Infraestrutura e deploy
 
