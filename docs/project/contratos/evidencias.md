@@ -5,8 +5,9 @@ Fluxo do print entre o cliente, o Serviço de Evidências (argos-evidence), o Mi
 ## Captura
 
 - Um alerta do cliente gera uma captura (RF-36), com intervalo mínimo de 2 min entre capturas da mesma ocorrência contínua. Cada nova captura é um novo evento (RNF-26, `PT-PD-07`).
+- Nos alertas de processo, a captura sai quando uma janela do item está em foco. O alerta de abertura, o de encerramento e o de um item que nunca tem janela em foco ficam sem print (`CLI-007-P-11`).
 - Uma evidência por evento: imagem única com todos os monitores, em JPEG, com largura máxima de 1920 px e até 2 MB (RNF-28). Os computadores do laboratório têm um monitor só (`PT-PD-17`).
-- O evento de alerta leva `evidence_id` e `evidence_sha256`.
+- O evento de alerta que tem print leva `evidence_id` e `evidence_sha256`.
 
 ## Envio
 
