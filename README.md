@@ -44,7 +44,20 @@ docker compose --profile observabilidade up -d --wait
 ```
 
 O override local publica Prometheus em `http://127.0.0.1:9090` e Grafana em `http://127.0.0.1:3000`.
-Para incluir as aplicações, use o [Compose de homologação e roteiro Insomnia](tests/t35/README.md).
+Para coletar métricas das aplicações executadas diretamente no host Linux, inicie o ambiente
+habitual com o complemento de observabilidade local.
+
+```bash
+docker compose -f compose.yaml -f compose.override.yaml -f compose.observability-host.yaml \
+  --profile observabilidade up -d --build --wait
+```
+
+O complemento usa a rede do host para alcançar API, Evidências e Relatórios em loopback.
+Se as portas das aplicações forem diferentes, ajuste os destinos em
+[`prometheus.host.yml`](observability/prometheus/prometheus.host.yml). A coleta da API usa a
+chave `ARGOS_METRICS_API_KEY`. Prometheus, Grafana e as métricas do RabbitMQ escutam somente em
+loopback. Os [testes de carga da T38](carga/README.md) documentam a execução nesse ambiente.
+O [roteiro Insomnia da T35](tests/t35/README.md) descreve os ensaios de resiliência da T35.
 O [contrato de observabilidade](docs/infra/observability.md) descreve as métricas, o acesso privado em produção, a retenção e os logs.
 
 ## Configurar e iniciar
