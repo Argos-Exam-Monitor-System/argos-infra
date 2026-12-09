@@ -29,6 +29,7 @@ Cada decisão mantém o identificador com que nasceu, precedido da origem, para 
 | `028` | Spec 028 do backend (T54), decisões e propostas aprovadas em 06/12 |
 | `022` | Spec 022 do backend (T27), decisões e propostas aprovadas em 06/12. Só as que afetam outros repositórios; as demais ficam na spec |
 | `023` | Spec 023 do backend (T28), decisões e propostas aprovadas em 07/12 e integradas em 08/12 (PR #53 do backend). Só as que afetam a T30 (`P-02` e `Q-01` a `Q-07`); as demais ficam na spec |
+| `024` | Spec 024 do backend (T41), decisões de 08/12, incluindo a revisão do Murilo. Só as que afetam a T42; as demais ficam na spec |
 | `CLI-007` | Spec 007 do argos-client (T11), decisões de 08/12 com o Murilo. Só as que afetam outros repositórios; as demais ficam na spec |
 
 Para mudar ou acrescentar uma decisão: abra PR no argos-infra alterando este arquivo, com a origem e a data; a revisão do Murilo aprova. Uma decisão substituída fica na tabela com o status "substituída" e a referência da nova.
@@ -226,6 +227,9 @@ Para mudar ou acrescentar uma decisão: abra PR no argos-infra alterando este ar
 | --- | --- | --- | --- |
 | `PL-fora` | 01/12 | Ficam fora desta entrega os requisitos desejáveis RF-33 (conexões TCP), RF-50 (sites esperados), RF-51 (DNS do laboratório), RF-52 e RF-53 (serviço auxiliar de rede), além da extensão de navegador e da visualização da tela ao vivo. | T45 |
 | `0312-Q12` | 03/12 | Critérios de saída confirmados: todos os casos de prioridade Alta com PASS ou defeito formalmente aceito, e pelo menos 90% dos casos de prioridade Média com PASS. | T37, T42 |
+| `024-P-07` / `024-P-03` | 08/12 | Teste de mutação da API (T41): PIT nos módulos `sessions`, `participation`, `monitoring` e `evidence`, **só com os testes de unidade** (sem contexto Spring nem contêiner), em todo push e PR no CI do backend, depois do `clean verify`, com o artefato `pit-mutation-report`. A medição com os testes de integração leva horas e fica só sob pedido. Na revisão do Murilo, a primeira versão (com integração, ~10 h) foi descartada. | T41, T42 |
+| `024-P-04` | 08/12 | Sem limite mínimo de *mutation score* que reprove o build: a medição de 08/12 é a linha de base. | T41, T42 |
+| `024-P-02` | 08/12 | O relatório da T41 para a T42 é o resumo versionado em `docs/quality/mutation/README.md` do argos-backend (por módulo e por camada, sobreviventes que merecem atenção e regressão); o HTML/XML completo sai a cada execução do CI. | T41, T42 |
 | `0312-Q14` | 03/12 | Ficam fora desta entrega: `PT-PD-19` (serviço auxiliar de rede, DNS cifrado e ECH) e as questões em aberto 1, 8, 10 e 11 dos requisitos. | T45 |
 
 ## Documentação
@@ -258,4 +262,5 @@ Para mudar ou acrescentar uma decisão: abra PR no argos-infra alterando este ar
 | Reconhecimento de programa pela assinatura digital | O cliente não lê a assinatura (`CLI-007-D-06`), então um executável renomeado dos itens Claude, Discord e Acesso remoto não é reconhecido. Tratamento adiado pelo Murilo em 08/12. | T11, T12 |
 | Saída do participante com pedido pendente | A `PT-PD-05` só cobre quem já participa. Hoje o backend responde `409` ao `leave` de uma participação pendente, e o pedido abandonado fica na Sala de espera até o professor recusar. Falta decidir se o pendente pode sair (encerrando o pedido e a conexão) ou se continua recusado. Apontado na revisão do PR #40 do backend (SPEC-013, P-04). | T14, T17, T24 |
 | Recusa da troca de computador | Não há rota para o professor recusar a troca; a conexão que aguarda fica aberta até outro pedido, a saída ou o fim da sessão (spec 028 do backend). Falta decidir se a dashboard precisa recusar. | T54, T26 |
+| Testes de unidade dos casos de uso da API | A T41 mostrou que os `usecases` dos módulos de negócio são verificados só por testes de integração: quase todos os seus mutantes ficam sem cobertura de unidade, o que foge da pirâmide da Estratégia de Testes (seção 7). Falta decidir se vira issue. | T41, T42 |
 | Contador de sequência do cliente fora da fila local | Se o cliente tirar a próxima `sequence` da própria fila local, apagar o fim da fila e reiniciar sem rede faz a sequência voltar e reaproveitar números nunca enviados; se o primeiro heartbeat depois disso já informar um valor maior, a API não distingue esses eventos de legítimos. O recuo (`015-Q-10`) e o reuso (`015-Q-05`) cobrem os outros casos. Recomendação da spec 015 do backend: guardar o contador fora da fila. | T24, T32 |
