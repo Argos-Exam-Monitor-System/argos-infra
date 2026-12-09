@@ -31,34 +31,31 @@ está em [docs/infra/deploy.md](docs/infra/deploy.md).
 
 ## Pré-requisitos
 
-- Docker Engine com Docker Compose v2 ou mais recente.
+- Docker Engine no Linux com Docker Compose 2.24.4 ou mais recente. Em Docker Desktop 4.34+, [habilite rede do host](https://docs.docker.com/engine/network/drivers/host/#docker-desktop) e confira acesso por loopback.
 - Uma porta local livre para cada serviço listado abaixo.
 - Um clone do [`argos-backend`](../argos-backend) para usar o PostgreSQL com o Spring Boot.
 
 ## Observabilidade
 
-Preencha a chave de métricas e a credencial inicial do Grafana no `.env` local e ative o perfil.
+Preencha `ARGOS_METRICS_API_KEY`, `GRAFANA_ADMIN_USER` e `GRAFANA_ADMIN_PASSWORD` no
+`.env` habitual. Prometheus e Grafana fazem parte da subida padrão.
 
 ```bash
-docker compose --profile observabilidade up -d --wait
+docker compose up -d --build
+docker compose ps -a
 ```
 
-O override local publica Prometheus em `http://127.0.0.1:9090` e Grafana em `http://127.0.0.1:3000`.
-Para coletar métricas das aplicações executadas diretamente no host Linux, inicie o ambiente
-habitual com o complemento de observabilidade local.
+- Prometheus em `http://localhost:9090/targets`.
+- Grafana em `http://localhost:3000/d/argos-overview`, com a conta local do Grafana.
+- A rede do host permite coletar API, Evidências e Relatórios em `127.0.0.1:8080`,
+  `:8082` e `:8083`, e as métricas do RabbitMQ em `:15692`. Se precisar mudar
+  a porta de uma aplicação, alinhe o [scrape local](observability/prometheus/prometheus.host.yml).
+- Em produção, o Grafana usa `https://<ARGOS_DOMAIN>/grafana/`, com a autenticação do
+  próprio Grafana. O Prometheus é acessível pela rede Docker ou por túnel SSH autorizado.
 
-```bash
-docker compose -f compose.yaml -f compose.override.yaml -f compose.observability-host.yaml \
-  --profile observabilidade up -d --build --wait
-```
-
-O complemento usa a rede do host para alcançar API, Evidências e Relatórios em loopback.
-Se as portas das aplicações forem diferentes, ajuste os destinos em
-[`prometheus.host.yml`](observability/prometheus/prometheus.host.yml). A coleta da API usa a
-chave `ARGOS_METRICS_API_KEY`. Prometheus, Grafana e as métricas do RabbitMQ escutam somente em
-loopback. Os [testes de carga da T38](carga/README.md) documentam a execução nesse ambiente.
-O [roteiro Insomnia da T35](tests/t35/README.md) descreve os ensaios de resiliência da T35.
-O [contrato de observabilidade](docs/infra/observability.md) descreve as métricas, o acesso privado em produção, a retenção e os logs.
+Consulte o [roteiro local e Insomnia](tests/t35/README.md), o
+[contrato de observabilidade](docs/infra/observability.md) e o
+[procedimento de operação em produção](docs/infra/deploy.md#atualizar-a-observabilidade-de-produção).
 
 ## Configurar e iniciar
 

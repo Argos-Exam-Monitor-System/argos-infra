@@ -39,11 +39,11 @@
         "type": "prometheus",
         "uid": "argos-prometheus"
       },
-      "description": "Resultado do scrape por instância. DNS sem réplicas aparece como alvo ausente.",
+      "description": "Resultado da última coleta de métricas por instância. Alvo ausente indica que o Prometheus ainda não tem uma instância para o job.",
       "targets": [
         {
           "refId": "A",
-          "expr": "up{job=\"api\"}",
+          "expr": "up{job=\"api\"} or (2 * absent(up{job=\"api\"}))",
           "instant": true,
           "range": false,
           "legendFormat": "{{instance}}"
@@ -51,7 +51,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "noValue": "Alvo ausente",
+          "noValue": "Sem dados",
           "mappings": [
             {
               "type": "value",
@@ -63,6 +63,10 @@
                 "1": {
                   "text": "UP",
                   "color": "green"
+                },
+                "2": {
+                  "text": "Alvo ausente",
+                  "color": "gray"
                 }
               }
             }
@@ -96,11 +100,11 @@
         "type": "prometheus",
         "uid": "argos-prometheus"
       },
-      "description": "Resultado do scrape por instância. DNS sem réplicas aparece como alvo ausente.",
+      "description": "Resultado da última coleta de métricas por instância. Alvo ausente indica que o Prometheus ainda não tem uma instância para o job.",
       "targets": [
         {
           "refId": "A",
-          "expr": "up{job=\"evidence\"}",
+          "expr": "up{job=\"evidence\"} or (2 * absent(up{job=\"evidence\"}))",
           "instant": true,
           "range": false,
           "legendFormat": "{{instance}}"
@@ -108,7 +112,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "noValue": "Alvo ausente",
+          "noValue": "Sem dados",
           "mappings": [
             {
               "type": "value",
@@ -120,6 +124,10 @@
                 "1": {
                   "text": "UP",
                   "color": "green"
+                },
+                "2": {
+                  "text": "Alvo ausente",
+                  "color": "gray"
                 }
               }
             }
@@ -153,11 +161,11 @@
         "type": "prometheus",
         "uid": "argos-prometheus"
       },
-      "description": "Resultado do scrape por instância. DNS sem réplicas aparece como alvo ausente.",
+      "description": "Resultado da última coleta de métricas por instância. Alvo ausente indica que o Prometheus ainda não tem uma instância para o job.",
       "targets": [
         {
           "refId": "A",
-          "expr": "up{job=\"reports\"}",
+          "expr": "up{job=\"reports\"} or (2 * absent(up{job=\"reports\"}))",
           "instant": true,
           "range": false,
           "legendFormat": "{{instance}}"
@@ -165,7 +173,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "noValue": "Alvo ausente",
+          "noValue": "Sem dados",
           "mappings": [
             {
               "type": "value",
@@ -177,6 +185,10 @@
                 "1": {
                   "text": "UP",
                   "color": "green"
+                },
+                "2": {
+                  "text": "Alvo ausente",
+                  "color": "gray"
                 }
               }
             }
@@ -210,11 +222,11 @@
         "type": "prometheus",
         "uid": "argos-prometheus"
       },
-      "description": "Resultado do scrape por instância. DNS sem réplicas aparece como alvo ausente.",
+      "description": "Resultado da última coleta de métricas por instância. Alvo ausente indica que o Prometheus ainda não tem uma instância para o job.",
       "targets": [
         {
           "refId": "A",
-          "expr": "up{job=\"rabbitmq\"}",
+          "expr": "up{job=\"rabbitmq\"} or (2 * absent(up{job=\"rabbitmq\"}))",
           "instant": true,
           "range": false,
           "legendFormat": "{{instance}}"
@@ -222,7 +234,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "noValue": "Alvo ausente",
+          "noValue": "Sem dados",
           "mappings": [
             {
               "type": "value",
@@ -234,6 +246,10 @@
                 "1": {
                   "text": "UP",
                   "color": "green"
+                },
+                "2": {
+                  "text": "Alvo ausente",
+                  "color": "gray"
                 }
               }
             }
@@ -315,7 +331,7 @@
         "w": 8,
         "h": 7
       },
-      "description": "Amostra ausente enquanto o status ainda não foi observado.",
+      "description": "Zero quando houve tráfego medido sem respostas 4xx/5xx. Sem dados quando a taxa total é zero ou a série de requisições não está disponível.",
       "datasource": {
         "type": "prometheus",
         "uid": "argos-prometheus"
@@ -323,7 +339,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(http_server_requests_seconds_count{job=\"api\",status=~\"[45]..\"}[$__rate_interval])) / (sum(rate(http_server_requests_seconds_count{job=\"api\"}[$__rate_interval])) > 0)",
+          "expr": "(sum(rate(http_server_requests_seconds_count{job=\"api\",status=~\"[45]..\"}[$__rate_interval])) or (0 * sum(rate(http_server_requests_seconds_count{job=\"api\"}[$__rate_interval])))) / (sum(rate(http_server_requests_seconds_count{job=\"api\"}[$__rate_interval])) > 0)",
           "legendFormat": "Respostas 4xx/5xx",
           "range": true,
           "instant": false
@@ -548,12 +564,53 @@
       }
     },
     {
+      "id": 28,
+      "type": "stat",
+      "title": "Requisições da API no período",
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 24,
+        "h": 4
+      },
+      "description": "Variação dos contadores HTTP no intervalo selecionado.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "argos-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(http_server_requests_seconds_count{job=\"api\"}[$__range]))",
+          "legendFormat": "",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Sem dados",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      }
+    },
+    {
       "id": 14,
       "type": "row",
       "title": "Evidências",
       "gridPos": {
         "x": 0,
-        "y": 27,
+        "y": 31,
         "w": 24,
         "h": 1
       },
@@ -562,17 +619,119 @@
     },
     {
       "id": 15,
-      "type": "text",
-      "title": "Métricas de processamento",
+      "type": "timeseries",
+      "title": "Requisições de Evidências por segundo",
       "gridPos": {
         "x": 0,
-        "y": 28,
-        "w": 24,
-        "h": 4
+        "y": 32,
+        "w": 8,
+        "h": 7
+      },
+      "description": "Taxa de requisições por classe HTTP. Inclui sondas de saúde e coleta.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "argos-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (status_class) (rate(argos_evidence_http_requests_total{job=\"evidence\"}[$__rate_interval]))",
+          "legendFormat": "{{status_class}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "noValue": "Sem dados"
+        },
+        "overrides": []
       },
       "options": {
-        "mode": "markdown",
-        "content": "A T22 entrega o endpoint /metrics. Os painéis de volume, falhas e duração dependem das séries reais dessa entrega."
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 25,
+      "type": "timeseries",
+      "title": "Recebimentos por estado",
+      "gridPos": {
+        "x": 8,
+        "y": 32,
+        "w": 8,
+        "h": 7
+      },
+      "description": "Revise estados uncertain e collision com o roteiro da T22.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "argos-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "argos_evidence_receipts{job=\"evidence\"}",
+          "legendFormat": "{{state}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Sem dados"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 26,
+      "type": "timeseries",
+      "title": "Notificações recuperadas por segundo",
+      "gridPos": {
+        "x": 16,
+        "y": 32,
+        "w": 8,
+        "h": 7
+      },
+      "description": "Taxa de notificações recuperadas pelo Serviço de Evidências.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "argos-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(argos_evidence_recovered_notifications_total{job=\"evidence\"}[$__rate_interval]))",
+          "legendFormat": "Recuperadas",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "noValue": "Sem dados"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
       }
     },
     {
@@ -581,7 +740,7 @@
       "title": "Relatórios",
       "gridPos": {
         "x": 0,
-        "y": 32,
+        "y": 39,
         "w": 24,
         "h": 1
       },
@@ -594,7 +753,7 @@
       "title": "Relatórios gerados no período",
       "gridPos": {
         "x": 0,
-        "y": 33,
+        "y": 40,
         "w": 8,
         "h": 7
       },
@@ -635,7 +794,7 @@
       "title": "Relatórios gerados por segundo",
       "gridPos": {
         "x": 8,
-        "y": 33,
+        "y": 40,
         "w": 8,
         "h": 7
       },
@@ -674,7 +833,7 @@
       "title": "Falhas de processamento por segundo",
       "gridPos": {
         "x": 16,
-        "y": 33,
+        "y": 40,
         "w": 8,
         "h": 7
       },
@@ -717,7 +876,7 @@
       "title": "RabbitMQ",
       "gridPos": {
         "x": 0,
-        "y": 40,
+        "y": 47,
         "w": 24,
         "h": 1
       },
@@ -730,7 +889,7 @@
       "title": "Profundidade total",
       "gridPos": {
         "x": 0,
-        "y": 41,
+        "y": 48,
         "w": 8,
         "h": 7
       },
@@ -769,7 +928,7 @@
       "title": "Mensagens prontas",
       "gridPos": {
         "x": 8,
-        "y": 41,
+        "y": 48,
         "w": 8,
         "h": 7
       },
@@ -808,7 +967,7 @@
       "title": "Mensagens não confirmadas",
       "gridPos": {
         "x": 16,
-        "y": 41,
+        "y": 48,
         "w": 8,
         "h": 7
       },
@@ -847,8 +1006,8 @@
       "title": "Mensagens nas DLQs",
       "gridPos": {
         "x": 0,
-        "y": 48,
-        "w": 24,
+        "y": 55,
+        "w": 12,
         "h": 7
       },
       "description": "",
@@ -873,6 +1032,45 @@
             "axisSoftMin": 0,
             "axisSoftMax": 1
           }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 27,
+      "type": "timeseries",
+      "title": "Consumidores por fila",
+      "gridPos": {
+        "x": 12,
+        "y": 55,
+        "w": 12,
+        "h": 7
+      },
+      "description": "Consumidores obtidos pelo plugin Prometheus do RabbitMQ.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "argos-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rabbitmq_detailed_queue_consumers{job=\"rabbitmq\"}",
+          "legendFormat": "{{vhost}} · {{queue}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Sem dados"
         },
         "overrides": []
       },

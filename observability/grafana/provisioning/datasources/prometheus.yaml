@@ -3,7 +3,7 @@ datasources:
   - name: Prometheus
     type: prometheus
     uid: argos-prometheus
-    url: http://prometheus:9090
+    url: $ARGOS_PROMETHEUS_URL
     access: proxy
     isDefault: true
     editable: false

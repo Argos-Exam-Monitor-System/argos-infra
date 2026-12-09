@@ -81,3 +81,86 @@ Cada conjunto está na branch `feature/observabilidade-prometheus-grafana`. A re
 - **Report — [Feature] Medir a finalização de Relatórios na T35-infra.** Registrar o primeiro `ready` autorizado, reaproveitar as distribuições, habilitar buckets e ECS. Validar reentrega, retomada e formato de mensagem com os testes existentes ampliados.
 - **Dashboard — [Feature] Registrar acessos da Dashboard em JSON.** Configurar status, rota normalizada e correlação no Nginx. Referenciar testes do build Docker e requisição com marcador sintético.
 - **Infra — [Feature] Provisionar a observabilidade da T35-infra.** Entregar Prometheus, Grafana, filas, logs, HTTPS interno de Report e CI. Anexar este registro e a matriz de critérios, com as dependências T22 e T27. Cada PR referencia argos-infra#15.
+
+## Revisão 1.2 · 09/12/2026
+
+Foram executados `git status`, `git branch --show-current`, `git remote -v`,
+`git fetch origin`, `git switch develop` e `git pull --ff-only origin develop` nos
+seis clones. Os HEADs já correspondiam a `origin/develop` após a atualização.
+
+| Repositório | Branch anterior | SHA de `develop` e `origin/develop` | Branch de trabalho |
+| --- | --- | --- | --- |
+| argos-infra | `develop` | `b4791e8c9bfe5e9671be920b08d80ce4e31619e9` | `fix/observabilidade-dev-prod` |
+| argos-backend | `develop` | `9286fe37e8c3aa2f838c44b51a08ada1335c0ec8` | Consulta e execução do JAR |
+| argos-dashboard | `develop` | `0fe8b727a332da5e7f7c6f169c4d92b6d20730ce` | Consulta e execução de Vite |
+| argos-client | `develop` | `5da8cfff68d2b540467358fc8fbc373d0a1f5612` | Consulta dos contratos |
+| argos-evidence | `develop` | `ccb8fa7df9034111866e526a6e65bff53a788431` | Consulta e execução do binário T22 |
+| argos-report | `develop` | `6a57a370582dc753041f670d780ecd50da11a9cc` | Consulta e execução do JAR T48 |
+
+A T35-infra e a chave da API constam nos merges #59 e #58. A T35-backend
+consta no #52. A T22 de Evidências consta no #8, com complemento AMQP no #10.
+O fluxo integrado usou a T23 e a T27 no backend. O domínio
+`argos.murlok.dev` consta na evidência NFR-01 anexada à issue da T34 e no
+[guia de deploy](../../docs/infra/deploy.md).
+
+### Ambiente habitual executado
+
+- `docker compose up -d --build` e `docker compose ps -a` no Linux com Docker
+  Engine 29.8.2 e Compose 5.5.1. Seis serviços `healthy`, incluindo Prometheus e
+  Grafana iniciados no comando padrão. Dois jobs encerrados com código 0.
+- Builds de API e Relatórios com `./mvnw -B -ntp -DskipTests package` e Evidências
+  com `cargo build --locked --bin argos-evidence`. Saúde/disponibilidade local
+  com HTTP 200 em 8080, 8081, 8082, 8083, 5173, 9090 e 3000.
+- Quatro jobs em `UP`. A API respondeu 403 sem chave ou com chave incorreta
+  e 200 com a chave local. O RabbitMQ informou 8 filas (4 DLQs) com labels
+  individuais, incluindo consumidores. Na amostra local, Grafana ocupou
+  107,4 MiB e Prometheus 31,31 MiB, com uso de CPU abaixo de 1% no instante.
+- Requisições equivalentes ao roteiro Insomnia foram executadas via Python
+  com contas fictícias, PKCE do Keycloak real, HMAC e o JPEG sintético do
+  repositório. O lote respondeu 202 inclusive no reenvio, o lote vazio voltou
+  400 e o upload retornou 201 e depois 200 na repetição. A solicitação pública
+  do relatório geral retornou 202 e o download do PDF retornou 200.
+- Diferenças observadas por uma execução sintética com linha de base:
+
+  | Série | Diferença |
+  | --- | --- |
+  | `argos_events_accepted_total` | +2 |
+  | `argos_alerts_generated_total` | +3 no fluxo completo, incluindo demais eventos da sessão |
+  | `argos_batches_rejected_total` | +1 |
+  | `argos_evidence_http_requests_total{status_class="2xx"}` | +3, incluindo a coleta entre os dois uploads |
+  | `argos_reports_generated_total{type="general"}` | +1 |
+  | `argos_reports_stored_total{type="general"}` | +1 |
+  | `argos_reports_pdf_size_bytes_count` e `argos_reports_generation_seconds_count` | Observações presentes no Prometheus |
+
+- Todas as 23 expressões do painel foram executadas pela API do datasource
+  do Grafana, com séries reais para cada uma na janela do teste. A pausa de
+  Evidências mostrou `up=0` e a retomada `up=1`. Após `docker compose restart
+  prometheus grafana`, 20 amostras de RabbitMQ anteriores ao reinício estavam
+  disponíveis e o painel voltou com o mesmo UID e 28 painéis/seções.
+
+### Configuração de produção executada localmente
+
+- Validação das duas configurações Prometheus com `promtool check config` e das
+  23 expressões com `promtool check rules`. Configuração Compose conferida com
+  os exemplos, sem portas de aplicação publicadas na composição oficial de produção.
+- `T35_TEST_DOMAIN=argos.murlok.dev bash tests/t35/check-provisioning.sh` exercitou
+  TLS local com certificado sintético, `nginx -t`, rota com barra final, login,
+  CSS, JavaScript, cookie seguro, upgrade WebSocket (101), datasource e
+  dashboard. Senha padrão recusada. A API do Grafana retornou 401
+  para requisições anônimas do dashboard e datasource. Os endpoints internos
+  testados pelo proxy retornaram 404. As 23 consultas passaram pelo
+  datasource e o Prometheus respondeu ao teste de alvo ausente.
+- Duas réplicas sintéticas de Relatórios foram descobertas com instâncias
+  distintas pelo DNS Docker. Ambas retornaram um zero numérico real.
+- ShellCheck dos scripts, actionlint de `infra-ci.yml` e `nginx -t` do proxy,
+  bootstrap e Dashboard passaram. A leitura de 11 fontes de logs locais
+  encontrou JSON em todas, sem correspondência com as chaves do `.env` nem com
+  o padrão de JWT pesquisado. O teste do proxy usou um marcador sintético no
+  header de autorização e na query string e verificou a ausência nos logs.
+- Validação do T38 com `bash carga/check.sh` aprovou 8 testes e o vetor do k6 em
+  1 iteração. T33 estática aprovou 8 checks e 19 testes de ferramentas com
+  `python3 tests/t33/check_config.py` e `python3 tests/t33/test_contract_tools.py`.
+  O smoke localhost da T33 registrou 2 resultados PASS.
+- A execução pelo aplicativo gráfico Insomnia, a implantação com o
+  certificado real, a verificação de capacidade do servidor e o CI remoto do
+  PR ficam para revisão. O ensaio não alterou o servidor publicado.
