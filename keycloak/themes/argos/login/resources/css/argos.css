@@ -1,0 +1,111 @@
+@font-face {
+  font-family: Outfit;
+  src: url('../fonts/outfit-latin.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 300 600;
+  font-display: swap;
+}
+
+:root {
+  --papiro: #f2e6c9;
+  --pergaminho: #e6d2a3;
+  --tinta: #3a2716;
+  --tinta-suave: #6e5438;
+  --ouro: #edc25a;
+}
+
+* { box-sizing: border-box; }
+html { min-height: 100%; background: var(--papiro); }
+body.argos-login {
+  margin: 0;
+  background: var(--papiro);
+  color: var(--tinta);
+  font: 1rem / 1.5 Outfit, system-ui, sans-serif;
+}
+.argos-login [hidden] { display: none !important; }
+.login-layout { display: flex; flex-wrap: wrap; min-height: 100vh; min-height: 100svh; }
+.login-intro, .login-panel { padding: clamp(32px, 6vw, 96px); }
+.login-intro {
+  display: flex;
+  flex: 1.2 1 480px;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 48px;
+  background: var(--tinta);
+  color: var(--papiro);
+}
+.login-brand { display: block; width: min(420px, 100%); height: auto; }
+.login-intro-copy { display: grid; gap: 16px; max-width: 520px; }
+.login-intro-copy p:first-child { font-size: clamp(2rem, 4vw, 3rem); font-weight: 500; line-height: 1.1; }
+.login-intro-copy p + p { color: var(--pergaminho); font-size: 18px; line-height: 1.6; }
+.login-caption { color: #c9b48e; font-size: 14px; }
+.argos-login p { margin: 0; }
+.login-panel { display: grid; flex: 1 1 400px; place-items: center; min-width: 0; }
+.login-content { display: grid; gap: 14px; width: min(100%, 380px); }
+.login-symbol { display: block; }
+.argos-login h1 { margin: 0; color: var(--tinta); font-size: 2rem; font-weight: 500; line-height: 1.25; }
+.login-subtitle { color: var(--tinta-suave); }
+.argos-login a { color: var(--tinta); text-decoration: underline; text-underline-offset: 4px; }
+.argos-login a:hover { color: #8b3e12; }
+.argos-login .login-action, .argos-login input[type='submit'] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 24px;
+  padding: 12px 24px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--tinta);
+  color: var(--papiro);
+  font: 500 17px / 1.5 Outfit, system-ui, sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+.argos-login .login-action:not(:disabled):hover, .argos-login input[type='submit']:hover { background: #58402a; color: var(--papiro); }
+.login-action:disabled { opacity: .65; cursor: not-allowed; }
+.argos-login .login-link { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+.login-alternative { display: block; width: fit-content; margin: 20px auto 0; text-align: center; }
+.login-helper { color: var(--tinta-suave); font-size: 14px; line-height: 1.6; }
+.login-action + .login-helper { margin-top: 10px; }
+.login-privacy { margin-top: 28px !important; }
+.login-field { display: grid; gap: 8px; margin-top: 20px; }
+.argos-login label { color: var(--tinta); font-size: 15px; font-weight: 500; }
+.argos-login input:not([type='submit'], [type='checkbox'], [type='radio'], [type='hidden']) {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid #ac956e;
+  border-radius: 8px;
+  background: #f7ebcb;
+  color: var(--tinta);
+  font: inherit;
+  box-shadow: none;
+}
+.argos-login input[aria-invalid='true'] { border-color: #a12d20; }
+.argos-login :focus-visible { outline: 3px solid #a45d12; outline-offset: 4px; }
+.login-options { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 16px; font-size: 14px; }
+.login-remember { display: flex; align-items: center; gap: 8px; }
+.login-remember input { margin: 0; accent-color: var(--tinta); }
+.argos-login .login-message { margin-block: 16px; padding: 12px 16px; border: 1px solid #ac956e; border-radius: 8px; background: var(--pergaminho); overflow-wrap: anywhere; }
+.argos-login .alert-error { color: #86291e; border-color: #b6533a; background: #f9e0ce; }
+.login-required, #kc-username { margin-top: 12px; font-size: 14px; }
+#kc-username { display: flex; flex-wrap: wrap; gap: 12px; }
+.argos-login #kc-info { margin: 20px 0 0; padding: 0; background: transparent; }
+.argos-login .form-group { margin-top: 20px; margin-bottom: 0; }
+.argos-login .control-label { margin-bottom: 8px; }
+.argos-login #kc-form-buttons { margin-top: 20px; }
+.argos-login #kc-content-wrapper { margin: 0; }
+.argos-login #kc-form-options { margin-top: 16px; padding: 0; }
+.argos-login .col-md-10, .argos-login .col-md-12 { width: 100%; padding: 0; }
+
+@media (max-width: 879px) {
+  .login-layout { display: block; }
+  .login-intro { gap: 24px; }
+  .login-brand { width: 200px; }
+  .login-intro-copy p:first-child { font-size: 2rem; }
+  .login-intro-copy p + p { font-size: 16px; }
+  .login-panel { padding-block: 40px; }
+}

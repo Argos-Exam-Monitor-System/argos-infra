@@ -1,0 +1,6 @@
+{"test": "theme-resources", "status": "PASS", "image": "quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3", "native_form": true, "unavailable_provider": true}
+{"test": "email-code-pkce", "status": "PASS", "clients": 2, "dashboard_lifespan": 300, "native_lifespan": 18000}
+{"test": "browser", "status": "PASS", "desktop": "1440x900", "mobile": "390x844", "keyboard": true, "invalid_password": true, "email_login": true, "no_js": true, "native_reset": true, "screenshots": "tests\\keycloak-theme\\screenshots\\26.8.2"}
+{"test": "production-institutional", "status": "PASS", "local_form": false, "required_redirect": true, "real_suap": "NOT_TESTED"}
+{"test": "suite", "status": "PASS"}
+{"test": "cleanup", "status": "PASS", "existing_containers_preserved": true, "persistent_volumes_used": false}

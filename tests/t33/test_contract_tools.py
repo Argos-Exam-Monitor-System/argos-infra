@@ -137,6 +137,33 @@ class ContractTools(unittest.TestCase):
             with self.assertRaises(PreflightError): local.request(method, path)
         self.assertEqual(len(transport.calls), 1)
 
+    def test_homologation_allows_only_exact_readonly_theme_bind(self):
+        env = Homologation(Path('/tmp'))
+        containers = {}
+        for service, target in (('keycloak', '/opt/keycloak/data'), ('postgres', '/var/lib/postgresql/data')):
+            containers[service] = {
+                'Config': {'Labels': {'com.docker.compose.project': env.project,
+                                     'com.docker.compose.service': service},
+                           'Image': 'quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3'},
+                'NetworkSettings': {'Networks': {env.project + '_default': {}}},
+                'HostConfig': {'Tmpfs': {target: ''}},
+                'Mounts': [{'Type': 'tmpfs', 'Destination': target}],
+            }
+        theme = {'Type': 'bind', 'Destination': '/opt/keycloak/themes/argos',
+                 'Source': str(ROOT / 'keycloak/themes/argos'), 'RW': False}
+        containers['keycloak']['Mounts'].append(theme)
+        with patch.object(env, 'compose', side_effect=lambda *args: args[-1]), patch.object(
+                env, 'docker', side_effect=lambda *args: json.dumps([containers[args[-1]]])):
+            self.assertEqual(set(env.owned_containers()), {'postgres', 'keycloak'})
+            for change in ({'RW': True}, {'Source': '/foreign/theme'},
+                           {'Destination': '/opt/keycloak/providers'}):
+                original = copy.deepcopy(theme)
+                theme.update(change)
+                with self.assertRaises(PreflightError):
+                    env.owned_containers()
+                theme.clear()
+                theme.update(original)
+
     def test_string_affiliation_contract_and_disjoint_enums_required(self):
         c = self.contract(); c['affiliationType'] = 'Array'
         with self.assertRaises(PreflightError): validate_contract(c)
