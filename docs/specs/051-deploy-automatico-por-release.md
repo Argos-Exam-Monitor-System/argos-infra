@@ -10,7 +10,7 @@
 | Identificador da tarefa | T56 |
 | Link da issue | https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/51 |
 | Tipo | Infraestrutura / CI |
-| Status | EM IMPLEMENTAÇÃO |
+| Status | EM TESTES |
 | Versão | 1.0.0 |
 | Responsável | @murlokfs |
 | Sprint | Sprint 9 · 06/12 |
@@ -109,8 +109,9 @@ jobs:
 | `deploy-remoto.sh` com pedidos válidos (`status`, `api v1.2.0`, `infra v1.0.0`) | CA-01 | chama o `deploy.sh` com os mesmos argumentos | PASS (local, `deploy.sh` simulado) |
 | `deploy-remoto.sh` com pedido vazio, `develop`, `v1.2`, `v01.2.0`, `v1.2.0-rc1`, argumento a mais, `; rm`, `$(id)`, maiúsculas, serviço desconhecido | CA-02 | recusa com código 2, sem chamar o `deploy.sh` | PASS (local) |
 | `shellcheck scripts/*.sh` | — | sem avisos | PASS (local) |
-| Release de teste num serviço, com aprovação | CA-01 | servidor na tag; conferência final OK | A EXECUTAR |
-| `ssh` com a chave do Actions pedindo shell | CA-02 | recusado | A EXECUTAR |
+| Release de teste num serviço, com aprovação | CA-01 | servidor na tag; conferência final OK | PASS (06/12, argos-dashboard `v0.0.0`, run #4: aprovação no `production`, `deploy.sh dashboard v0.0.0` em 21 s, `status` e conferência final OK) |
+| `ssh` com a chave do Actions pedindo shell | CA-02 | recusado | PASS (06/12, no servidor: `status` responde; `whoami` recusado com `serviço desconhecido`; sem comando, terminal negado e `pedido vazio`) |
+| `DEPLOY_KNOWN_HOSTS` sem a identidade do endereço em `DEPLOY_HOST` | CA-02 | SSH recusa a conexão, nada executa no servidor | PASS (06/12, runs #1 e #2: `Host key verification failed`; corrigido recadastrando os segredos) |
 | Tag fora da `main` | CA-03 | workflow falha antes do SSH | A EXECUTAR |
 | Republicar a release anterior | CA-05 | versão anterior no servidor | A EXECUTAR |
 
@@ -119,14 +120,17 @@ jobs:
 - [x] `scripts/deploy-remoto.sh` e testes locais
 - [x] Workflow reutilizável e deploy do infra
 - [x] `docs/infra/deploy.md` e decisão `0612-deploy-release`
-- [ ] Chave do Actions no servidor, segredos, variável e environments no GitHub
-- [ ] `deploy.yml` nos quatro repositórios dos serviços
-- [ ] Release de teste, rollback e prova da chave restrita
+- [x] Chave do Actions no servidor, segredos, variável e environments no GitHub
+- [x] `deploy.yml` nos quatro repositórios dos serviços (backend #50, dashboard #25, evidence #7, report #11; já na `main` da dashboard e do report)
+- [x] Release de teste e prova da chave restrita
+- [ ] Tag fora da `main` (CA-03) e rollback (CA-05)
 
 ## 11. Dependências e decisões pendentes
 
 | Item | Dependência/bloqueador | Estado e responsável |
 | --- | --- | --- |
-| Chave e segredos | Gerados pelo Murilo; a chave privada não passa por chat nem repositório | PENDENTE, Murilo |
+| Chave e segredos | Chave gerada no servidor em 06/12; a privada foi só para o segredo da organização e apagada do servidor com `shred` | FEITO, Murilo |
 | Primeira release real | T47 (#24) com `v1.0.0` | PENDENTE, Vitor |
-| Workflow reutilizável em `@main` | Só vale nos serviços depois que este PR chegar à `main` do argos-infra | PENDENTE |
+| Workflow reutilizável em `@main` | Chegou à `main` do argos-infra pelo PR #53 | FEITO |
+| `deploy.yml` na `main` do backend e do evidence | PR `develop → main` de cada um (naturalmente na T47) | PENDENTE |
+| Segredos colados com diferença invisível | PR #54 (hotfix): grava a chave do servidor sob `HostKeyAlias` e limpa espaços e `\r` dos segredos | EM REVISÃO |

@@ -1,0 +1,6 @@
+{
+  "test": "mapper-reproducible-build",
+  "status": "PASS",
+  "sha256": "81dc491cabe7dea19715a7e9cf61208422b96f79f8e7683f8f79d7c2d9676032",
+  "java_tests": 6
+}

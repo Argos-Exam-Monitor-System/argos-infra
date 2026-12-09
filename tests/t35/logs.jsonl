@@ -1,0 +1,12 @@
+{"service":"api","timestamp":"2026-12-07T19:52:01.281829425Z","severity":"INFO","message":"Tomcat started on port 8080 (http) with context path '/'"}
+{"service":"report","timestamp":"2026-12-07T19:50:26.731595349Z","severity":"INFO","message":"Tomcat started on port 8080 (http) with context path '/'"}
+{"service":"rabbitmq","timestamp":"2026-12-07 19:37:08.218135+00:00","severity":"info","message":"Server startup complete; 5 plugins started.\n * rabbitmq_prometheus\n * rabbitmq_federation\n * rabbitmq_management\n * rabbitmq_management_agent\n * rabbitmq_web_dispatch"}
+{"service":"minio","timestamp":"2026-12-07T19:36:58.923223326Z","severity":"INFO","message":"MinIO Object Storage Server"}
+{"service":"keycloak","timestamp":"2026-12-07T19:51:49.515674246Z","severity":"INFO","message":"Installed features: [agroal, cdi, hibernate-orm, jdbc-postgresql, keycloak, narayana-jta, opentelemetry, reactive-routes, rest, rest-jackson, smallrye-context-propagation, smallrye-health, vertx]"}
+{"service":"grafana","timestamp":"2026-12-07T19:53:08.988841215Z","severity":"info","message":"HTTP Server Listen"}
+{"service":"prometheus","timestamp":"2026-12-07T19:53:08.040632526Z","severity":"INFO","message":"Server is ready to receive web requests."}
+{"service":"nginx","timestamp":"2026-12-07T19:53:37+00:00","severity":"warn","message":"HTTP request"}
+{"service":"dashboard","timestamp":"2026-12-07T19:45:25+00:00","severity":"info","message":"HTTP request"}
+{"service":"rabbitmq-init","timestamp":"2026-12-07T19:50:15Z","severity":"info","message":"RabbitMQ topology and least-privilege service identities provisioned."}
+{"service":"minio-init","timestamp":"2026-12-07T19:50:18Z","severity":"info","message":"MinIO buckets, Object Lock, lifecycle rules, policies, and service identities provisioned."}
+{"service":"postgres","timestamp":"2026-12-07 19:37:01.925 UTC","severity":"LOG","message":"database system is ready to accept connections"}

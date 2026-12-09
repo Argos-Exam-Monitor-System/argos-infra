@@ -1,0 +1,3 @@
+{"test": "homologation-created", "project": "argos-t33-homolog-c0c21b1fb5e1", "real_suap_login": "NOT_EXECUTED", "production": "UNTOUCHED"}
+{"test": "homologation-ready", "status": "PASS", "issuer": "https://argos.murlok.dev/auth/realms/argos", "provider_enabled": false, "mode": "infra-only-no-suap", "admin_loopback": "http://127.0.0.1:32858/auth", "user_count": 0, "native_only": true, "remaining_gaps": ["email-fallback", "conditional-roles"]}
+{"test": "homologation-cleanup", "status": "PASS", "project": "argos-t33-homolog-c0c21b1fb5e1", "containers": 0, "networks": 0, "persistent_volumes": 0}

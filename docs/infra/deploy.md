@@ -140,8 +140,9 @@ Modelo da `0612-deploy-release` (T56, [SPEC-051](../specs/051-deploy-automatico-
 | `ARGOS_HMAC_SECRET` | Segredo de onde sai a chave HMAC de cada entrega ao cliente, em base64 com pelo menos 32 bytes (`014-P-01`). | `openssl rand -base64 32` |
 | `ARGOS_REPORT_DATA_API_KEY` | API key das rotas de dados da sessão (T51). | `openssl rand -hex 24` |
 | `ARGOS_REPORT_RESERVATION_API_KEY` | API key da reserva da geração de relatórios (T48), diferente da anterior. | `openssl rand -hex 24` |
+| `ARGOS_METRICS_API_KEY` | Chave do `/actuator/prometheus` da API (T35), enviada pelo coletor no header `X-API-Key`. A rota não passa pelo Nginx. | `openssl rand -hex 24` |
 
-As quatro vão para a API, e as duas API keys também para o Serviço de Relatórios (`0612-chaves-internas`). Sem a chave ou o segredo, ou com eles inválidos, a API não sobe e o `status` não a mostra saudável. Sem as API keys, ou com as duas iguais, as rotas internas respondem 503.
+As cinco vão para a API; as duas API keys de relatório também para o Serviço de Relatórios (`0612-chaves-internas`) e a de métricas também para o coletor da T35-infra. Sem a chave ou o segredo, ou com eles inválidos, a API não sobe e o `status` não a mostra saudável. Sem as API keys, ou com as duas iguais, as rotas internas respondem 503.
 
 **Servidor que já está no ar.** Antes do `bash scripts/deploy.sh infra <tag>` que traz estas variáveis, acrescente ao `.env` as que faltam. Cada linha só grava se a variável ainda não existir:
 
@@ -150,19 +151,20 @@ grep -q '^ARGOS_SIGNING_KEY=' .env || printf 'ARGOS_SIGNING_KEY=%s\n' "$(openssl
 grep -q '^ARGOS_HMAC_SECRET=' .env || printf 'ARGOS_HMAC_SECRET=%s\n' "$(openssl rand -base64 32)" >> .env
 grep -q '^ARGOS_REPORT_DATA_API_KEY=' .env || printf 'ARGOS_REPORT_DATA_API_KEY=%s\n' "$(openssl rand -hex 24)" >> .env
 grep -q '^ARGOS_REPORT_RESERVATION_API_KEY=' .env || printf 'ARGOS_REPORT_RESERVATION_API_KEY=%s\n' "$(openssl rand -hex 24)" >> .env
+grep -q '^ARGOS_METRICS_API_KEY=' .env || printf 'ARGOS_METRICS_API_KEY=%s\n' "$(openssl rand -hex 24)" >> .env
 ```
 
 Para conferir sem mostrar os valores, liste só os nomes:
 
 ```bash
-grep -oE '^ARGOS_(SIGNING_KEY|HMAC_SECRET|REPORT_DATA_API_KEY|REPORT_RESERVATION_API_KEY)=' .env
+grep -oE '^ARGOS_(SIGNING_KEY|HMAC_SECRET|REPORT_DATA_API_KEY|REPORT_RESERVATION_API_KEY|METRICS_API_KEY)=' .env
 ```
 
 **Trocar um segredo:**
 
 - `ARGOS_SIGNING_KEY`: os tokens da prova já entregues deixam de valer no Serviço de Evidências, porque o JWKS passa a ter só a chave nova. A blacklist é assinada de novo na entrega seguinte. Troque sem sessão em andamento.
 - `ARGOS_HMAC_SECRET`: a API deixa de conferir os eventos assinados com as chaves já entregues e grava `event_chain_broken`. Troque sem sessão em andamento.
-- API keys: troque no `.env` e recrie a API e o Serviço de Relatórios juntos, com `docker compose up -d api report`.
+- API keys: troque no `.env` e recrie a API e o Serviço de Relatórios juntos, com `docker compose up -d api report`. A de métricas: recrie a API e o coletor juntos.
 
 ## Ligar o Serviço de Evidências e o de Relatórios
 

@@ -12,8 +12,11 @@ python3 -m venv /tmp/argos-t55-venv
 ```
 
 Usar `/tmp/argos-t55-venv/bin/python` nos comandos seguintes nesse caso.
-Os comandos não precisam do `.env` habitual. A imagem do Keycloak permanece
-`quay.io/keycloak/keycloak:26.0.7`; PostgreSQL é `16.6-alpine`.
+Os comandos não precisam do `.env` habitual. A imagem padrão do teste é `quay.io/keycloak/keycloak:26.0.7`; PostgreSQL é
+`16.6-alpine`. Para regressão da versão de produção T33:
+`T55_KEYCLOAK_IMAGE=quay.io/keycloak/keycloak:26.8.2 python3 tests/t55/runtime.py`.
+Não exige build ou extensão. Isso não muda o ambiente habitual.
+Resultados/evidências anteriores permanecem em tests/t33.
 
 ## Verificações estáticas
 
@@ -84,18 +87,15 @@ Users com User Profile padrão descartou a matrícula não declarada no perfil.
 O contrato futuro de provisionamento/perfil da T33 deverá considerar isso;
 a T55 não altera o User Profile nem define federação.
 
-Ao terminar, os contêineres são parados e os volumes preservados, inclusive em
-falhas tratadas. A saída registra nomes dos projetos. Em interrupção externa,
-parar apenas os projetos gerados, preservando volumes:
-
-```bash
-# Substitua pelo nome exato impresso pelo executor.
-docker stop NOME_EXATO_DO_PROJETO-keycloak-1 NOME_EXATO_DO_PROJETO-postgres-1
-```
-
-Esperado: apenas os dois contêineres indicados parados. Nenhum comando deste
-roteiro remove volumes ou realms. Se uma etapa falhar, o resultado permanece FAIL;
-nova execução usa outros projetos, sem sobrescrever a evidência anterior.
+Ao terminar, inclusive em falhas tratadas, o executor salva logs sintéticos em
+arquivo privado temporário e executa `down` **somente nos projetos aleatórios que
+criou**, sem `-v`: remove contêineres e redes e preserva os volumes de evidência.
+SIGTERM/SIGINT entram na finalização. A saída registra projeto e caminho dos logs.
+Não usar limpeza global. Em SIGKILL/reinício do host, inspecionar pelo project name
+impresso e remover somente os contêineres/redes próprios após preservar evidências.
+A mudança de finalização pertence à T33; os resultados históricos da T55 não foram
+reescritos como novas execuções. Volumes antigos continuam dependendo de autorização
+específica para remoção.
 
 ## Mais de 30 minutos de inatividade — CT-099
 

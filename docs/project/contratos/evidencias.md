@@ -5,8 +5,9 @@ Fluxo do print entre o cliente, o Serviço de Evidências (argos-evidence), o Mi
 ## Captura
 
 - Um alerta do cliente gera uma captura (RF-36), com intervalo mínimo de 2 min entre capturas da mesma ocorrência contínua. Cada nova captura é um novo evento (RNF-26, `PT-PD-07`).
+- Nos alertas de processo, a captura sai quando uma janela do item está em foco. O alerta de abertura, o de encerramento e o de um item que nunca tem janela em foco ficam sem print (`CLI-007-P-11`).
 - Uma evidência por evento: imagem única com todos os monitores, em JPEG, com largura máxima de 1920 px e até 2 MB (RNF-28). Os computadores do laboratório têm um monitor só (`PT-PD-17`).
-- O evento de alerta leva `evidence_id` e `evidence_sha256`.
+- O evento de alerta que tem print leva `evidence_id` e `evidence_sha256`.
 
 ## Envio
 
@@ -23,7 +24,22 @@ Dois pontos (`PT-PD-04`):
 1. O Serviço de Evidências rejeita o arquivo que não bate com o `X-Argos-Sha256` do envio.
 2. A API compara o `sha256` gravado com o `evidence_sha256` do evento. Se for diferente, a evidência fica `inconsistent` e a API gera o evento do servidor `evidence_inconsistent`.
 
-O aviso que chega antes do evento é guardado e completado depois (EVD-014). Print cujo evento não chega vira alerta do servidor; prazo e `type` são definidos na T23 (`0312-Q2`).
+O aviso que chega antes do evento é guardado e completado depois (EVD-014). Após 10 min da primeira persistência do aviso pela API, um print cujo evento continua ausente gera o alerta de servidor `evidence_event_missing` quando a conexão de origem é comprovável. A rotina verifica a cada 30 s e conserva o alerta se houver reconciliação posterior (`0312-Q2`, `0812-T23-P01`).
+
+## Aviso de recebimento
+
+A T22 publica `evidence_id`, `storage_key`, `sha256`, `size_bytes`,
+`received_at` e `connection_id` em `api.evidencias.recebidas`.
+O `connection_id` vem da claim assinada do token da prova e da coluna já
+persistida no journal da T22, inclusive ao republicar um aviso pendente
+(`0812-T23-P02`). A API valida a conexão contra a sessão e a participação da
+chave e contra o evento original, se ele já existir.
+
+Os cinco campos anteriores continuam aceitos para reconciliar um aviso legado
+com o evento original inequívoco. A API pode acrescentar uma origem comprovada
+a um aviso existente com os mesmos cinco campos, preservando o primeiro
+recebimento e a origem já validada. A pendência sem origem verificável conserva
+o diagnóstico e pode ser conciliada se o evento chegar.
 
 ## Armazenamento
 

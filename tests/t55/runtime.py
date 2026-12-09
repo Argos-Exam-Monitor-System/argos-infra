@@ -17,7 +17,9 @@ import os
 from pathlib import Path
 import secrets
 import subprocess
+import signal
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -150,7 +152,8 @@ class Environment:
         self.password = secrets.token_urlsafe(24)
         self.env.update(T55_DB_PASSWORD=secrets.token_urlsafe(24), T55_ADMIN_PASSWORD=secrets.token_urlsafe(24),
                         T55_USER_PASSWORD=self.password, T55_REALM_FILE=str(source), T55_REALM_NAME=realm,
-                        ARGOS_DASHBOARD_ORIGIN=origin)
+                        ARGOS_DASHBOARD_ORIGIN=origin,
+                        T55_KEYCLOAK_IMAGE=os.environ.get('T55_KEYCLOAK_IMAGE', 'quay.io/keycloak/keycloak:26.0.7'))
         self.base = None
 
     def compose(self, *args):
@@ -185,14 +188,22 @@ class Environment:
         self.base = 'http://' + address
         self.wait()
         self.admin = Admin(self.base, 't55-admin', self.env['T55_ADMIN_PASSWORD'])
-        evidence('ambiente', project=self.project, realm=self.realm, keycloak='26.0.7', compose='PASS', url=self.base,
+        evidence('ambiente', project=self.project, realm=self.realm, keycloak=self.env['T55_KEYCLOAK_IMAGE'], compose='PASS', url=self.base,
                  realm_file=self.env['T55_REALM_FILE'])
 
     def api(self, method, path='', data=None):
         return self.admin.request(method, '/realms/' + self.realm + path, data)
 
     def clients(self):
-        return {c['clientId']: c for c in self.api('GET', '/clients') if c['clientId'].startswith('argos-')}
+        clients = {c['clientId']: c for c in self.api('GET', '/clients') if c['clientId'].startswith('argos-')}
+        # A Admin API 26.8.2 retorna associações de scopes em ordem variável.
+        # São conjuntos: comparar todos os valores/cardinalidade, sem depender
+        # da ordem de leitura. Nenhum campo de configuração é descartado.
+        for client in clients.values():
+            for field in ('defaultClientScopes', 'optionalClientScopes'):
+                if field in client:
+                    client[field] = sorted(client[field])
+        return clients
 
     def jwks(self):
         status, _, body = request(self.base + '/realms/' + self.realm + '/protocol/openid-connect/certs')
@@ -262,7 +273,14 @@ def migration(env):
     credentials_before = {u['id']: env.api('GET', '/users/' + u['id'] + '/credentials') for u in users_before}
     mappings_before = {u['id']: env.api('GET', '/users/' + u['id'] + '/role-mappings') for u in users_before}
     dry = update(env.admin, env.realm)
-    require(env.api('GET') == realm_before and env.clients() == clients_before, 'Dry-run alterou configuração')
+    realm_after_dry, clients_after_dry = env.api('GET'), env.clients()
+    if realm_after_dry != realm_before or clients_after_dry != clients_before:
+        fd, diagnostic = tempfile.mkstemp(prefix=env.project + '-dry-run-', suffix='.json')
+        with os.fdopen(fd, 'w') as output:
+            json.dump({'realm_before': realm_before, 'realm_after': realm_after_dry,
+                       'clients_before': clients_before, 'clients_after': clients_after_dry}, output, indent=2)
+        evidence('atualizacao-diagnostico', realm=env.realm, configuration_snapshot=diagnostic)
+    require(realm_after_dry == realm_before and clients_after_dry == clients_before, 'Dry-run alterou configuração')
     evidence('atualizacao-dry-run', **dry)
     # Prova bloqueio antes de qualquer escrita quando um override encurta a sessão.
     short = attrs | {'client.session.idle.timeout': '600'}
@@ -455,12 +473,28 @@ def main():
         idle(dev, args.idle_seconds)
         evidence('suite', status='PASS', integrated_CT098='BLOCKED', integrated_CT099='BLOCKED')
     finally:
+        cleanup_errors = []
         for env in environments:
-            env.compose('stop')
-            evidence('preservacao', project=env.project, containers='parados', volumes='preservados', network='isolada')
+            try:
+                # Evidências sintéticas antes de remover contêineres/rede próprios.
+                # Volumes continuam preservados, sem down -v ou limpeza global.
+                fd, logfile = tempfile.mkstemp(prefix=env.project + '-', suffix='.log')
+                try:
+                    with os.fdopen(fd, 'w') as output:
+                        output.write(env.compose('logs', '--no-color'))
+                finally:
+                    env.compose('down', '--timeout', '10')
+                evidence('preservacao', project=env.project, containers='removidos',
+                         volumes='preservados', network='removida', logs=logfile)
+            except Exception:
+                # Prosseguir com a limpeza dos demais projetos, mesmo se um falhar.
+                cleanup_errors.append(env.project)
+        if cleanup_errors:
+            raise RuntimeError('Falha na limpeza dos projetos próprios: ' + ', '.join(cleanup_errors))
 
 
 if __name__ == '__main__':
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     try:
         main()
     except (AssertionError, RuntimeError, urllib.error.URLError, KeyError, ValueError, InvalidSignature) as error:

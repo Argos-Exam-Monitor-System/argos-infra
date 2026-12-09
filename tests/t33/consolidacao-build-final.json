@@ -1,0 +1,10 @@
+{
+  "test": "mapper-reproducible-build",
+  "date": "2026-12-06",
+  "status": "PASS",
+  "mapper_version": "1.0.2",
+  "keycloak_version": "26.8.2",
+  "image": "argos-keycloak:26.8.2-t33.3",
+  "sha256": "4774bf7ed0005f7e242895804cc554bc1b6c46b1825056fc486ed52ce8b167f2",
+  "java_tests": 9
+}

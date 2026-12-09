@@ -1,0 +1,7 @@
+{"test": "compose-invalido", "status": "PASS", "exit": 1, "scope": "workflow real em cópia temporária"}
+{"test": "senha-obrigatoria-ausente", "status": "PASS", "exit": 1, "scope": "workflow real em cópia temporária"}
+{"test": "compose-prod-ausente", "status": "PASS", "exit": 1, "scope": "workflow real em cópia temporária"}
+{"test": "env-prod-link-quebrado", "status": "PASS", "exit": 1, "scope": "workflow real em cópia temporária"}
+{"test": "provider-json-invalido", "status": "PASS", "exit": 5, "scope": "workflow real em cópia temporária"}
+{"test": "provider-json-raiz-array", "status": "PASS", "exit": 1, "scope": "workflow real em cópia temporária"}
+{"test": "provider-json-ausente", "status": "PASS", "exit": 2, "scope": "workflow real em cópia temporária"}
