@@ -99,12 +99,20 @@ class Homologation:
                 raise PreflightError('Inicie os dois serviços do Compose exclusivo do ensaio.')
             info = json.loads(self.docker('inspect', container))[0]
             labels = info['Config'].get('Labels', {})
+            # Única montagem adicional admitida: assets/templates públicos do tema,
+            # somente leitura, no caminho exato do repositório. Dados seguem em tmpfs.
+            def allowed_mount(mount):
+                return mount['Type'] == 'tmpfs' or (
+                    service == 'keycloak' and mount['Type'] == 'bind'
+                    and mount['Destination'] == '/opt/keycloak/themes/argos'
+                    and mount['Source'] == str(ROOT / 'keycloak/themes/argos')
+                    and mount.get('RW') is False)
             if (labels.get('com.docker.compose.project') != self.project
                     or labels.get('com.docker.compose.service') != service
                     or set(info['NetworkSettings']['Networks']) != {self.project + '_default'}
                     or (target not in info.get('HostConfig', {}).get('Tmpfs', {})
                         and not any(m['Destination'] == target and m['Type'] == 'tmpfs' for m in info.get('Mounts', [])))
-                    or any(m['Type'] != 'tmpfs' for m in info.get('Mounts', []))):
+                    or any(not allowed_mount(m) for m in info.get('Mounts', []))):
                 raise PreflightError('Contêiner/rede/dados não pertencem ao ensaio descartável.')
             if service == 'keycloak' and info['Config']['Image'] != IMAGE:
                 raise PreflightError('O ensaio exige a imagem oficial 26.8.2 fixada por digest.')

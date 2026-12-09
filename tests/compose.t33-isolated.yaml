@@ -33,6 +33,7 @@ services:
       - "127.0.0.1::8080"
     volumes:
       - ../keycloak/realms/argos.json:/opt/keycloak/data/import/argos-realm.json:ro
+      - ../keycloak/themes/argos:/opt/keycloak/themes/argos:ro
     tmpfs:
       - /opt/keycloak/data:uid=1000,gid=0,mode=0770
   mock:

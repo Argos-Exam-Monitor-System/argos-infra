@@ -347,6 +347,8 @@ def expired_complement(env):
     # Realm separado, sem tocar os prazos dos dois realms definitivos.
     fixture = json.loads((ROOT / 'keycloak/realms/argos-dev.json').read_text())
     fixture['realm'] = 'argos-t55-expiration'
+    # Fixture exclusiva de validade; o tema ARGOS libera formulário só em argos-dev.
+    fixture['loginTheme'] = 'keycloak'
     fixture['users'] = [fixture['users'][3]]
     fixture['users'][0]['credentials'][0]['value'] = env.password
     fixture['clients'][1]['attributes']['access.token.lifespan'] = '3'
@@ -445,6 +447,9 @@ def main():
             login(dev.base, dev.realm, client_id, 'participante-1', dev.password, redirect, bad_verifier=True)
         evidence('regressao-PKCE-redirects', status='PASS')
         # Produção era vazia acima. Usuário sintético criado só neste projeto descartável.
+        # Exercitar validade de tokens por senha sintética não é login institucional.
+        # A UI de produção sem alternativa local é validada em tests/keycloak-theme.
+        prod.api('PUT', '', dict(loginTheme='keycloak'))
         synthetic = copy.deepcopy(json.loads((ROOT / 'keycloak/realms/argos-dev.json').read_text())['users'][3])
         synthetic['username'] = 't55-synthetic'
         synthetic['credentials'][0]['value'] = prod.password

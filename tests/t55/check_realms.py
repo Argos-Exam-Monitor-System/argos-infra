@@ -63,6 +63,13 @@ class Realms(unittest.TestCase):
         current.pop('ssoSessionIdleTimeout')
         current.pop('ssoSessionMaxLifespan')
         current['clients'][1]['attributes'].pop('access.token.lifespan')
+        # Personalização aprovada em 08/12; assertar os novos valores antes de
+        # comparar o restante da configuração ao baseline anterior à T55.
+        self.assertEqual(current.pop('loginTheme'), 'argos')
+        self.assertIs(current.pop('loginWithEmailAllowed'), True)
+        self.assertIs(current.pop('internationalizationEnabled'), True)
+        self.assertEqual(current.pop('supportedLocales'), ['pt-BR'])
+        self.assertEqual(current.pop('defaultLocale'), 'pt-BR')
         self.assertEqual(current, baseline)
         self.assertEqual(len(DEV['users']), 6)
 

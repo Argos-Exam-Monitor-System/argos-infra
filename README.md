@@ -199,6 +199,11 @@ Alterar a variável posteriormente não altera senhas já importadas. A importa�
 na inicialização ignora um realm existente: atualizações do JSON não são aplicadas
 automaticamente e não se deve apagar volumes existentes para forçar a importação.
 
+O login usa o tema **ARGOS**, com a identidade visual da dashboard. No desenvolvimento,
+**Logar com SUAP** abre o provedor quando disponível; **Entrar com email e senha**
+revela o formulário nativo. Para realms já existentes, selecione o tema `argos`
+no console após disponibilizar a montagem. [Configuração, limites de produção e testes](docs/infra/tema-login-keycloak.md).
+
 O endereço local é `http://localhost:8081` com a porta padrão. O client público
 `argos-dashboard` usa Authorization Code com PKCE S256; inicie a dashboard e abra
 `http://localhost:5173/login`, entre com uma conta da tabela e retorne a `/sessoes`.

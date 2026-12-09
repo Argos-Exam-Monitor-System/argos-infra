@@ -33,6 +33,7 @@ services:
       - "127.0.0.1::8080"
     volumes:
       - keycloak_data:/opt/keycloak/data
+      - ../keycloak/themes/argos:/opt/keycloak/themes/argos:ro
       - type: bind
         source: ${T55_REALM_FILE:?Use tests/t55/runtime.py}
         target: /opt/keycloak/data/import/${T55_REALM_NAME:?Use tests/t55/runtime.py}-realm.json

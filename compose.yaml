@@ -171,6 +171,7 @@ services:
       KC_LOG_CONSOLE_OUTPUT: json
     volumes:
       - keycloak_data:/opt/keycloak/data
+      - ./keycloak/themes/argos:/opt/keycloak/themes/argos:ro
     healthcheck:
       test:
         [
