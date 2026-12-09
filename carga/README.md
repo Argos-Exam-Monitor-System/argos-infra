@@ -44,14 +44,7 @@ docker compose up -d --build --wait
 docker compose ps -a
 ```
 
-Para coletar métricas das aplicações executadas diretamente no host Linux, use o complemento opcional de observabilidade. Ele liga o Prometheus e o Grafana do mesmo projeto e usa os volumes habituais.
-
-```bash
-docker compose -f compose.yaml -f compose.override.yaml -f compose.observability-host.yaml \
-  --profile observabilidade up -d --build --wait
-```
-
-Por padrão, o arquivo de scrape usa API `8080`, Evidências `8082`, Relatórios `8083` e RabbitMQ `15692`. Se alterar uma dessas portas, alinhe [a configuração de scrape](../observability/prometheus/prometheus.host.yml). A API e o Prometheus usam a mesma `ARGOS_METRICS_API_KEY` do `.env` local.
+Para métricas e interpretação dos alvos executados no host, consulte o [guia de observabilidade](../docs/infra/observability.md#desenvolvimento).
 
 ## Iniciar as aplicações
 
@@ -173,7 +166,7 @@ bash carga/check.sh
 bash carga/cleanup.sh
 ```
 
-A saída informa o identificador de cada execução. Abra o Grafana em `http://127.0.0.1:3000` e selecione o intervalo do ensaio. Para inspeção visual paralela, use `http://localhost:5173/sessoes` com o professor da sessão sintética e acesse **Sessão ao vivo**. As contas estão em `carga/.local/accounts.json`. Evite alterar filtros e sessão no navegador automatizado. O [roteiro T35 do Insomnia](../../argos-backend/docs/testing/020-insomnia.md) cobre a inspeção pontual de login, heartbeat, ingestão e métricas.
+A saída informa o identificador de cada execução. Abra o Grafana em `http://127.0.0.1:3000` e selecione o intervalo do ensaio. Para inspeção visual paralela, use `http://localhost:5173/sessoes` com o professor da sessão sintética e acesse **Sessão ao vivo**. As contas estão em `carga/.local/accounts.json`. Evite alterar filtros e sessão no navegador automatizado. O [roteiro T35 do Insomnia](https://github.com/Argos-Exam-Monitor-System/argos-backend/blob/5d99acd3c70a3e8510603ad75285d299cba0996d/docs/testing/020-insomnia.md) cobre a inspeção pontual de login, heartbeat, ingestão e métricas.
 
 O observador usa o SSE e o snapshot oficiais. Ele correlaciona o ID sintético inserido na descrição visível de cada evento com `received_at` da API ou, na ausência desse timestamp, com o envio registrado pelo k6. O timestamp visual vem da segunda animação de quadro após atualização do DOM. A medição inclui atraso de renderização e depende do relógio do host. A ausência de uma linha ou de relógios coerentes fica registrada. Para presença, a consulta do backend registra o último estado online e o primeiro offline, separados do instante em que a conexão aparece como desconectada no Dashboard. Durante os relatórios, o Chromium exercita os filtros da linha do tempo e mede a resposta visual.
 

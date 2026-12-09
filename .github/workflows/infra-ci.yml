@@ -141,7 +141,7 @@ jobs:
       - name: Validar observabilidade opcional de desenvolvimento
         run: |
           ARGOS_DEV_PASSWORD=ci-only-fake-password docker compose --env-file .env.example \
-            -f compose.yaml -f compose.override.yaml -f compose.observability-host.yaml \
+            -f compose.yaml -f compose.override.yaml \
             --profile observabilidade config --quiet
           docker run --rm --network none --entrypoint /bin/promtool \
             -v "${PWD}/observability/prometheus/prometheus.host.yml:/etc/prometheus/prometheus.yml:ro" \

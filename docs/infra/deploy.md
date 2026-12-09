@@ -1,198 +1,82 @@
-# Deploy em produção
+# Deploy e operação em produção
 
-Passo a passo do servidor do ARGOS. A organização está na decisão `INF-I8` de [docs/project/decisoes.md](../project/decisoes.md), e os requisitos na [SPEC-012](../specs/012-compose-producao-deploy.md).
+O procedimento segue `INF-I8` e a T34. O servidor precisa de Linux, Git, Docker Engine com Compose v2 ou posterior, Bash, `flock`, OpenSSL e acesso ao GitHub e aos registries das imagens-base. A decisão `INF-I1` registra pelo menos 4 GB de RAM, com preferência por 8 GB. Reserve capacidade em disco para builds, logs e volumes persistentes. [Decisões](../project/decisoes.md) · [SPEC-012](specs/012-compose-producao-deploy.md)
 
-## Como o servidor está organizado
+Em `/opt/argos/argos-infra`, mantenha o clone da versão aprovada, de propriedade do usuário `deploy`. Execute os comandos abaixo nesse diretório como `deploy`, com acesso ao Docker. O script exige `.env` com permissão `600` e usa uma trava em `/opt/argos/.deploy.lock`. O registro de mudanças fica em `/opt/argos/deploy.log`.
 
-```
-/opt/argos/
-├── argos-infra/   clone deste repositório, na versão do deploy (dono: deploy)
-│   └── .env       segredos, domínio e versões (chmod 600, fora do Git)
-├── deploy.log     registro de cada deploy
-└── .deploy.lock   trava para um deploy esperar o outro
-```
+## Primeira instalação
 
-- Só o `.env` é editado à mão; o resto vem do Git.
-- O código dos serviços não é clonado: o Compose constrói cada imagem direto da URL do Git, na versão do `.env` (`BACKEND_REF`, `DASHBOARD_REF`, `EVIDENCE_REF`, `REPORT_REF`).
-- Os dados ficam em volumes do Docker: banco, filas, objetos, Keycloak e certificados.
-- Só o Nginx publica portas (80 e 443). O firewall libera 22, 80 e 443.
-- Tudo é feito como o usuário `deploy`: `sudo -iu deploy`, depois `cd /opt/argos/argos-infra`.
-
-Os comandos abaixo usam `bash scripts/deploy.sh`, porque o arquivo foi criado pela web e ainda não tem o bit de execução.
-
-## Primeira subida
-
-Antes, é preciso ter:
-
-- o domínio apontando para o IP da máquina (registro A, T50);
-- os `Dockerfile`s integrados no `develop` (ou na tag) do argos-backend e do argos-dashboard;
-- o realm `argos` integrado (`keycloak/realms/argos.json`, T55).
-
-1. **Criar o `.env` a partir do exemplo e gerar as senhas no próprio servidor.** O comando troca cada valor `troque-...` por um segredo aleatório diferente, sem mostrá-lo na tela. Isso inclui as duas API keys das rotas internas:
+1. Aponte o DNS do domínio aprovado na T50 para o servidor. O registro da validação publicada da T34 usa `argos.murlok.dev`. [Evidência NFR-01 na issue #12](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/12) Garanta acesso público às portas 80 e 443 do Nginx para HTTP, HTTPS e o desafio ACME. Mantenha o acesso SSH administrativo conforme as regras do servidor.
+2. Use a versão aprovada do clone e crie o `.env`, preservando qualquer configuração preexistente.
 
    ```bash
-   cp .env.prod.example .env && chmod 600 .env
-   sed -i 's/=troque-.*/=GERAR/' .env
-   while grep -q '=GERAR$' .env; do sed -i "0,/=GERAR$/s//=$(openssl rand -hex 24)/" .env; done
+   cp -n .env.prod.example .env
+   chmod 600 .env
    ```
 
-2. **Gerar a chave de assinatura e o segredo HMAC da API**, também no servidor e sem mostrá-los. Os dois têm formato próprio, por isso não saem do comando anterior (veja [Segredos da API](#segredos-da-api)). A chave vai numa linha só, sem as quebras do PEM, e a API aceita assim:
+3. Preencha `ARGOS_DOMAIN` com o nome DNS, sem esquema nem caminho, e `LETSENCRYPT_EMAIL` com a caixa de contato da operação. Mantenha `COMPOSE_FILE=compose.yaml:compose.prod.yaml` e o nome do projeto estável. Defina `BACKEND_REF`, `DASHBOARD_REF`, `EVIDENCE_REF` e `REPORT_REF` com tags aprovadas ou SHAs completos. O Compose constrói as quatro imagens de aplicação no servidor diretamente do Git, conforme os perfis ativos.
+4. Substitua as credenciais fictícias de PostgreSQL, Keycloak, RabbitMQ e MinIO. Use valores próprios por identidade e preencha os [segredos da API](#segredos-da-api). Configure os [perfis de produção](#perfis-de-produção) de acordo com os serviços aprovados para a instalação.
+5. Valide e emita o certificado antes de subir a stack. No último comando, use a tag ou SHA aprovado da infraestrutura.
 
-   ```bash
-   sed -i '/=gerar-no-servidor$/d' .env
-   printf 'ARGOS_SIGNING_KEY=%s\n' "$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 | tr -d '\n')" >> .env
-   printf 'ARGOS_HMAC_SECRET=%s\n' "$(openssl rand -base64 32)" >> .env
-   ```
-
-3. **Editar o domínio e o e-mail** com `nano .env`: `ARGOS_DOMAIN` e `LETSENCRYPT_EMAIL`. Enquanto não houver tags, as versões ficam em `develop`.
-
-4. **Emitir o certificado.** Ao rodar, você aceita os termos do Let's Encrypt para o domínio:
-
-   ```bash
+   ```text
+   docker compose config --quiet
    bash scripts/deploy.sh certificado
+   bash scripts/deploy.sh infra <ref-aprovada>
    ```
 
-5. **Subir tudo.** Constrói a API e a dashboard e sobe banco, filas, MinIO, Keycloak, Nginx e certbot:
+O script usa o Nginx de bootstrap para responder ao desafio HTTP do Certbot via webroot. Depois da emissão, sobe Nginx e Certbot. O proxy redireciona HTTP para HTTPS, com exceção do desafio ACME. O job tenta renovar a cada 12 h e o Nginx recarrega a cada 6 h para ler o certificado renovado. Preserve os volumes `letsencrypt` e `certbot_www`.
 
-   ```bash
-   bash scripts/deploy.sh infra develop
-   ```
+## Perfis de produção
 
-6. **Conferir.** `bash scripts/deploy.sh status` mostra versões e contêineres. Pelo navegador ou por `curl`:
-   - `https://<domínio>/` abre a dashboard;
-   - `https://<domínio>/auth/realms/argos/.well-known/openid-configuration` responde o Keycloak;
-   - `https://<domínio>/api/v1/...` responde a API (401 sem token).
-
-## Atualizar um serviço
-
-```bash
-bash scripts/deploy.sh api v1.3.0
-```
-
-Serve para `api`, `dashboard`, `evidence` e `report`. O script troca a versão no `.env`, constrói a imagem e só então recria o contêiner; se o build falhar, a versão anterior volta para o `.env` e nada é reiniciado. Banco, filas, MinIO e Keycloak não são tocados.
-
-Mudanças do próprio infra (Compose, Nginx, Keycloak) entram por PR e sobem com `bash scripts/deploy.sh infra <tag do infra>`. Esse comando recusa rodar se houver arquivos editados à mão no servidor.
-
-## Voltar uma versão
-
-O mesmo comando com a versão anterior, que está em `/opt/argos/deploy.log`:
-
-```bash
-bash scripts/deploy.sh api v1.2.0
-```
-
-A migração do Flyway não é desfeita: se a versão nova da API mudou o banco, voltar pode exigir uma correção para frente.
-
-## Deploy automático por release
-
-Modelo da `0612-deploy-release` (T56, [SPEC-051](../specs/051-deploy-automatico-por-release.md)):
-
-1. O trabalho entra no `develop` por PR. Para publicar, abre-se o PR `develop → main` (correção urgente: `hotfix/x.y.z` a partir da `main`, com merge de volta no `develop`).
-2. Na `main`, publica-se a release `vX.Y.Z` (SemVer) no GitHub, com as notas geradas automaticamente.
-3. A release dispara o `deploy.yml` do repositório, que pede aprovação no environment `production` e então roda `deploy.sh <serviço> <tag>` no servidor pela chave do Actions.
-4. O workflow mostra o `status` e espera até 5 min que a dashboard, o `/auth` e a API respondam; se não responderem, falha e indica como voltar.
-
-| Repositório | Serviço |
+| Perfil | Comportamento da versão auditada |
 | --- | --- |
-| argos-backend | `api` |
-| argos-dashboard | `dashboard` |
-| argos-evidence | `evidence` |
-| argos-report | `report` |
-| argos-infra | `infra` |
+| `evidencias` | Inclui o Serviço de Evidências, destino da rota `/evidence` do proxy com limite de 3 MB. O Dockerfile define o caminho do journal, porém o Compose auditado carece de volume dedicado. A recriação do contêiner pode perder esse estado. |
+| `relatorios` | Inclui o Serviço de Relatórios com consumidor ligado e quantidade definida por `REPORT_REPLICAS`. Revise as pendências de limpeza do bucket temporário e recuperação de falhas antes de ativar. |
+| `observabilidade` | Inclui Prometheus e Grafana. Configure credenciais próprias do Grafana e a chave de métricas. Use o acesso administrativo do [guia de observabilidade](observability.md#produção). |
 
-**Voltar uma versão:** publique de novo a release anterior (Re-run do workflow dela) ou rode `bash scripts/deploy.sh <serviço> <tag anterior>` no servidor. A migration do Flyway não é desfeita.
-
-### Configuração (uma vez)
-
-1. **Chave do Actions**, gerada no seu computador, sem senha e só para isto:
-
-   ```bash
-   ssh-keygen -t ed25519 -N "" -C argos-deploy -f argos-deploy
-   ```
-
-2. **No servidor**, como `deploy`, acrescente a chave pública com o comando forçado (troque `AAAA...` pelo conteúdo de `argos-deploy.pub`):
-
-   ```bash
-   install -d -m 700 ~/.ssh
-   echo 'command="bash /opt/argos/argos-infra/scripts/deploy-remoto.sh",restrict ssh-ed25519 AAAA... argos-deploy' >> ~/.ssh/authorized_keys
-   chmod 600 ~/.ssh/authorized_keys
-   ```
-
-   Com `command=` e `restrict`, essa chave não abre shell, não faz túnel e não chega ao `sudo`: só executa o `deploy-remoto.sh`, que aceita `status` ou `<serviço> vX.Y.Z`.
-
-3. **Identidade do servidor**, para o `known_hosts`: rode `ssh-keyscan -t ed25519 <servidor>` no seu computador e confira a impressão digital com `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` no servidor antes de usar.
-
-4. **No GitHub**, na organização (Settings > Secrets and variables > Actions), com acesso aos cinco repositórios:
-   - segredos `DEPLOY_SSH_KEY` (conteúdo de `argos-deploy`), `DEPLOY_HOST` (endereço do servidor) e `DEPLOY_KNOWN_HOSTS` (saída do passo 3);
-   - variável `ARGOS_DOMAIN` (`argos.murlok.dev`).
-
-   Depois, apague `argos-deploy` do seu computador: a chave privada fica só no GitHub.
-
-5. **Em cada repositório** (Settings > Environments), crie o environment `production` com você como revisor obrigatório e só a `main` e as tags `v*` como origem permitida.
-
-6. **Teste:** `ssh -i argos-deploy deploy@<servidor> status` mostra o status; `ssh -i argos-deploy deploy@<servidor>` sem comando, ou com outro comando, é recusado.
+Configure os perfis aprovados em `COMPOSE_PROFILES`, separados por vírgula. O perfil `certificado` é de uso temporário do script. O realm `argos` de produção é importado sem as contas fictícias de desenvolvimento. A integração SUAP tem instalação e ativação administrativas separadas. [Procedimento T33](../../tests/t33/README.md) · [Operação do armazenamento temporário](operacao.md#finalização-e-limpeza-de-temporários-da-t48)
 
 ## Segredos da API
 
-| Variável | O que é | Como gerar |
-| --- | --- | --- |
-| `ARGOS_SIGNING_KEY` | Chave privada EC P-256, em PEM PKCS#8, que assina o token da prova e a blacklist. A chave pública sai no JWKS (`014-Q-11`). | `openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 \| tr -d '\n'` |
-| `ARGOS_HMAC_SECRET` | Segredo de onde sai a chave HMAC de cada entrega ao cliente, em base64 com pelo menos 32 bytes (`014-P-01`). | `openssl rand -base64 32` |
-| `ARGOS_REPORT_DATA_API_KEY` | API key das rotas de dados da sessão (T51). | `openssl rand -hex 24` |
-| `ARGOS_REPORT_RESERVATION_API_KEY` | API key da reserva da geração de relatórios (T48), diferente da anterior. | `openssl rand -hex 24` |
-| `ARGOS_METRICS_API_KEY` | Chave do `/actuator/prometheus` da API (T35), enviada pelo coletor no header `X-API-Key`. A rota não passa pelo Nginx. | `openssl rand -hex 24` |
+| Variável | Formato e uso |
+| --- | --- |
+| `ARGOS_SIGNING_KEY` | Chave privada EC P-256 em PEM PKCS#8, em uma linha. Assina o token da prova e a blacklist. Gere com `openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 \| tr -d '\n'`. |
+| `ARGOS_HMAC_SECRET` | Base64 com pelo menos 32 bytes, derivação HMAC por entrega. Gere com `openssl rand -base64 32`. |
+| `ARGOS_REPORT_DATA_API_KEY`, `ARGOS_REPORT_RESERVATION_API_KEY` | Valores distintos para dados e reserva. Gere cada valor com `openssl rand -hex 24`. O Compose fornece ambos ao Backend e a Relatórios. |
+| `ARGOS_METRICS_API_KEY` | Valor próprio para o scrape autenticado da API. Gere com `openssl rand -hex 24`. |
 
-As cinco vão para a API; as duas API keys de relatório também para o Serviço de Relatórios (`0612-chaves-internas`) e a de métricas também para o coletor da T35-infra. Sem a chave ou o segredo, ou com eles inválidos, a API não sobe e o `status` não a mostra saudável. Sem as API keys, ou com as duas iguais, as rotas internas respondem 503.
+Gere e grave os valores diretamente no arquivo protegido do servidor. Planeje rotação da assinatura ou do HMAC fora das sessões em andamento, pois tokens e chaves em uso dependem deles. Coordene as trocas de chaves internas entre os serviços envolvidos.
 
-**Servidor que já está no ar.** Antes do `bash scripts/deploy.sh infra <tag>` que traz estas variáveis, acrescente ao `.env` as que faltam. Cada linha só grava se a variável ainda não existir:
-
-```bash
-grep -q '^ARGOS_SIGNING_KEY=' .env || printf 'ARGOS_SIGNING_KEY=%s\n' "$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 | tr -d '\n')" >> .env
-grep -q '^ARGOS_HMAC_SECRET=' .env || printf 'ARGOS_HMAC_SECRET=%s\n' "$(openssl rand -base64 32)" >> .env
-grep -q '^ARGOS_REPORT_DATA_API_KEY=' .env || printf 'ARGOS_REPORT_DATA_API_KEY=%s\n' "$(openssl rand -hex 24)" >> .env
-grep -q '^ARGOS_REPORT_RESERVATION_API_KEY=' .env || printf 'ARGOS_REPORT_RESERVATION_API_KEY=%s\n' "$(openssl rand -hex 24)" >> .env
-grep -q '^ARGOS_METRICS_API_KEY=' .env || printf 'ARGOS_METRICS_API_KEY=%s\n' "$(openssl rand -hex 24)" >> .env
-```
-
-Para conferir sem mostrar os valores, liste só os nomes:
+## Saúde e logs
 
 ```bash
-grep -oE '^ARGOS_(SIGNING_KEY|HMAC_SECRET|REPORT_DATA_API_KEY|REPORT_RESERVATION_API_KEY|METRICS_API_KEY)=' .env
+bash scripts/deploy.sh status
+docker compose ps -a
+docker compose logs --tail=100 api nginx certbot
 ```
 
-**Trocar um segredo:**
+Confirme serviços esperados em execução, healthchecks saudáveis onde definidos e ambos os jobs de provisionamento com código 0. A saúde da API e de Relatórios é verificada na rede do contêiner. Na borda, substitua o domínio e valide o HTTP 301, o HTTPS da Dashboard, o emissor OIDC e a resposta 401 da API sem token. Esses checks reproduzem os alvos públicos do workflow de deploy.
 
-- `ARGOS_SIGNING_KEY`: os tokens da prova já entregues deixam de valer no Serviço de Evidências, porque o JWKS passa a ter só a chave nova. A blacklist é assinada de novo na entrega seguinte. Troque sem sessão em andamento.
-- `ARGOS_HMAC_SECRET`: a API deixa de conferir os eventos assinados com as chaves já entregues e grava `event_chain_broken`. Troque sem sessão em andamento.
-- API keys: troque no `.env` e recrie a API e o Serviço de Relatórios juntos, com `docker compose up -d api report`. A de métricas: recrie a API e o coletor juntos.
-
-## Ligar o Serviço de Evidências e o de Relatórios
-
-Os dois ficam desligados até terem código (T22 e T48). Quando estiverem prontos, no `.env`:
-
-```bash
-COMPOSE_PROFILES=evidencias,relatorios
+```text
+curl -sSI http://<domínio>/
+curl -fsS -o /dev/null https://<domínio>/
+curl -fsS https://<domínio>/auth/realms/argos/.well-known/openid-configuration
+curl -sS -o /dev/null -w '%{http_code}\n' https://<domínio>/api/v1/sessions
 ```
 
-Depois, `bash scripts/deploy.sh evidence <versão>` e `bash scripts/deploy.sh report <versão>`. O número de instâncias do Serviço de Relatórios fica em `REPORT_REPLICAS` (`INF-I7`).
+Valide também o login e os fluxos dos perfis ativos conforme o [Plano de Testes](../project/testes/plano-de-testes.md). O Nginx reserva a entrada pública às rotas previstas, impede acesso público direto a métricas e rotas internas da API e mantém SSE sem buffer. O console do Keycloak depende da autenticação administrativa. Consulte a [política de logs](observability.md#logs) para rotação e acesso.
 
-## Logs e espaço em disco
+## Atualizações e rollback
 
-```bash
-docker compose logs -f --tail=100 api
-docker system df
-```
+1. Registre refs ativas, saúde e janela de manutenção. Verifique compatibilidade das migrações e confirme com a operação o backup aplicável.
+2. Para atualizar um componente, execute `bash scripts/deploy.sh <api|dashboard|evidence|report> <ref-aprovada>`. O script troca a ref no `.env`, constrói a imagem e recria só o serviço solicitado. Se o build falhar, a ref anterior volta para o arquivo.
+3. Para atualizar a própria infraestrutura, execute `bash scripts/deploy.sh infra <ref-aprovada>` a partir de um clone limpo. O script atualiza o checkout e reconcilia a stack. Verifique saúde e logs após cada atualização.
+4. Para voltar, use o mesmo comando com a ref anterior registrada em `deploy.log`. Se houve migração Flyway ou mudança incompatível de estado, trate a reversão do banco separadamente com a equipe. Voltar a imagem não reverte a migração.
 
-Os logs dos contêineres são limitados pelo Docker (10 MB por arquivo, 3 arquivos). As imagens antigas ficam para o rollback; para liberar espaço, apague só imagens sem uso e o cache de build, nunca volumes:
+A T56 descreve a publicação por release semântica e aprovação no environment `production`. O workflow reutilizável encaminha a ordem por SSH restrito, consulta o status e verifica HTTPS. Para configurar uma instalação, use uma chave dedicada com comando forçado, verifique a impressão digital SSH do servidor e registre `DEPLOY_SSH_KEY`, `DEPLOY_HOST` e `DEPLOY_KNOWN_HOSTS` nos segredos autorizados. Configure `ARGOS_DOMAIN` e a aprovação do environment `production`. Confirme a presença do workflow no repositório e na ref da release antes de depender da automação. [SPEC-051](specs/051-deploy-automatico-por-release.md) · [Workflow](../../.github/workflows/deploy-servico.yml)
 
-```bash
-docker image prune -a --filter "until=168h"
-docker builder prune --keep-storage 5GB
-```
+## Backup e volumes
 
-## Segurança
+Preserve PostgreSQL, RabbitMQ, MinIO, Keycloak, Prometheus, Grafana e certificados ao operar o Compose. Use `docker compose stop` se precisar interromper a stack sem remover contêineres, ou `docker compose down` para preservar volumes nomeados durante a desmontagem. Mantenha o mesmo nome de projeto para reusar os volumes.
 
-- O `.env` tem `chmod 600` e pertence ao `deploy`. Os segredos são gerados no servidor e não passam por chat, issue ou repositório.
-- O root não entra por SSH; o acesso é pelo usuário `argos`, com `sudo`.
-- As rotas `/api/v1/internal/` respondem 404 no proxy; só o Serviço de Relatórios as usa, pela rede interna.
-- O console de administração do Keycloak fica em `https://<domínio>/auth/admin`. Restringir esse caminho fica para depois do primeiro deploy.
+O repositório registra backups administrativos específicos da [T33](../../tests/t33/README.md) e da [T55](../../tests/t55/README.md). A auditoria não encontrou um procedimento versionado completo de backup, periodicidade e restauração da instalação. Valide esses pontos com a operação antes de mudanças de estado.

@@ -553,9 +553,9 @@ Utilizar os estados PASS, FAIL, BLOCKED e A EXECUTAR.
 
 ## 17. Registro de implementação e validação
 
-- [Contrato de observabilidade, acesso, retenção e logs](../infra/observability.md)
-- [Roteiro único de homologação e Insomnia](../../tests/t35/README.md)
-- [Resultados por critério, evidências T42 e ordem de PRs](../../tests/t35/RESULTADOS.md)
+- [Contrato de observabilidade, acesso, retenção e logs](../observability.md)
+- [Roteiro único de homologação e Insomnia](../../../tests/t35/README.md)
+- [Resultados por critério, evidências T42 e ordem de PRs](../../../tests/t35/RESULTADOS.md)
 
 O ensaio local comprovou scrape de API, RabbitMQ e duas réplicas de Relatórios.
 Evidências depende da T22. O fluxo de Relatórios pela interface pública depende

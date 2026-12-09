@@ -90,7 +90,7 @@ query 'rabbitmq_detailed_queue_messages_unacked{queue="api.relatorios.gerar"}'
 
 ## Fluxo Insomnia
 
-Use o [roteiro da API T35](../../../argos-backend/docs/testing/020-insomnia.md) para obter os tokens PKCE, os bodies completos de sessão/participação e o helper de lotes. Nesta composição, `base_url=http://127.0.0.1:18080` e `issuer=http://localhost:18081/realms/argos-dev`. No Insomnia use OAuth 2.0 Authorization Code com PKCE SHA-256, `argos-dashboard` com redirect `http://localhost:5173/sessoes` ou `argos-client` com `http://127.0.0.1/`. A URL de autorização é `{{ issuer }}/protocol/openid-connect/auth` e a URL de token é `{{ issuer }}/protocol/openid-connect/token`. Escolha as contas locais fictícias de professor e participante. Configure as credenciais no ambiente privado do Insomnia.
+Use o [roteiro da API T35](https://github.com/Argos-Exam-Monitor-System/argos-backend/blob/5d99acd3c70a3e8510603ad75285d299cba0996d/docs/testing/020-insomnia.md) para obter os tokens PKCE, os bodies completos de sessão/participação e o helper de lotes. Nesta composição, `base_url=http://127.0.0.1:18080` e `issuer=http://localhost:18081/realms/argos-dev`. No Insomnia use OAuth 2.0 Authorization Code com PKCE SHA-256, `argos-dashboard` com redirect `http://localhost:5173/sessoes` ou `argos-client` com `http://127.0.0.1/`. A URL de autorização é `{{ issuer }}/protocol/openid-connect/auth` e a URL de token é `{{ issuer }}/protocol/openid-connect/token`. Escolha as contas locais fictícias de professor e participante. Configure as credenciais no ambiente privado do Insomnia.
 
 | Operação | Requisição na API | Auth, body e resultado |
 | --- | --- | --- |

@@ -153,12 +153,12 @@ Limitações e ajustes de verificação:
 - Associação à issue e revisão humana continuam pendentes; o nome provisório do
   arquivo não inventa identificador de issue.
 
-Evidências: [26.0.7](../../tests/keycloak-theme/evidencias-26.0.7.jsonl),
-[26.8.2](../../tests/keycloak-theme/evidencias-26.8.2.jsonl),
-[desktop](../../tests/keycloak-theme/screenshots/26.8.2/login-desktop.png),
-[formulário em celular](../../tests/keycloak-theme/screenshots/26.8.2/login-email-mobile.png).
+Evidências: [26.0.7](../../../tests/keycloak-theme/evidencias-26.0.7.jsonl),
+[26.8.2](../../../tests/keycloak-theme/evidencias-26.8.2.jsonl),
+[desktop](../../../tests/keycloak-theme/screenshots/26.8.2/login-desktop.png),
+[formulário em celular](../../../tests/keycloak-theme/screenshots/26.8.2/login-email-mobile.png).
 Procedimento de atualização e rollback em
-[tema de login](../infra/tema-login-keycloak.md).
+[tema de login](../tema-login-keycloak.md).
 
 ### Continuação local solicitada pelo usuário — 08/12/2026
 
@@ -183,8 +183,8 @@ anterior, que não havia alterado o ambiente habitual.
 
 ## 7. Referências
 
-- [AGENTS.md](../../AGENTS.md), protocolo obrigatório, itens 1 a 5.
+- [AGENTS.md](../../../AGENTS.md), protocolo obrigatório, itens 1 a 5.
 - [SPEC-014](014-federacao-keycloak-suap.md), RT-10 e CA-14.
-- [Registro de decisões](../project/decisoes.md), `0312-Q13`, `INF-I2`, `INF-I3` e `INF-I8`.
-- [Contrato de identidade](../project/contratos/identidade.md).
+- [Registro de decisões](../../project/decisoes.md), `0312-Q13`, `INF-I2`, `INF-I3` e `INF-I8`.
+- [Contrato de identidade](../../project/contratos/identidade.md).
 - [SPEC-006](006-realm-keycloak.md) e [SPEC-029](029-realms-validade-tokens-producao.md).

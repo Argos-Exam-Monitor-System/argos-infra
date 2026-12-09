@@ -1,12 +1,12 @@
 # Orientações permanentes — ARGOS Infra
 
-O ARGOS apoia o acompanhamento de avaliações presenciais, com análise humana dos alertas. Este repositório organiza a infraestrutura local dos componentes; o backend e os demais componentes ficam em repositórios próprios. A fonte de verdade de todo o projeto (escopo, requisitos, registro de decisões, contratos comuns, arquitetura, modelo de dados e testes) está em [docs/project](docs/project/README.md) e vale sobre qualquer outro documento, issue ou cópia no Drive. Documentos internos da infraestrutura: [serviços locais](docs/infra/servicos-locais.md), specs em [specs](docs/specs/README.md), template em [TEMPLATE](docs/specs/TEMPLATE.md) e ADRs em [adr](docs/adr/README.md).
+O ARGOS apoia o acompanhamento de avaliações presenciais, com análise humana dos alertas. Este repositório mantém a infraestrutura de desenvolvimento e produção. O [índice oficial](docs/project/README.md) reúne as fontes comuns do projeto. O [índice técnico](docs/infra/README.md) reúne os guias, as [SPECs](docs/infra/specs/README.md), o [template](docs/infra/specs/TEMPLATE.md) e as [ADRs](docs/infra/adr/README.md).
 
-Hoje há Compose com PostgreSQL, RabbitMQ, `rabbitmq-init`, MinIO, `minio-init` e Keycloak, organizado conforme a decisão `INF-I8`: `compose.yaml` é a base comum, sem portas; `compose.override.yaml` é o desenvolvimento local, carregado automaticamente pelo `docker compose`; `compose.prod.yaml` é a produção, com `.env.prod.example`, `nginx/` e `scripts/deploy.sh` (issue #12, [deploy](docs/infra/deploy.md)). Ao combinar arquivos com `-f`, inclua `compose.yaml` e `compose.override.yaml`. `postgres/` inicializa o banco do Keycloak; `rabbitmq/` e `minio/` constroem os jobs de provisionamento; `keycloak/realms/` guarda os realms; `.env.example` documenta variáveis. O README descreve uso local. Não suponha que outros componentes planejados estejam provisionados.
+Conforme `INF-I8`, `compose.yaml` é a base sem portas publicadas, `compose.override.yaml` é carregado automaticamente no desenvolvimento e `compose.prod.yaml` compõe a produção. Consulte os guias de [desenvolvimento](docs/infra/servicos-locais.md), [deploy](docs/infra/deploy.md) e [observabilidade](docs/infra/observability.md) para os serviços de cada ambiente.
 
 ## Protocolo obrigatório
 
-1. Leia este arquivo; identifique a issue e sua spec `docs/specs/NNN-descricao-curta.md` e leia-a integralmente.
+1. Leia este arquivo; identifique a issue e sua spec `docs/infra/specs/NNN-descricao-curta.md` e leia-a integralmente.
 2. Confirme aprovação explícita da spec antes de implementar. Se ausente, não aprovada ou bloqueada, não implemente; registre a pendência para a equipe.
 3. Consulte `docs/project`, em especial o [registro de decisões](docs/project/decisoes.md) e os [contratos comuns](docs/project/contratos/README.md), além das dependências; analise infraestrutura, serviços e arquivos afetados.
 4. Elabore plano técnico, implemente apenas o escopo autorizado, execute verificações aplicáveis e registre comandos, resultados, evidências e limitações.
@@ -33,7 +33,7 @@ docker compose down                 # remove contêineres e rede; preserva volum
 sh -n postgres/init-keycloak-db.sh  # sintaxe do script
 ```
 
-O README documenta verificações adicionais e o procedimento para banco já existente. O workflow `Infra CI` valida a base, os Compose de desenvolvimento e de produção e os JSON em todo PR (job `validate-infrastructure`, check obrigatório); a T33 testa o broker OAuth2 nativo e a regressão T55 na imagem oficial 26.8.2, sem extensão Java ou build próprio (`tests/t33/`). Usa somente dados sintéticos em projetos isolados e registra as limitações em `tests/t33/REVISAO-NATIVA.md`. `docker compose config --quiet` pode validar com `--env-file .env.example` sem imprimir valores.
+O [guia de desenvolvimento](docs/infra/servicos-locais.md) documenta verificações adicionais e o procedimento para banco já existente. O workflow `Infra CI` valida a base, os Compose de desenvolvimento e de produção e os JSON em todo PR (job `validate-infrastructure`, check obrigatório); a T33 testa o broker OAuth2 nativo e a regressão T55 na imagem oficial 26.8.2, sem extensão Java ou build próprio (`tests/t33/`). Usa somente dados sintéticos em projetos isolados e registra as limitações em `tests/t33/REVISAO-NATIVA.md`. `docker compose config --quiet` pode validar com `--env-file .env.example` sem imprimir valores.
 
 ## Git e revisão
 

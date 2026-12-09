@@ -1,11 +1,11 @@
 # Observabilidade do ARGOS
 
-O perfil `observabilidade` acrescenta Prometheus e Grafana ao Compose. Os serviços monitorados têm ciclo de vida independente dos coletores. A imagem oficial do Prometheus é `prom/prometheus:v3.5.5`. A do Grafana é `grafana/grafana:12.4.16`. As duas publicam imagens Linux AMD64 e ARM64.
+No `develop` auditado, o perfil `observabilidade` acrescenta Prometheus e Grafana ao Compose. Os serviços monitorados têm ciclo de vida independente dos coletores. A imagem oficial do Prometheus é `prom/prometheus:v3.5.5`. A do Grafana é `grafana/grafana:12.4.16`. As duas publicam imagens Linux AMD64 e ARM64.
 
 | Job | Endpoint interno | Acesso e descoberta |
 | --- | --- | --- |
 | `api` | `api:8080/actuator/prometheus` | GET autenticado com `X-API-Key`. O Prometheus lê o segredo do arquivo montado pelo Compose a partir de `ARGOS_METRICS_API_KEY`. A API usa a mesma variável e continua independente do Keycloak para o scrape. |
-| `evidence` | `evidence:8082/metrics` | HTTP interno previsto pela T22. A base disponível ainda não implementa o serviço. Autenticação e séries dependem da T22. |
+| `evidence` | `evidence:8082/metrics` | HTTP na rede Docker. A T22 implementa métricas de requisições por classe de status e duração agregada. O scrape não exige o token usado para o upload. |
 | `reports` | Porta 8080 de cada IP A do DNS `report`, caminho `/actuator/prometheus` | HTTP pela rede interna. `REPORT_REPLICAS` define o número de instâncias. O listener de gestão usa a porta do processo, sem porta publicada no host. |
 | `rabbitmq` | `rabbitmq:15692/metrics/detailed?family=queue_coarse_metrics&vhost=%2F` | Plugin nativo na rede interna. A imagem 3.13.7 já inclui os plugins de gestão e Prometheus, explicitados em `rabbitmq/enabled_plugins`. |
 
@@ -26,13 +26,33 @@ A autorização `ready` confirma a finalização do artefato na T48. O estado p�
 
 Os buckets iniciais de duração são 0,1, 0,25, 0,5, 1, 2, 5, 10, 30 e 60 segundos. Os de tamanho são 32 KiB, 128 KiB, 512 KiB, 2 MiB, 8 MiB e 32 MiB. Ambas as famílias incluem `+Inf`.
 
-## Acesso e persistência
+## Desenvolvimento
 
-- Coleta a cada 15 s e timeout de 5 s. Retenção do Prometheus limitada ao primeiro teto atingido entre 7 dias e 2 GB. Reservar espaço adicional para WAL e compactação.
-- Volumes `prometheus_data` e `grafana_data`. O Grafana usa SQLite com WAL, provisiona o datasource `argos-prometheus` com URL `http://prometheus:9090`, e o dashboard `argos-overview`, com atualização a cada 15 s. A autenticação anônima e o cadastro de usuários estão desabilitados.
-- Desenvolvimento publica Prometheus e Grafana apenas em `127.0.0.1`, portas padrão 9090 e 3000. A homologação isolada usa 19090 e 13000. Produção mantém os dois sem portas publicadas e Grafana em rede interna separada. Para acesso administrativo autorizado por SSH, obtenha o IP atual do contêiner no servidor e use `ssh -N -L 127.0.0.1:13000:<IP_GRAFANA>:3000 <usuario>@<servidor>`. O IP pode mudar ao recriar o contêiner. Aplique o mesmo procedimento à rede de Prometheus quando precisar de acesso administrativo a ele.
-- No servidor, acrescente `observabilidade` a `COMPOSE_PROFILES` e configure `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD` e a chave de métricas no `.env` protegido. Use credenciais próprias e gerencie a rotação de senha de uma instalação existente pelo Grafana. A variável só define a senha inicial em um volume novo.
-- Quando o perfil `relatorios` é usado em produção, o Nginx recebe `https://${ARGOS_DOMAIN}:8443` por uma rede Docker interna com alias para o domínio e usa o certificado da T34 (`0812-reserva-https`). Só as rotas `/api/v1/internal/` passam por esse listener. As mesmas rotas continuam bloqueadas na entrada pública. A homologação usa o mesmo template Nginx com certificado e truststore sintéticos.
+Preencha `ARGOS_METRICS_API_KEY`, `GRAFANA_ADMIN_USER` e `GRAFANA_ADMIN_PASSWORD` no `.env` e inicie os serviços.
+
+```bash
+docker compose --profile observabilidade up -d
+curl -fsS http://127.0.0.1:9090/-/ready
+curl -fsS http://127.0.0.1:3000/api/health
+```
+
+O override publica Prometheus e Grafana em loopback. Ajuste as URLs se personalizar as portas. O arquivo montado por padrão contém alvos DNS Docker. No ambiente habitual, o RabbitMQ resolve na rede Docker e as aplicações executadas no host ficam fora dessa descoberta. O [arquivo para alvos no host](../../observability/prometheus/prometheus.host.yml) está versionado, porém o Compose atual não o monta. A correção de descoberta e a inicialização automática fazem parte do [PR #71](https://github.com/Argos-Exam-Monitor-System/argos-infra/pull/71).
+
+## Produção
+
+Acrescente `observabilidade` a `COMPOSE_PROFILES` e configure a chave de métricas e as credenciais próprias do Grafana no `.env` protegido. A senha via Compose inicializa um volume novo. Em instalação existente, gerencie a rotação pelo Grafana.
+
+O Nginx atual não roteia `/grafana/`. Use túnel SSH autorizado para o endereço interno do contêiner Grafana, que pode mudar quando o Compose o recria.
+
+```text
+ssh -N -L 127.0.0.1:13000:<endereço-interno-do-grafana>:3000 <operador>@<servidor>
+```
+
+Abra `http://127.0.0.1:13000` e autentique-se com a conta do Grafana. A autenticação anônima e o cadastro estão desabilitados. O Prometheus permanece interno. O listener Nginx interno na porta 8443 serve as rotas de dados e reserva para Relatórios via HTTPS, conforme `0812-reserva-https`.
+
+## Persistência e retenção
+
+A coleta ocorre a cada 15 s, com timeout de 5 s. O Prometheus mantém a série até o primeiro limite atingido entre 7 dias e 2 GB. O volume precisa de espaço adicional para WAL e compactação. Os volumes são `prometheus_data` e `grafana_data`. O Grafana usa SQLite com WAL e provisiona o dashboard `argos-overview` e o datasource `argos-prometheus`.
 
 ## Logs
 
@@ -46,10 +66,10 @@ Os buckets iniciais de duração são 0,1, 0,25, 0,5, 1, 2, 5, 10, 30 e 60 segun
 | Grafana, Prometheus | JSON de console nativo. Mensagens do entrypoint anteriores à aplicação podem ser texto. |
 | Proxy, bootstrap e Nginx do Dashboard | Acesso JSON com rota normalizada, sem IP, query string ou headers. O log nativo de erros (nível `error`, que inclui falhas de upstream) e a inicialização do Nginx são textuais. Status 4xx e 5xx ficam visíveis nos eventos de acesso. |
 | `rabbitmq-init`, `minio-init`, `certbot` | Eventos do script em JSON. Saída nativa do `mc`, `curl` e Certbot pode ser textual. O arquivo de log próprio do Certbot usa a rotação nativa. |
-| Evidências | O serviço depende da T22 para o formato e a validação de logs. |
+| Evidências | JSON do aplicativo, com status, código de erro e duração para requisições. Diagnósticos de recuperação podem incluir identificador da evidência. |
 
 O driver `local` do Docker limita stdout/stderr a três arquivos de 10 MB por contêiner. O coletor PostgreSQL e os arquivos do Certbot têm rotação própria. Validar o JSON emitido pelo componente e sanitizar as evidências antes de compartilhar.
 
 - [Roteiro de homologação e Insomnia](../../tests/t35/README.md)
 - [Resultados e evidências para a T42](../../tests/t35/RESULTADOS.md)
-- [SPEC-015](../specs/015-observabilidade-prometheus-grafana.md)
+- [SPEC-015](specs/015-observabilidade-prometheus-grafana.md)

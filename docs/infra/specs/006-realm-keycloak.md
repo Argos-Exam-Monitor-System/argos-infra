@@ -679,7 +679,7 @@ registro para T42 e complementar os casos bloqueados antes do relatório final.
 
 ### Arquivos modificados
 
-`compose.yaml`, `.env.example`, `README.md`, `docs/specs/README.md`, esta spec;
+`compose.yaml`, `.env.example`, `README.md`, `docs/infra/specs/README.md`, esta spec;
 criado `keycloak/realm-argos.json`. A aprovação existente na spec foi preservada.
 
 ### Defeitos encontrados
@@ -739,7 +739,7 @@ SSO Idle/Max 18000/36000 s, preserva o padrão da dashboard e adiciona o realm
 passa a validar os dois JSONs. Contratos e decisões unificados estão disponíveis
 em `docs/project`; o nome técnico `matricula`/String no access token é preservado
 da T02, pois o contrato de identidade não detalha sua representação técnica.
-Roteiro e resultados atuais em [tests/t55](../../tests/t55/README.md), incluindo
+Roteiro e resultados atuais em [tests/t55](../../../tests/t55/README.md), incluindo
 as limitações para CT-098, CT-099, T42, T50 e o Compose definitivo da T34.
 Os resultados históricos desta SPEC-006 não são reclassificados retroativamente.
 
