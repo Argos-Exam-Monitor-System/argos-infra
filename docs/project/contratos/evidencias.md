@@ -9,6 +9,7 @@ Fluxo do print entre o cliente, o Serviço de Evidências (argos-evidence), o Mi
 - No alerta de endereço do navegador vale a mesma regra, com a janela daquele endereço em foco. Os alertas de depurador, relógio, extensão e monitor adicional pedem a captura no próprio evento, uma vez. O bloqueio da sessão do Windows fica sem print (`CLI-009-P-02`, `CLI-009-P-04`).
 - Uma evidência por evento: imagem única com todos os monitores, em JPEG, com largura máxima de 1920 px e até 2 MB (RNF-28). Os computadores do laboratório têm um monitor só (`PT-PD-17`).
 - O evento de alerta que tem print leva `evidence_id` e `evidence_sha256`.
+- Vários alertas na mesma varredura dividem uma captura só, cada um com o seu `evidence_id` (`CLI-013-P-08`). O JPEG começa com qualidade 80% e desce até 40% para caber nos 2 MB; se não couber, o alerta segue sem print.
 
 ## Envio
 
@@ -16,7 +17,18 @@ Fluxo do print entre o cliente, o Serviço de Evidências (argos-evidence), o Mi
 - Autorização: token da prova da conexão (JWT ES256), válido até 10 min depois do fim da sessão, só para evidências pendentes (`PT-PD-02`, `API-Q-07`).
 - O hash do arquivo vai no header `X-Argos-Sha256` (`0312-Q1`).
 - O Serviço de Evidências limita os envios por minuto de cada conexão (`0312-Q2`); o valor é definido na T22.
-- Em produção o serviço responde em `/evidence`, e o proxy aceita corpo de pelo menos 3 MB (`INF-I2`, `INF-I3`).
+- Em produção o serviço responde em `/evidence`, e o proxy aceita corpo de pelo menos 3 MB (`INF-I2`, `INF-I3`). O cliente usa `/evidence/` na mesma origem da API (`CLI-013-P-06`).
+- O print sai só depois de a API aceitar o evento (`202`) (`CLI-013-P-07`).
+- Respostas do serviço ao cliente (`CLI-013-P-03`, `CLI-013-P-04`, `CLI-013-P-10`):
+
+| Resposta | O cliente |
+| --- | --- |
+| `201`, ou `200` no reenvio do mesmo print | Apaga a imagem da fila |
+| `401` | Espera o token do próximo heartbeat |
+| `400`, `403`, `409`, `413`, `415`, `422` | Recusa definitiva: apaga a imagem e, com o monitoramento autorizado, gera `client_tampering_detected` com `reason` `evidence_refused` |
+| `429`, `503`, outro `5xx` ou sem rede | Tenta de novo com espera crescente, respeitando `Retry-After` |
+
+- Quando o token da prova vence (horário-limite + 10 min, `014-Q-08`), o cliente apaga as imagens que não saíram e a API as marca `not_received`.
 
 ## Verificação do hash
 

@@ -35,7 +35,7 @@ Consulte a [arquitetura C4](docs/project/arquitetura/README.md) para os limites 
 
 ## Desenvolvimento
 
-Use Git, Docker Engine e Docker Compose v2 ou posterior. Reserve as portas locais listadas abaixo.
+Use Git, Docker Engine e Docker Compose 2.24.4 ou posterior. Em Docker Desktop 4.34+, habilite a [rede do host](https://docs.docker.com/engine/network/drivers/host/#docker-desktop) para os coletores e confira o acesso por loopback. Reserve as portas locais listadas abaixo.
 
 ```bash
 git clone https://github.com/Argos-Exam-Monitor-System/argos-infra.git
@@ -44,7 +44,7 @@ git switch develop
 cp -n .env.example .env
 ```
 
-Preencha `ARGOS_DEV_PASSWORD` e substitua as credenciais e chaves de exemplo no `.env`. O Compose combina a base compartilhada com o override local, que publica as portas da infraestrutura apenas em loopback. Execute na raiz do clone.
+Preencha `ARGOS_DEV_PASSWORD`, `ARGOS_METRICS_API_KEY` e as credenciais do Grafana (`GRAFANA_ADMIN_USER` e `GRAFANA_ADMIN_PASSWORD`) no `.env`. Substitua as demais credenciais e chaves de exemplo. O Compose combina a base compartilhada com o override local, que publica as portas da infraestrutura apenas em loopback. Execute na raiz do clone.
 
 ```bash
 docker compose config --quiet
@@ -55,13 +55,15 @@ docker compose ps -a
 | Execução | Serviço | Endereço padrão | Finalidade e acesso |
 | --- | --- | --- | --- |
 | Compose | PostgreSQL | `127.0.0.1:5432` | Banco da aplicação. Credenciais `POSTGRES_*` |
-| Compose | RabbitMQ | `127.0.0.1:5672`, console em `http://127.0.0.1:15672` | Filas AMQP. Credenciais por serviço e administração separada |
+| Compose | RabbitMQ | `127.0.0.1:5672`, console em `http://127.0.0.1:15672`, métricas em `127.0.0.1:15692` | Filas AMQP. Credenciais por serviço e administração separada |
 | Compose | MinIO | `http://127.0.0.1:9000`, console em `http://127.0.0.1:9001` | Objetos privados. Identidades S3 por serviço e administração separada |
 | Compose | Keycloak | `http://localhost:8081` | Autenticação. Realm `argos-dev` e contas fictícias para testes |
-| Compose, profile `observabilidade` | Prometheus e Grafana | `http://127.0.0.1:9090` e `http://127.0.0.1:3000` | Métricas em loopback. Grafana com credencial própria |
+| Compose | Prometheus e Grafana | `http://127.0.0.1:9090` e `http://127.0.0.1:3000` | Métricas em loopback. Grafana com credencial própria |
 | Host | API e Dashboard | `http://127.0.0.1:8080` e `http://localhost:5173/login` | API e interface web via Keycloak |
 | Host | Evidências e Relatórios | `127.0.0.1:8082` e `127.0.0.1:8083` no roteiro local | Upload autenticado e worker AMQP com endpoint de saúde |
 | Host Windows | Cliente | Aplicativo na bandeja | Login institucional ou realm local de teste e ingresso na sessão |
+
+Desenvolvimento e produção usam Keycloak 26.8.2 fixado por digest. Para configurar a federação SUAP, consulte a [homologação local](tests/t33/HOMOLOGACAO.md) e a [atualização de papéis em produção](docs/infra/deploy.md#atualizar-os-papéis-suap).
 
 Em `docker compose ps -a`, verifique a saúde dos serviços permanentes e confirme que os jobs `rabbitmq-init` e `minio-init` terminaram com código 0. Para executar uma aplicação no host, siga o README do repositório correspondente e use as portas acima para configurar suas dependências.
 
@@ -75,6 +77,6 @@ Em uma instalação existente, consulte as versões ativas e o estado dos servi�
 
 ## Observabilidade e proteção de dados
 
-No `develop` consultado, inicie os coletores locais com `docker compose --profile observabilidade up -d`. Em produção, use o perfil conforme o [guia de observabilidade](docs/infra/observability.md) e acesse o Grafana por túnel administrativo autenticado. O Prometheus permanece interno. A integração automática e a rota `/grafana/` estão no [PR #71](https://github.com/Argos-Exam-Monitor-System/argos-infra/pull/71), aberto na data da auditoria.
+Prometheus e Grafana iniciam com o Compose padrão. No desenvolvimento, o Prometheus coleta métricas das aplicações no host e do RabbitMQ em loopback. Em produção, acesse `https://<domínio>/grafana/` com uma conta do Grafana. O Prometheus fica na rede interna do Docker. Consulte os alvos e o acesso administrativo no [guia de observabilidade](docs/infra/observability.md).
 
 O sistema usa HTTPS na borda, papéis e escopo de sessão no Backend, segredos fora do Git e buckets privados com proteção de evidências. A meta de retenção para eventos, evidências e relatórios é de 180 dias. A [documentação de LGPD](docs/project/lgpd.md) registra o alcance do expurgo, o aviso provisório e a base legal pendente.

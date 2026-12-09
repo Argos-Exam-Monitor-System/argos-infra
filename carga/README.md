@@ -44,7 +44,7 @@ docker compose up -d --build --wait
 docker compose ps -a
 ```
 
-Para métricas e interpretação dos alvos executados no host, consulte o [guia de observabilidade](../docs/infra/observability.md#desenvolvimento).
+Prometheus e Grafana iniciam com esse comando. Para configurar os alvos das aplicações no host e interpretar as métricas, consulte o [guia de observabilidade](../docs/infra/observability.md#desenvolvimento).
 
 ## Iniciar as aplicações
 

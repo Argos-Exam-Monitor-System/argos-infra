@@ -78,7 +78,8 @@ que dependiam dela foram removidos. O workflow não compila Maven/Java.
 ## Servidor — somente administrador autorizado
 
 Nenhuma ação executada no servidor. A base nativa parcial e seu instalador ficam
-OFF. Roteiro atual em [orientação de servidor](HOMOLOGACAO.md#servidor--fora-deste-ensaio).
+OFF. A [orientação de servidor para realms existentes](../../docs/infra/deploy.md#atualizar-os-papéis-suap)
+descreve a atualização dos mappers também com o provedor ativo.
 Backup/restore, perfil antes do upgrade e manutenção permanecem obrigatórios.
 Detalhamento histórico: [servidor](README-CONSOLIDACAO.md#servidor--somente-administrador-autorizado).
 Não há instalador SPI nem ativador de produção. A configuração nativa fica OFF,

@@ -108,6 +108,14 @@ Spec 009 do argos-client (`CLI-009-P-01`, `CLI-009-P-03`, `CLI-009-P-05` e `CLI-
 - A extensão do navegador que conta é a habilitada; no VS Code, a instalada (`CLI-009-D-04`). Desabilitar ou remover não gera evento; voltar gera.
 - Da unidade de armazenamento o cliente lê só a letra, o tipo e a ligação. Rótulo, número de série, tamanho e conteúdo não são lidos.
 
+### Dados do print recusado
+
+Spec 013 do argos-client (`CLI-013-P-04`). Quando o Serviço de Evidências recusa um print em definitivo (`400`, `403`, `409`, `413`, `415` ou `422`), o cliente apaga a imagem e, com o monitoramento autorizado, gera `client_tampering_detected`, alerta como todo sinal geral.
+
+| `type` | `reason` | `data` |
+| --- | --- | --- |
+| `client_tampering_detected` | `evidence_refused` | `{"reason", "evidence_id", "status"}`: `evidence_id` do evento cujo print foi recusado e `status`, o código HTTP da recusa. A evidência continua `pending` e vira `not_received` depois do prazo |
+
 ### Eventos gerados pela API
 
 | `type` | Quando | Tarefa |

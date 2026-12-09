@@ -4,7 +4,7 @@ Use um diretório de trabalho com o clone de `argos-infra` e os clones dos compo
 
 ## Preparar e iniciar
 
-1. Use Git, Docker Engine e Docker Compose v2 ou posterior. Confirme que as portas locais estão livres.
+1. Use Git, Docker Engine e Docker Compose 2.24.4 ou posterior. Confirme que as portas locais estão livres.
 2. Na raiz do clone, execute `cp -n .env.example .env`. Configure `ARGOS_DEV_PASSWORD` e substitua as senhas e chaves de exemplo. Empregue credenciais distintas para serviços distintos e use os mesmos valores em cada cliente que depende deles. Deixe `SUAP_ENABLED=false` para testes com o realm local. O override de desenvolvimento carrega automaticamente com a base.
 3. Execute os comandos a seguir.
 
@@ -14,7 +14,7 @@ docker compose up -d --build
 docker compose ps -a
 ```
 
-PostgreSQL, RabbitMQ, MinIO e Keycloak devem ficar saudáveis. `rabbitmq-init` e `minio-init` devem terminar com código 0. Consulte a [tabela de serviços e portas](../../README.md#desenvolvimento).
+PostgreSQL, RabbitMQ, MinIO, Keycloak, Prometheus e Grafana devem ficar saudáveis. Os coletores sobem por padrão. Consulte as [credenciais, a rede do host e os destinos de scrape](observability.md#desenvolvimento). `rabbitmq-init` e `minio-init` devem terminar com código 0. Consulte a [tabela de serviços e portas](../../README.md#desenvolvimento).
 
 ## Conectar as aplicações
 
@@ -30,7 +30,7 @@ Processos no host usam as portas publicadas em loopback. Contêineres na rede `a
 
 ## Realm de desenvolvimento
 
-O Keycloak importa `keycloak/realms/argos-dev.json` na criação do realm. Os clients públicos usam Authorization Code com PKCE S256. O Dashboard exige a origem `localhost:5173`; preserve o mesmo host do emissor configurado no Backend. As contas fictícias abaixo compartilham o valor local de `ARGOS_DEV_PASSWORD` definido antes da primeira importação.
+O Compose usa a imagem oficial Keycloak 26.8.2, fixada por digest. O Keycloak importa `keycloak/realms/argos-dev.json` na criação do realm. Os clients públicos usam Authorization Code com PKCE S256. O Dashboard exige a origem `localhost:5173`; preserve o mesmo host do emissor configurado no Backend. As contas fictícias abaixo compartilham o valor local de `ARGOS_DEV_PASSWORD` definido antes da primeira importação.
 
 | Conta | Matrícula fictícia | Papéis |
 | --- | --- | --- |
@@ -42,6 +42,8 @@ O Keycloak importa `keycloak/realms/argos-dev.json` na criação do realm. Os cl
 | `participante-3` | `90000006` | participante |
 
 O console em `http://localhost:8081/admin/` usa `KEYCLOAK_ADMIN` e `KEYCLOAK_ADMIN_PASSWORD`. O Keycloak mantém um realm existente ao reiniciar. Para ajustar senhas ou selecionar o tema `argos`, use o console autorizado. [Tema](tema-login-keycloak.md) · [Contrato de identidade](../project/contratos/identidade.md) · [Realms e validade de sessões](specs/029-realms-validade-tokens-producao.md)
+
+Para provisionar a federação no realm habitual depois da subida, siga a [homologação da T33](../../tests/t33/HOMOLOGACAO.md).
 
 ## Saúde e diagnóstico
 

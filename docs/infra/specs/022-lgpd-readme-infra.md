@@ -75,11 +75,11 @@ Verificar paths e links, comandos, variáveis, resolução dos Compose e fontes 
 | Frente | Estado observado |
 | --- | --- |
 | T34 e T08 | Infra #12 e #11 fechadas. PRs #43 e #28 no ancestral do `develop`. NFR-01 da T34 tem registro histórico de produção. |
-| T02, T33, T50 e T55 | Infra #6, #14, #10 e #29 fechadas. PRs #26, #57 e #41 integraram realm, broker e configuração. O procedimento SUAP separa instalação e ativação, com limitações nos mappers e homologação a confirmar. |
-| T35 e T40 | Infra #15 e #16 e Backend #20 fechadas. Infra #59, #35 e #49 e Backend #52 integrados. Infra #71 aberto para o ajuste da observabilidade. |
+| T02, T33, T50 e T55 | Infra #6, #14, #10 e #29 fechadas. PRs #26, #57 e #41 integraram realm, broker e configuração. Os PRs #73 e #75 corrigiram o provisionamento de papéis e preservam o estado inicial desabilitado. A ativação institucional continua separada. |
+| T35 e T40 | Infra #15 e #16 e Backend #20 fechadas. Infra #59, #35, #49 e #71 e Backend #52 integrados. Prometheus e Grafana iniciam por padrão. |
 | T23 e T29 | Backend #15 fechada, PR #54 integrado e recibo com conexão integrado em Evidence #10. Backend #19 continua aberta, com PR #55 integrado. Expurgo parcial e proteção da T20 confirmados. |
 | T27, T48 e T52 | Backend #22 e #27 e Report #1 fechadas. Backend #51 e #46 e Report #15 integrados. Temporários T48 e recuperação de falhas seguem como pendências. |
-| T25 e T42 | Cliente #13 e PR #28 abertos. Infra #21 aberta para o resumo de testes e relatório de incidentes. |
+| T25 e T42 | O PR #76 de Infra incorporou as decisões da T25. O ensaio de minimização mantém a versão do Cliente originalmente auditada. A issue #21 de Infra acompanha o resumo de testes e o relatório de incidentes. |
 | Questão em aberto 4 | Base legal, aviso definitivo e responsabilidades dependem da equipe e da instituição. |
 
 ## 12. Registro de implementação e validação
@@ -102,7 +102,13 @@ Verificar paths e links, comandos, variáveis, resolução dos Compose e fontes 
 | NFR-04 | FAIL por URL registrada fora das listas. 15 testes sintéticos do Cliente passaram e confirmaram o comportamento atual. Lista de sites esperados e captura nativa ficaram bloqueadas para o teste completo. [Matriz e comandos](../../project/testes/nfr-04-minimizacao.md) |
 | Verificação no servidor e CI remoto | A EXECUTAR pela operação e pela equipe. A tarefa validou a configuração versionada localmente. |
 
-Arquivos da entrega incluem README e AGENTS, índices, guias de desenvolvimento, deploy, observabilidade e operação, SPEC-022, registro de LGPD e matriz NFR-04. A reorganização atualiza referências de carga, testes e tema Keycloak. O CI aponta a validação local da observabilidade para os arquivos Compose existentes, e o exemplo de produção recebeu ajustes nos comentários. Histórico de SPECs e evidências permanece disponível.
+Arquivos da entrega incluem README e AGENTS, índices, guias de desenvolvimento, deploy, observabilidade e operação, SPEC-022, registro de LGPD e matriz NFR-04. A reorganização atualiza referências de carga, testes e tema Keycloak. O exemplo de produção recebeu ajustes nos comentários. Histórico de SPECs e evidências permanece disponível.
+
+### Resolução de conflitos do PR #72
+
+A branch foi atualizada com `develop` em `879783996e7d0fe676300e0c6bf25171a4814b39`. Os guias incorporam a observabilidade padrão e a migração do journal de Evidências (PR #71), o provisionamento de papéis do SUAP (PRs #73 e #75) e as decisões da T25 (PR #76). Os SHAs da auditoria original e o resultado do NFR-04 permanecem registrados acima.
+
+Na árvore resultante, a validação de caminhos e âncoras Markdown passou. `docker compose config --quiet` passou para a base, desenvolvimento, produção com todos os perfis e as composições de homologação T33 e T35. `bash tests/t35/check-config.sh` validou os dois arquivos do Prometheus e as 23 consultas do painel. Os 9 testes de configuração e os 19 testes de contrato da T33 passaram com `python3 -B tests/t33/check_config.py` e `python3 -B tests/t33/test_contract_tools.py`.
 
 ## 13. Definition of Done
 

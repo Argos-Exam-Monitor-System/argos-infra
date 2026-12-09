@@ -9,7 +9,7 @@
 | Tarefa | T33 |
 | Status | EM TESTES |
 | Aprovação do escopo | APROVADA v1.0, preservada |
-| Progresso | Grupos nativos FORCE por tipo_usuario String; email_academico; login local real informado pelo responsável; limitações de arrays/trim/compatibilidade OAuth2 e homologação integrada documentadas |
+| Progresso | Grupos nativos FORCE por tipo_usuario String. Provisionamento de papéis para argos e argos-dev existentes. Homologação institucional dos papéis pendente. |
 | Versão | 1.8 |
 | Responsável | @vix-git |
 | Sprint | Sprint 7 |
@@ -995,3 +995,112 @@ como LIMITATION explícita na evidência; não se considera o requisito estrito 
 nenhum grant para qualquer valor divergente integralmente satisfeito.
 Contêineres/redes anteriores idênticos; volumes habituais e 4 novos próprios T55
 preservados. [Conferência final](../../../tests/t33/native-roles-verificacoes.json).
+
+## 20. Correção do provisionamento dos papéis
+
+O fragmento `keycloak/suap/roles.json` já declarava o contrato correto.
+Em `tools/keycloak_t33_update.py`, o preflight do Plano B aceitava somente
+`argos` com provedor desligado. O instalador nativo dependia desse preflight e
+recusava mappers divergentes. O Compose habitual de desenvolvimento ainda usava
+26.0.7, anterior ao OAuth2 genérico da T33. Alterar o JSON inicial ou reiniciar
+o Keycloak não instalava esses recursos em realms existentes, que são pulados
+pelo `--import-realm`. [Importação de realms no Keycloak](https://www.keycloak.org/server/importExport#importing-a-realm-during-startup).
+
+No ensaio antes da correção, o broker autenticou as contas sintéticas e emitiu
+tokens. O aluno autenticado sem mapper de aluno e o docente já federado com
+mapper em `IMPORT` ficaram sem grupo/papel institucional. Isso localiza a falha
+reproduzida na atribuição pelo broker. A leitura pública do issuer em
+`https://argos.murlok.dev/auth/realms/argos` confirmou o caminho do Nginx.
+O estado dos mappers na instância publicada depende da inspeção administrativa
+pelo responsável do deploy.
+
+O modo `--roles-only` do instalador nativo aplica pelo Admin REST API a mesma
+política nos dois realms. Cria grupos e associações ausentes, cria mappers que
+faltam e atualiza os mappers reconhecidos com desvio sem trocar seus IDs. O
+dry-run mostra o plano, a aplicação registra a configuração anterior dos
+recursos afetados em backup privado e consulta a API para conferir o resultado.
+A execução repetida sem mudança é uma operação de leitura.
+
+| Claim institucional `tipo_usuario` | Grupo do broker em FORCE | Realm role em `realm_access.roles` |
+| --- | --- | --- |
+| `Aluno` | `/suap-alunos` | `participante` |
+| `Docente` | `/suap-docentes` | `professor` |
+| Outro valor String ou campo ausente | Nenhum grupo T33 | Nenhum papel automático |
+
+O primeiro login cria a associação e novos logins pelo broker atualizam as
+contas existentes. O papel `coordenador` e demais concessões administrativas
+continuam gerenciados fora dos dois grupos T33. A versão nativa 26.8.2 aceita
+elementos de arrays e normaliza espaços externos, limites registrados na seção
+19 para dados fora do contrato String canônico. A observação institucional de
+`Aluno` e o relato da equipe sobre `Docente` constam do contrato e das evidências
+sanitizadas da T33.
+
+O Compose de desenvolvimento usa o mesmo digest da produção, com o realm,
+portas, banco, volumes e contas fictícias do ambiente habitual. A preparação
+opcional `--prepare-local .env` registra um provedor local inicialmente
+desligado e usa um mapper nativo da claim `identificacao` para preencher o
+atributo `matricula` em contas SUAP. Os protocol mappers dos clients locais
+continuam emitindo o atributo que as contas fictícias já usam. Em produção, a
+instalação T33 mantém a configuração do realm `argos` e seu mapper de matrícula.
+As instruções de [homologação](../../../tests/t33/HOMOLOGACAO.md) e
+[produção](../deploy.md#atualizar-os-papéis-suap) cobrem instalações novas
+e atualização de realms existentes.
+
+### Validação em 09/12/2026
+
+| Comando | Evidência |
+| --- | --- |
+| `python3 tests/t33/check_config.py` e `python3 tests/t33/test_contract_tools.py` | 27 testes estáticos/de contrato aprovados |
+| `python3 tests/t33/runtime.py` | No realm `argos` isolado, a atualização corrigiu os mappers e as associações em um IdP ativo, preservou IDs, usuários, vínculos, sessões e concessões administrativas. Valores desconhecidos e ausentes ficaram sem papel automático. JWTs assinados saíram com os papéis previstos nos dois clients. |
+| `python3 tests/t33/runtime.py --realm argos-dev` | A migração de 26.0.7 para 26.8.2 preservou o PostgreSQL, o realm e as seis contas. O login local fictício manteve matrícula e papel. A atualização de grupos/mappers, primeiro login, novo login de usuário federado e reaplicação idempotente passaram. |
+| `docker compose --env-file .env -f compose.yaml -f compose.override.yaml config --quiet` e `docker compose --env-file .env.prod.example -f compose.yaml -f compose.prod.yaml --profile '*' config --quiet` | Compose válido em desenvolvimento e produção |
+| Backend `./mvnw -o -B -pl application -am -Dtest=CurrentUserTest,SecurityTestJwtTest -Dsurefire.failIfNoSpecifiedTests=false test` | 23 testes passaram. A primeira execução no sandbox bloqueou a inicialização do agente Mockito e a reexecução autorizada passou. |
+| Dashboard `npm test -- src/routes/index.test.tsx --maxWorkers=1` | Em `develop`, 20 passaram. Falhou o teste da antiga rota de prévia que esperava o título `Prova 2 · Redes I`. |
+| Dashboard `npm test -- src/routes/index.test.tsx --maxWorkers=1 -t 'CT-012\|CT-091\|protege Coordenação\|nega acesso a conta'` | 18 testes de autorização passaram, incluindo o acesso negado para participante. |
+
+O backend converte `realm_access.roles` em authorities e autoriza as operações
+do cliente conforme o papel. A dashboard abre a área de sessões para professor
+e coordenador. O cliente desktop usa o token emitido pelo Keycloak e deixa
+a autorização de ingresso para a API. Os ensaios do Keycloak usaram apenas
+contas sintéticas e foram executados em sequência. Pendente a homologação pessoal
+no SUAP, a validação das interfaces com login institucional e a aplicação em
+produção.
+
+## 21. Regressão da preparação no CI do PR #74 — 09/12/2026
+
+O [PR #69](https://github.com/Argos-Exam-Monitor-System/argos-infra/pull/69)
+introduziu `enabled: true` em `keycloak/suap/provider.json` na `main` pelo
+commit `cb6af33`. O merge provisório `bdfb71d` do PR #74 incorporou esse valor.
+`provider()` copiava `enabled` do JSON depois de validar `SUAP_ENABLED`, que
+assume `false` na ausência da variável. Os dois testes falharam em `enabled`,
+com e sem credenciais sintéticas. `storeToken`, `trustEmail` e
+`addReadTokenRoleOnCreate` estavam em `false`.
+
+A função `provider()` agora define `enabled: false` na configuração em memória
+usada para preparar `argos` e cadastrar um novo provedor com `--prepare-local`
+em `argos-dev`. As credenciais continuam sendo resolvidas literalmente. A
+preparação recusa `SUAP_ENABLED=true` antes de acessar a API administrativa e
+a habilitação segue o procedimento institucional. Para realms existentes,
+`--roles-only` lê o estado do IdP e atualiza os mappers e grupos gerenciados,
+preservando o estado de ativação e as credenciais do provedor.
+
+`check_config.py` reproduziu as duas falhas no checkout usado pelo
+[Infra CI](https://github.com/Argos-Exam-Monitor-System/argos-infra/actions/runs/48360812437).
+Com a correção aplicada à mesma árvore, passaram 9 testes de configuração,
+incluindo a regressão com o template ativo, e 19 testes de contrato. O Compose
+base, de desenvolvimento e de produção passou em `config --quiet` com os
+arquivos de exemplo. Os JSONs do CI e `git diff --check` também passaram.
+
+`python3 tests/t33/runtime.py` e `python3 tests/t33/runtime.py --realm argos-dev`
+passaram em sequência com Keycloak oficial e OAuth2 sintético. Confirmaram o
+cadastro inicial desabilitado, os papéis no primeiro login e no retorno de
+usuários federados, a preservação do IdP ativo, das contas, dos vínculos e das
+sessões durante a atualização e a reaplicação idempotente. O cenário `argos`
+também confirmou a preservação das atribuições e grupos administrativos, e
+`argos-dev` preservou as seis contas de teste durante a migração para 26.8.2.
+Ambos os projetos isolados liberaram seus contêineres e redes.
+
+O smoke de homologação, a regressão T02/T55 e a suíte de temas seguem no check
+`validate-infrastructure`. As duas suítes da T33 cobrem a mudança de preparação.
+O login institucional real e a configuração do servidor publicado ficaram
+fora dos ensaios sintéticos.
