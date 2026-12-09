@@ -174,7 +174,7 @@ O script é idempotente: esse procedimento pode ser repetido sem criar outro ban
 
 ### Realm de desenvolvimento
 
-O Keycloak 26.0.7 importa `keycloak/realms/argos-dev.json` como `argos-dev` na primeira
+O Keycloak 26.8.2 importa `keycloak/realms/argos-dev.json` como `argos-dev` na primeira
 inicialização. Antes de iniciar, configure no `.env` a senha fictícia comum
 `ARGOS_DEV_PASSWORD=ArgosDev-2026` para as seguintes contas exclusivamente locais:
 
@@ -255,7 +255,7 @@ SSO Session Idle é 18000 s e SSO Session Max é 36000 s. Cinco horas de token/i
 vêm de `PT-PD-14`; as dez horas de máximo vêm da SPEC-029, registradas como
 `0612-sso-max` em [decisões](docs/project/decisoes.md). O máximo SSO não é o
 horário-limite de uma avaliação, que é responsabilidade das aplicações. A duração global não foi
-alterada: Keycloak 26.0.7 importa o padrão de 300 s, usado pelo `argos-dashboard`.
+alterada: o padrão de 300 s é usado pelo `argos-dashboard`.
 Novas sessões emitem tokens do cliente com `exp - iat = 18000`; sessões próximas
 do máximo podem emitir tokens mais curtos. Client Session Idle/Max são herdados
 (0 na API administrativa), sem overrides que reduzam a duração neste JSON.
@@ -268,7 +268,7 @@ Coordenador continua com atribuição administrativa de ambos os papéis separad
 
 Na produção, o `compose.prod.yaml` define **dentro do contêiner Keycloak**
 `ARGOS_DASHBOARD_ORIGIN` como `https://${ARGOS_DOMAIN}`, sem barra final ou
-caminho. O Keycloak 26.0.7 resolve `${ARGOS_DASHBOARD_ORIGIN}` durante a importação:
+caminho. O Keycloak resolve `${ARGOS_DASHBOARD_ORIGIN}` durante a importação:
 
 | Campo da dashboard | Valor |
 | --- | --- |
@@ -319,23 +319,18 @@ expiração acelerada. O Compose definitivo e o CI remoto permanecem pendentes.
 
 ### Federação SUAP — T33
 
-A T33 usa somente a imagem oficial 26.8.2 por digest. O SUAP informa tipo_usuario
-String: Aluno → /suap-alunos → participante; Docente → /suap-docentes → professor.
-Mappers nativos de grupo FORCE preservam roles administrativas e outros grupos;
-coordenador continua exclusivamente administrativo. Matrícula String vem do
-username; email é selecionado em email_academico, sem fallback personalizado.
+Desenvolvimento e produção usam a imagem oficial 26.8.2 fixada por digest.
+O SUAP informa `tipo_usuario` como String. `Aluno` recebe `participante` pelo
+grupo `/suap-alunos` e `Docente` recebe `professor` pelo grupo `/suap-docentes`.
+Os mappers nativos usam `FORCE` para sincronizar também contas já federadas a
+cada novo login pelo SUAP. Coordenador é atribuído administrativamente.
 
-O responsável confirmou login real local e acesso aos dados antes desta revisão
-de grupos. A configuração via API usa mappers OIDC não anunciados para OAuth2
-genérico; arrays inválidos e espaços externos permanecem limitações explícitas.
-[Detalhes e contraexemplos](tests/t33/REVISAO-NATIVA.md).
-
-[Login local em dois comandos e verificação da role no token](tests/t33/HOMOLOGACAO.md),
-[testes/resultados](tests/t33/RESULTADOS.md) e [relatório](tests/t33/RELATORIO.md).
-Sem Java próprio, Maven ou imagem personalizada. Produção e Plano B continuam OFF.
-Compose prod propõe a imagem oficial 26.8.2; base/dev mantêm 26.0.7. Nenhum banco
-habitual é atualizado pelo ensaio; backup/perfil/transição são necessários antes
-de eventual atualização autorizada.
+O provisionamento versionado funciona em instalações novas depois de cadastrar o
+SUAP e também atualiza os mappers de realms existentes pela API administrativa.
+Siga o [roteiro local no Compose habitual](tests/t33/HOMOLOGACAO.md) ou o
+[procedimento de produção](docs/infra/deploy.md#atualizar-os-papéis-suap).
+A [SPEC-014](docs/specs/014-federacao-keycloak-suap.md#20-correção-do-provisionamento-dos-papéis)
+registra o diagnóstico, a cobertura dos testes e os limites do mapper nativo.
 
 ## RabbitMQ: topologia e permissões
 

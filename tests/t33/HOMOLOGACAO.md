@@ -1,254 +1,198 @@
-# T33 — Login real no SUAP em localhost
+# T33 — Homologar o login SUAP no ambiente habitual
 
-Use a raiz de **argos-infra**, Docker/Compose local e Python 3. O ensaio reutiliza
-as ferramentas e os JSON existentes: imagem oficial Keycloak **26.8.2 por digest**,
-PostgreSQL separado e dados em **tmpfs**. Não usa Java próprio, Maven, SPI, build,
-certificados, hosts, proxy ou o banco habitual. Produção permanece OFF.
+Use a raiz de `argos-infra`, o `.env` habitual, Compose e Python 3. O realm local é
+`argos-dev`, servido pelo Keycloak em `http://localhost:8081`. O cadastro OAuth2
+institucional precisa autorizar este callback exato.
 
-O callback abaixo precisa constar entre as URIs autorizadas da aplicação SUAP:
-
-`http://localhost:8081/realms/argos-dev/broker/suap/endpoint`
-
-Sem essa autorização, o SUAP pode recusar o retorno; não mudar o callback para
-um domínio de produção nem alterar as configurações habituais para contornar.
-
-## 1. Completar o .env existente
-
-Preservar as variáveis de desenvolvimento já preenchidas. Adicionar ou preencher
-somente estas duas entradas, com os valores do cadastro institucional:
-
-```dotenv
-SUAP_CLIENT_ID='seu_client_id_cadastrado'
-SUAP_CLIENT_SECRET='seu_client_secret'
+```text
+http://localhost:8081/realms/argos-dev/broker/suap/endpoint
 ```
 
-Usar aspas simples e valores literais em uma linha. Se `SUAP_ENABLED` já existe,
-manter **false**; se ausente, o padrão é false. A flag do comando abaixo habilita
-somente este ensaio. Proteger o arquivo antes de executar:
+A T33 registrou um login real informado pelo responsável com esse retorno. A
+autorização depende do cadastro usado. Se o SUAP recusar a URI, solicite ao
+responsável pelo cadastro que registre esse endereço para o cliente local.
+
+## Subir ou atualizar o Keycloak local
+
+Para uma instalação nova ou já em 26.8.2:
 
 ```bash
-chmod 600 .env
+docker compose up -d --wait keycloak
 ```
 
-O Compose reutiliza KEYCLOAK_DB_NAME/USER/PASSWORD e KEYCLOAK_ADMIN/PASSWORD do
-.env para **outro** banco e outro contêiner. As credenciais SUAP não são passadas
-como variáveis aos contêineres nem aparecem nos argumentos. Não usar `.env.prod`,
-`source .env`, exportar tokens, imprimir `docker inspect/config` ou enviar dados
-privados pelo chat. Não é necessário criar outro arquivo de ambiente ou contrato.
-
-## 2. Subir e aplicar: dois comandos
-
-A porta **8081** deve estar livre. Se o Keycloak habitual estiver ocupando essa
-porta, pausá-lo com `docker compose stop keycloak`; seu banco e volumes ficam
-preservados. Não iniciar as duas versões contra o mesmo PostgreSQL.
+Se o contêiner habitual ainda usa 26.0.7, execute os passos abaixo **antes** de
+recriá-lo. Use uma única janela de terminal para preservar a variável do backup.
+Se os contêineres existentes estiverem parados, inicie-os com
+`docker compose start postgres keycloak`. O comando `docker compose ps -a` mostra a
+imagem que está no contêiner. O backup contém dados privados do banco do Keycloak.
 
 ```bash
-docker compose --env-file .env -p argos-suap-local -f tests/compose.t33-homologation.yaml up -d
-python3 tools/keycloak_t33_homologation.py --env-file .env --enable-for-test
+backup_dir=$(mktemp -d)
+(umask 077
+ docker compose exec -T postgres sh -ec '
+   PGPASSWORD="$KEYCLOAK_DB_PASSWORD" exec pg_dump -Fc -h 127.0.0.1 \
+     -U "$KEYCLOAK_DB_USER" "$KEYCLOAK_DB_NAME"
+ ' > "$backup_dir/keycloak-dev-before-26.8.2.dump")
+python3 tools/keycloak_t33_update.py --url http://localhost:8081 --realm argos-dev \
+  --username argos-admin --prepare-profile --apply --backup "$backup_dir/profile-before.json"
+docker compose up -d --wait keycloak
 ```
 
-Não combinar esse arquivo `-f` com os Compose habituais. O segundo comando aguarda
-o Keycloak e termina ao concluir a aplicação; não exige terminal aberto ou senha
-adicional. Esperado: `homologation-ready`, `status=PASS`, `provider_enabled=true`,
-`email_claim=email_academico`, `automatic_argos_roles=true`, `native_only=true`.
-Sem `--enable-for-test`, o mesmo comando aplica a configuração e deixa SUAP OFF.
+Prossiga com a subida após o dump e a preparação de perfil concluírem com sucesso.
+O Compose atualiza o contêiner para 26.8.2 e o Keycloak migra seu banco no mesmo
+PostgreSQL. Para voltar à versão antiga, restaure o backup do banco com o schema
+anterior. Substitua
+`argos-admin` pelo administrador master configurado, quando for diferente. Os
+scripts pedem a senha administrativa local com entrada oculta.
 
-A ferramenta confere projeto/rede/montagens descartáveis/imagem, cria `argos-dev`
-a partir do JSON sem as seis contas fictícias e aplica os fluxos/provider nativos
-já implementados e os dois grupos de roles. Um realm existente sem a marca do ensaio é recusado. É possível
-reaplicar o comando no ensaio: usuários, vínculos, IDs e chaves são preservados.
-O administrador master vem de KEYCLOAK_ADMIN/KEYCLOAK_ADMIN_PASSWORD do .env.
+## Conferir o provedor e aplicar os mappers
 
-Configuração selecionada automaticamente, sem preencher campos no painel:
+Abra [o console administrativo local](http://localhost:8081/admin/master/console/),
+selecione **argos-dev → Identity providers** e procure **suap**.
+
+- **Se o provedor já está configurado**, execute o dry-run e depois a atualização.
+  A coluna `provider_enabled` informa se o login institucional está ativo. O
+  comando atualiza os dois mappers e seus grupos, inclusive com o provedor ativo.
+
+  ```bash
+  backup_dir=$(mktemp -d)
+  python3 tools/keycloak_t33_native.py --url http://localhost:8081 --realm argos-dev \
+    --username argos-admin --roles-only
+  python3 tools/keycloak_t33_native.py --url http://localhost:8081 --realm argos-dev \
+    --username argos-admin --roles-only --apply --backup "$backup_dir/roles-before.json"
+  ```
+
+- **Se o provedor precisa ser configurado**, edite o mesmo `.env` e preencha
+  `SUAP_CLIENT_ID` e `SUAP_CLIENT_SECRET` com os valores do cadastro do callback
+  local. Use aspas simples e uma linha por valor. Mantenha `SUAP_ENABLED=false`
+  para a preparação. O arquivo é lido diretamente pelo script.
+
+  ```bash
+  chmod 600 .env
+  backup_dir=$(mktemp -d)
+  python3 tools/keycloak_t33_native.py --url http://localhost:8081 --realm argos-dev \
+    --username argos-admin --prepare-local .env
+  python3 tools/keycloak_t33_native.py --url http://localhost:8081 --realm argos-dev \
+    --username argos-admin --prepare-local .env --apply --backup "$backup_dir/suap-before.json"
+  ```
+
+  A preparação cadastra o OAuth v2 nativo com a configuração versionada em
+  [provider.json](../../keycloak/suap/provider.json). Ela instala o fluxo T33 de
+  primeiro login, os grupos, os mappers e a importação da matrícula para o
+  atributo já usado pelas contas fictícias. Em **Identity providers → suap**,
+  confira o callback, o endereço de perfil `https://suap.ifrn.edu.br/api/rh/eu/`
+  e, com as credenciais locais cadastradas, habilite o provedor. O binding de
+  login local continua disponível para as contas fictícias.
+
+O dry-run posterior deve mostrar `groups_to_update: []` e
+`mappers_to_update: []`. Em **Identity providers → suap → Mappers**, os dois
+mappers de grupos usam `FORCE` e correspondem a `tipo_usuario` conforme a
+[política de versões](../../keycloak/suap/roles.json). Um login novo pelo SUAP
+reavalia os grupos de uma conta já federada. Use janela privada nova para passar
+pelo broker mesmo quando houver uma sessão anterior no Keycloak.
+
+## Iniciar as aplicações e autenticar
+
+Inicie as dependências que a API local usa, a partir de `argos-infra`:
+
+```bash
+docker compose up -d postgres keycloak rabbitmq rabbitmq-init
+```
+
+No diretório irmão `argos-backend`, com Java 21:
+
+```bash
+set -a
+source <(rg '^(POSTGRES_(DB|USER|PASSWORD|PORT)|RABBITMQ_(PORT|API_USER|API_PASSWORD))=' ../argos-infra/.env)
+set +a
+export DB_HOST=127.0.0.1 DB_PORT="$POSTGRES_PORT" DB_NAME="$POSTGRES_DB"
+export DB_USERNAME="$POSTGRES_USER" DB_PASSWORD="$POSTGRES_PASSWORD"
+./mvnw -pl application -am -DskipTests package
+java -jar application/target/application-0.0.1-SNAPSHOT.jar --spring.profiles.active=local
+```
+
+Em outro terminal, confira `curl --fail http://127.0.0.1:8080/actuator/health`.
+Para a dashboard, no diretório irmão `argos-dashboard`:
+
+```bash
+npm ci
+VITE_DATA_SOURCE=api npm run dev
+```
+
+1. Abra uma janela privada nova em [http://localhost:5173/login](http://localhost:5173/login).
+   Clique para entrar. Se o Keycloak exibir a tela de login, escolha **Logar com SUAP**.
+2. Digite suas credenciais apenas na página oficial `https://suap.ifrn.edu.br/`.
+   O retorno deve passar por `localhost:8081`. Professor entra em **Sessões**.
+   Participante autenticado recebe **Acesso negado** na dashboard de professores.
+3. Para homologar o acesso do participante, use o cliente ARGOS no Windows no
+   ambiente local, conforme o [README do cliente](../../../argos-client/README.md#rodar-o-cliente-com-o-keycloak-local).
+   Abra pelo ícone da bandeja, escolha **Logar com SUAP** e pare após o retorno
+   autenticado. Com a conta real, fique no login. Use apenas contas fictícias
+   para ingressar em avaliações ou testar sessões, inventário, capturas e evidências.
+
+Também é possível testar apenas o retorno institucional pela
+[conta do Keycloak](http://localhost:8081/realms/argos-dev/account/).
+
+## Conferir o usuário e o access token
+
+No console administrativo local, selecione **argos-dev → Users** e procure sua
+matrícula. Em **Identity provider links**, confira o vínculo `suap`. Em **Groups**,
+Aluno tem `/suap-alunos` e Docente tem `/suap-docentes`. Em **Role mapping**, mostre
+também as atribuições herdadas. Aluno recebe `participante` do grupo e Docente
+recebe `professor`. Atribuições administrativas existentes continuam efetivas.
+Vínculos String desconhecidos ou ausentes ficam sem papel automático.
+
+Use **Clients → argos-client → Client scopes → Evaluate → Generated access token**
+com seu usuário para conferir uma amostra emitida pelo Keycloak. A amostra deve
+ter `matricula` como String e o papel em `realm_access.roles`. Para verificar o
+token de uma sessão real, use o access token da resposta local de
+`/protocol/openid-connect/token` na aba **Network** do navegador ao autenticar
+pela dashboard. Para testar o client público `argos-client` separadamente, o
+Insomnia local também pode obter o access token com Authorization Code e PKCE
+SHA-256, sem client secret, usando estes parâmetros:
 
 | Campo | Valor |
 | --- | --- |
-| Realm / alias / providerId | argos-dev / suap / oauth2 |
-| Authorization URL | https://suap.ifrn.edu.br/o/authorize/ |
-| Token URL | https://suap.ifrn.edu.br/o/token/ |
-| User Info URL | https://suap.ifrn.edu.br/api/rh/eu/ |
-| ID / username | identificacao / identificacao |
-| Nome | nome; primeiro_nome e ultimo_nome |
-| E-mail deste ensaio | email_academico |
-| Escopos solicitados | identificacao email, conforme contrato existente |
-| Método confidencial | client_secret_post, conforme contrato existente |
-| Trust Email / Store Token / read-token role | OFF / OFF / OFF |
-| Aluno → grupo → role | /suap-alunos → participante |
-| Docente → grupo → role | /suap-docentes → professor |
-| Comparação / sincronização | igualdade, regex false / FORCE |
-| Coordenador | somente administrativo |
+| Authorization URL | `http://localhost:8081/realms/argos-dev/protocol/openid-connect/auth?kc_idp_hint=suap&prompt=login` |
+| Access Token URL | `http://localhost:8081/realms/argos-dev/protocol/openid-connect/token` |
+| Client ID | `argos-client` |
+| Redirect URL | `http://127.0.0.1:18123/callback` |
+| Scope | `openid profile` |
 
-Escopos/método continuam sujeitos à aceitação do cadastro no Code real. A seleção
-fixa de email_academico foi pedida para este ensaio e não implementa fallback de
-emails. Campo vazio não gera endereço inventado ou verificação automática.
-`tipo_usuario` é String: Aluno recebe participante; Docente recebe professor;
-valor desconhecido/ausente não recebe concessão automática. Não selecionar vínculos.
-Os grupos SUAP são exclusivos da federação; administrar roles diretas ou outros
-grupos para concessões manuais que precisam sobreviver ao FORCE.
-
-**Limitações:** mapper OIDC não é anunciado compatível com OAuth2 genérico;
-instalado via API e testado nesta versão fixa. Arrays violam o contrato e podem
-conceder papéis; não são seguros. A leitura também aplica trim: "Aluno " pode
-corresponder a Aluno, logo a igualdade literal com o JSON bruto não é garantida.
-[Detalhes e fontes](REVISAO-NATIVA.md).
-
-## 3. Fazer o login no navegador
-
-Abrir **http://localhost:8081/realms/argos-dev/account/**, preferencialmente em
-janela privada **nova**, depois de reaplicar a configuração. É necessário novo
-retorno do broker para executar FORCE; tokens antigos não mudam. Se a tela inicial da conta mostrar Entrar, clicar nela. O fluxo
-redireciona à página oficial **https://suap.ifrn.edu.br/**. O próprio usuário
-informa as credenciais somente nessa página e autoriza os escopos do cadastro.
-
-Após concluir, deve retornar pelo callback local e mostrar a conta autenticada
-no Keycloak. O agente não executa esse login e não recebe senha, Code, token ou
-perfil real. Se houver erro, registrar apenas a etapa/mensagem sem parâmetros
-sensíveis. Conta autenticada no SUAP isoladamente não basta: é preciso completar
-o retorno ao Keycloak.
-
-## 4. Conferir autenticação e dados recebidos
-
-Abrir **http://localhost:8081/admin/master/console/** e entrar com o administrador
-do .env. Selecionar o realm **argos-dev**, depois **Users** e procurar sua matrícula.
-
-- **Details:** username igual à `identificacao`, preservando zeros iniciais;
-  primeiro nome/sobrenome conforme os campos SUAP; email igual a `email_academico`.
-  Email verified deve permanecer false.
-- **Identity provider links** (ou Federated identities): deve existir vínculo
-  `suap` com a identidade institucional. **Sessions:** sessão de acesso à conta.
-- **Groups:** para tipo_usuario=Aluno, deve existir /suap-alunos; para Docente,
-  /suap-docentes. Ao mudar o vínculo e autenticar novamente, FORCE remove a
-  associação anterior e adiciona a correspondente. Não usar esses grupos para
-  atribuição manual.
-- **Role mapping:** conferir roles herdadas: participante para Aluno, professor
-  para Docente. Roles administrativas diretas permanecem; coordenador nunca é
-  concedido pelos mappers SUAP. Roles padrão técnicas do Keycloak podem existir.
-- Sair da conta e entrar novamente pela mesma URL: mesmo ID do usuário, sem
-  duplicação. Não usar logout all do administrador, para não encerrar outras abas.
-
-Em **Identity providers → suap**, o User Info URL deve ser `/api/rh/eu/` e o
-emailClaim, `email_academico`. A consulta do perfil ocorre **do Keycloak para o
-SUAP**, depois da troca do Code: não aparece como fetch do navegador. O retorno
-bem sucedido, vínculo e campos importados confirmam o processamento do perfil
-pelo broker configurado; não é necessário capturar a resposta integral ou tokens.
-
-**Matrícula:** o username armazena a matrícula; o mapper nativo a emite como
-claim `matricula` String no access token, mantendo `sub` como UUID do Keycloak.
-Não se espera uma cópia em Attributes. Para conferir a claim sem outro aplicativo,
-abrir **Clients → argos-client → Client scopes → Evaluate**, escolher o próprio usuário,
-selecionar `openid profile` se solicitado e visualizar **Generated access token**.
-Conferir `matricula` igual ao username e `realm_access.roles` contendo
-`participante` para sua conta Aluno. Essa tela gera uma amostra de avaliação do
-client, não o token obtido na sessão Code do navegador. Não copiar para serviços externos.
-`tipo_usuario` e endereços alternativos não são importados como atributos extras.
-
-### Access token real do argos-client
-
-Para obter um token pelo fluxo real, pode usar o cliente ARGOS já existente ou o
-Insomnia com OAuth2 Authorization Code + PKCE SHA-256. Sem client secret:
-
-| Campo | Valor local |
-| --- | --- |
-| Authorization URL | http://localhost:8081/realms/argos-dev/protocol/openid-connect/auth?prompt=login |
-| Access Token URL | http://localhost:8081/realms/argos-dev/protocol/openid-connect/token |
-| Client ID | argos-client |
-| Redirect URL | http://127.0.0.1:18123/callback |
-| Scope Keycloak | openid profile |
-
-No Insomnia usar a janela interna (Use Default Browser desligado), como no
-[roteiro existente](README-CONSOLIDACAO.md#testes-reais-e-insomnia--a-executar-depois-do-plano-a).
-Não adicionar callback externo. Autenticar pessoalmente no SUAP e obter um token
-novo. Não usar o token da conta administrativa/account-console: seu azp é diferente.
-
-Para verificar **assinatura, issuer, azp, validade e papel participante** em uma
-conta Aluno sem outras roles ARGOS administrativas, reutilizar o verificador de
-testes existente, em terminal privado na raiz (requer cryptography
-46.0.5 já usado pelos testes):
+Em um terminal privado, cole o token na entrada oculta para inspecionar apenas os
+papéis ARGOS. O comando decodifica o payload localmente. A API faz a validação
+criptográfica e confere o emissor, a validade e o client.
 
 ```bash
 python3 - <<'PY'
-import getpass, json, sys, urllib.request
-sys.path.insert(0, 'tests/t55')
-from runtime import verify
-issuer = 'http://localhost:8081/realms/argos-dev'
-with urllib.request.urlopen(issuer + '/protocol/openid-connect/certs', timeout=15) as response:
-    keys = json.load(response)
-token = getpass.getpass('Access token do argos-client (entrada oculta): ')
-claims = verify(token, keys, issuer, 'argos-client', roles=('participante',))
-assert isinstance(claims.get('matricula'), str) and claims['matricula']
-assert claims['sub'] != claims['matricula']
-print('PASS: token válido, participante presente e matrícula String.')
+import base64, getpass, json
+
+token = getpass.getpass("Access token (entrada oculta): ")
+payload = token.split(".")[1]
+claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+roles = set(claims.get("realm_access", {}).get("roles", []))
+print("Papéis ARGOS:", ", ".join(sorted(roles & {"participante", "professor", "coordenador"})))
 PY
 ```
 
-O comando não imprime o token ou dados pessoais. Sem capturas/exports/chat. O
-secret SUAP continua exclusivamente no broker, nunca no client público.
+Mantenha o token apenas no ambiente local. A API usa `realm_access.roles` para
+autorizar a conta. Para uma conta só com `participante`, a API permite as rotas
+de participante e retorna 403 nas rotas de professor. O acesso a essas rotas é
+testado com as contas fictícias.
 
-## 5. Encerrar
+## Validação automatizada
 
-```bash
-docker compose --env-file .env -p argos-suap-local -f tests/compose.t33-homologation.yaml down
-```
-
-Remove somente os dois contêineres e a rede do ensaio. Os dados em tmpfs são
-**descartáveis**, inclusive o usuário autenticado. Não usar `down -v` ou prune.
-Se pausou o Keycloak habitual, retomar com `docker compose start keycloak`.
-O banco/volumes habituais permanecem na versão original e não são migrados.
-
-## Validação automática sem conta institucional
+A T33 usa fixtures sintéticas, um PostgreSQL em tmpfs e um Keycloak por vez.
+Os dois comandos testam a mesma política de grupos e mappers em realms separados
+do ambiente habitual. O teste de desenvolvimento passa primeiro pela atualização
+do Keycloak de 26.0.7 para 26.8.2 no mesmo banco de teste.
 
 ```bash
-python3 tools/keycloak_t33_homologation.py --smoke-test
+python3 tests/t33/runtime.py
+python3 tests/t33/runtime.py --realm argos-dev
 ```
 
-Usa projeto aleatório, porta aleatória, credenciais sintéticas e nenhum .env real.
-Confere issuer, callback localhost gerado, instalação/reaplicação dos grupos
-FORCE e ausência de grants ARGOS incondicionais. Intercepta o redirect **antes de acessar SUAP**. Encerra
-sozinho, deixando provider OFF e cleanup PASS, zero contêineres/redes/volumes
-persistentes próprios. Não comprova login institucional real ou papéis da issue.
-
-## Servidor — fora deste ensaio
-
-Para o servidor: a imagem proposta é a oficial 26.8.2 por digest. Não habilitar
-federação em produção nesta entrega. Homologar papéis no SUAP real, aplicações,
-limitações de arrays/trim, ID estável e transição antes de uma ativação autorizada. Seguir backup, perfil protegido antes do upgrade, restore ensaiado e
-migração no [README](README.md#servidor--somente-administrador-autorizado).
-A base nativa parcial pode ser preparada sobre Plano B OFF com:
-
-```bash
-python3 tools/keycloak_t33_native.py --url https://argos.murlok.dev/auth --username argos-admin
-python3 tools/keycloak_t33_native.py --url https://argos.murlok.dev/auth --username argos-admin \
-  --apply --backup /caminho/privado/native-before.json
-```
-
-Esperado DRY-RUN/APPLIED e provider_enabled=false, com limitações explícitas. Recusa
-qualquer mapper de broker diferente dos dois mappers gerenciados; a migração de configuração antiga deve
-ser revisada antes da troca de imagem. **Não é
-comando de ativação.** Só após homologação aprovada, análise das limitações e testes completos,
-Code/escopos/ID estável e autorização da equipe poderá ocorrer ativação separada,
-com manutenção/transição de tokens antigos. A seleção nativa continua limitada a um campo; não há ativador de produção nem
-extensão de fallback neste caminho.
-
-Rollback: provider OFF/manutenção; restaurar configuração pelos backups mantendo
-IDs/usuários/links/keys. Para voltar 26.8.2→26.0.7 é preciso restaurar só o banco
-Keycloak e a imagem correspondentes; não iniciar versão antiga sobre schema migrado.
-
-### Instalações que chegaram a carregar a extensão removida
-
-Nenhuma migração de servidor foi executada pelo agente. Se uma instalação local
-ou servidor tiver usado o candidato anterior, não basta trocar a imagem enquanto
-o IdP referencia a classe removida. Em manutenção e com SUAP OFF, guardar backup
-do banco/configuração; remover **somente o mapper complementar** do IdP pelo
-painel/API autorizados, mantendo o alias suap e seus vínculos. Restaurar também o
-modelo original de full name no scope profile, se ele tiver sido migrado para
-suap_nome; o backup anterior contém fullNameMapper. Preservar IDs/flags/demais
-mappers. Revisar concessões dos grupos antigos e sessões/tokens sem apagar
-indiscriminadamente roles administrativas, usuários, identidades ou atributos.
-O instalador nativo recusa mappers de broker alheios/divergentes para exigir essa revisão.
-
-## Registro do teste institucional já realizado
-
-Registrado em 07/12/2026: o responsável informou que realizou o login local e
-conseguiu acessar seus dados. Nenhum token/perfil foi armazenado ou enviado ao
-agente. Esse relato precede a configuração de grupos desta revisão; repetir o
-login para conferir participante. Não comprova Docente real ou casos integrados.
+O ensaio descartável anterior continua disponível para conferir a geração do
+callback local sem usar o SUAP real com
+`python3 tools/keycloak_t33_homologation.py --smoke-test`. O procedimento para o
+realm publicado está no [guia de deploy](../../docs/infra/deploy.md#atualizar-os-papéis-suap).

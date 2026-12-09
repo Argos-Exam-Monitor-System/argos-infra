@@ -16,7 +16,7 @@ services:
       retries: 30
   keycloak:
     image: ${T33_IMAGE:?Use tests/t33/runtime.py}
-    command: ${T33_COMMAND:?Use tests/t33/runtime.py} --http-enabled=true --hostname-strict=false --http-relative-path=/auth --import-realm
+    command: ${T33_COMMAND:?Use tests/t33/runtime.py} --http-enabled=true --hostname-strict=false --http-relative-path=${T33_HTTP_PATH:-/auth} --import-realm
     depends_on:
       postgres:
         condition: service_healthy
@@ -29,10 +29,11 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${T33_ADMIN_PASSWORD:?Use tests/t33/runtime.py}
       KC_LOG_LEVEL: "INFO,org.keycloak.broker:ERROR,org.keycloak.social.user_profile_dump:OFF"
       ARGOS_DASHBOARD_ORIGIN: https://dashboard.t33.example.invalid
+      ARGOS_DEV_PASSWORD: ${T33_DEV_PASSWORD:-t33-fixture-only}
     ports:
       - "127.0.0.1::8080"
     volumes:
-      - ../keycloak/realms/argos.json:/opt/keycloak/data/import/argos-realm.json:ro
+      - ../keycloak/realms/${T33_REALM:-argos}.json:/opt/keycloak/data/import/${T33_REALM:-argos}-realm.json:ro
       - ../keycloak/themes/argos:/opt/keycloak/themes/argos:ro
     tmpfs:
       - /opt/keycloak/data:uid=1000,gid=0,mode=0770

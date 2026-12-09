@@ -95,6 +95,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/t33-venv"
           "$RUNNER_TEMP/t33-venv/bin/pip" install 'cryptography==46.0.5'
           "$RUNNER_TEMP/t33-venv/bin/python" tests/t33/runtime.py | tee "$RUNNER_TEMP/t33-results.jsonl"
+          "$RUNNER_TEMP/t33-venv/bin/python" tests/t33/runtime.py --realm argos-dev | tee "$RUNNER_TEMP/t33-dev-results.jsonl"
       - name: Regressão T02 e T55 na imagem oficial
         run: |
           set -o pipefail
@@ -113,6 +114,7 @@ jobs:
           name: t33-runtime-evidence
           path: |
             ${{ runner.temp }}/t33-results.jsonl
+            ${{ runner.temp }}/t33-dev-results.jsonl
             ${{ runner.temp }}/t55-results.jsonl
             ${{ runner.temp }}/t33-homologation-results.jsonl
             ${{ runner.temp }}/theme-26.0.7-results.jsonl
