@@ -557,9 +557,9 @@ Utilizar os estados PASS, FAIL, BLOCKED e A EXECUTAR.
 
 ## 17. Registro de implementação e validação
 
-- [Contrato de observabilidade, acesso, retenção e logs](../infra/observability.md)
-- [Roteiro único de homologação e Insomnia](../../tests/t35/README.md)
-- [Resultados por critério, evidências T42 e ordem de PRs](../../tests/t35/RESULTADOS.md)
+- [Contrato de observabilidade, acesso, retenção e logs](../observability.md)
+- [Roteiro único de homologação e Insomnia](../../../tests/t35/README.md)
+- [Resultados por critério, evidências T42 e ordem de PRs](../../../tests/t35/RESULTADOS.md)
 
 Na entrega histórica 1.1 (PR #59), o ensaio local comprovou scrape de API, RabbitMQ e duas réplicas de Relatórios.
 Evidências depende da T22. O fluxo de Relatórios pela interface pública depende
@@ -570,4 +570,4 @@ estavam pendentes no registro original.
 Na revisão 1.2, a API, a T22/T23, a T27 e a T48 foram exercitadas com tráfego
 sintético no Compose habitual. O proxy HTTPS e o provisionamento foram validados
 em teste automatizado com certificado sintético. O acesso ao servidor publicado e o
-aceite do CI remoto são etapas de revisão. [Resultados da revisão](../../tests/t35/RESULTADOS.md#revisão-12--09122026)
+aceite do CI remoto são etapas de revisão. [Resultados da revisão](../../../tests/t35/RESULTADOS.md#revisão-12--09122026)

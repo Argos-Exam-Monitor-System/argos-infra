@@ -21,12 +21,12 @@ Consolidar os documentos de gerência exigidos pelo integrador. Usar a baseline 
 
 | Entregável | Formatos | Conteúdo verificável |
 | --- | --- | --- |
-| EAP | [Markdown](../gerencia/eap.md) · [PDF](../gerencia/eap.pdf) | Hierarquia de entregas e pacotes de trabalho, com vínculo aos IDs das tarefas e às issues dos seis repositórios. |
-| Cronograma | [Markdown](../gerencia/cronograma.md) · [PDF](../gerencia/cronograma.pdf) | Seis sprints, com data, marco, tarefas, dependências e critério observável de saída. Incluir janela de correções e apresentação. |
-| Matriz RACI | [Markdown](../gerencia/raci.md) · [PDF](../gerencia/raci.pdf) | Executores identificados a partir dos planos e issues, um A por linha e papéis A/C/I derivados das frentes identificados para revisão. |
-| Plano de comunicação | [Markdown](../gerencia/plano-de-comunicacao.md) · [PDF](../gerencia/plano-de-comunicacao.pdf) | Público, canal, responsável, cadência, registro e encaminhamento de bloqueios. Validar canal rápido e combinados informais. |
-| Registro de riscos | [Markdown](../gerencia/registro-de-riscos.md) · [PDF](../gerencia/registro-de-riscos.pdf) | Fonte, impacto, responsável, gatilho, resposta, estado e próxima ação. Preservar contingências e ordem de corte. |
-| Estimativa de custos | [Markdown](../gerencia/estimativa-de-custos.md) · [PDF](../gerencia/estimativa-de-custos.pdf) | Configuração observada, preços de referência, premissas de uso, horizonte e memória de cálculo. |
+| EAP | [Markdown](../../gerencia/eap.md) · [PDF](../../gerencia/eap.pdf) | Hierarquia de entregas e pacotes de trabalho, com vínculo aos IDs das tarefas e às issues dos seis repositórios. |
+| Cronograma | [Markdown](../../gerencia/cronograma.md) · [PDF](../../gerencia/cronograma.pdf) | Seis sprints, com data, marco, tarefas, dependências e critério observável de saída. Incluir janela de correções e apresentação. |
+| Matriz RACI | [Markdown](../../gerencia/raci.md) · [PDF](../../gerencia/raci.pdf) | Executores identificados a partir dos planos e issues, um A por linha e papéis A/C/I derivados das frentes identificados para revisão. |
+| Plano de comunicação | [Markdown](../../gerencia/plano-de-comunicacao.md) · [PDF](../../gerencia/plano-de-comunicacao.pdf) | Público, canal, responsável, cadência, registro e encaminhamento de bloqueios. Validar canal rápido e combinados informais. |
+| Registro de riscos | [Markdown](../../gerencia/registro-de-riscos.md) · [PDF](../../gerencia/registro-de-riscos.pdf) | Fonte, impacto, responsável, gatilho, resposta, estado e próxima ação. Preservar contingências e ordem de corte. |
+| Estimativa de custos | [Markdown](../../gerencia/estimativa-de-custos.md) · [PDF](../../gerencia/estimativa-de-custos.pdf) | Configuração observada, preços de referência, premissas de uso, horizonte e memória de cálculo. |
 
 Os seis Markdown são os originais. Os seis PDFs são exportações aprovadas para entrega, em `docs/gerencia/`.
 
@@ -37,7 +37,7 @@ Relatórios de incidentes e resumo de testes da [T42](https://github.com/Argos-E
 ## 3. Rastreabilidade e regras
 
 - Usar o Plano de Tarefas para os pacotes, a baseline, as dependências e os riscos. Usar as issues para alterações posteriores e evidências de execução. Manter divergências com as duas fontes e o efeito na entrega.
-- Usar [`docs/project`](../project/README.md) e o [registro de decisões](../project/decisoes.md) como referências canônicas. São aplicáveis `PL-D2` (datas), `PL-D6` (divisão), `PL-D5` (contingência SUAP), `INF-I1` a `INF-I4` e `INF-I8` (deploy) e `0312-Q16` (originais em Markdown).
+- Usar [`docs/project`](../../project/README.md) e o [registro de decisões](../../project/decisoes.md) como referências canônicas. São aplicáveis `PL-D2` (datas), `PL-D6` (divisão), `PL-D5` (contingência SUAP), `INF-I1` a `INF-I4` e `INF-I8` (deploy) e `0312-Q16` (originais em Markdown).
 - Em 09/12 a equipe confirmou a mudança de responsabilidade de T34 e T50 de Vitor para Murilo. O plano original preserva a atribuição a Vitor. A T34 registra a transferência em 05/12. A T50 mantém Vitor no quadro histórico e Murilo como assignee.
 - Na comunicação, manter a T46 como rotina compartilhada. O [comentário de replanejamento](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/23#issuecomment-7319350155) registra essa mudança. O Cronograma Individual prevê atualização diária do Kanban e do diário, vínculo com evidências e validação no Compose real para fechar integrações.
 - Para riscos, partir das pp. 12–13 do Plano de Tarefas, incluindo base atrasada, atraso no fluxo de ingresso/eventos, cliente sem código inicial, repositório de Evidências (resolvido no plano), diferença nas máquinas de teste, compatibilidade Chrome/Edge, concentração de commits e dependência T48 → T39. Referenciar a contingência SUAP de `PL-D5` e a T31 como primeiro adiamento possível. Registrar qualquer acionamento somente com evidência.
@@ -106,5 +106,5 @@ A meta interna era 06/12, com correções de 07 a 10/12 e apresentação em 11/1
 - ARGOS — Cronograma Individual, dezembro/2026. Atribuições, rotina, precedências e divergências da agenda.
 - ARGOS — Planejamento do argos-infra, 01/12/2026, pp. 3–6. Tarefas e decisões de infraestrutura.
 - Captura “Resumo da minha VPS” e confirmação de equipe compartilhadas na aprovação da SPEC em 09/12/2026.
-- [Escopo canônico](../project/requisitos/escopo.md), [decisões](../project/decisoes.md), [deploy](../infra/deploy.md) e [instruções do repositório](../../AGENTS.md).
+- [Escopo canônico](../../project/requisitos/escopo.md), [decisões](../../project/decisoes.md), [deploy](../deploy.md) e [instruções do repositório](../../../AGENTS.md).
 - [T44](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/13), [T50](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/10), [T34](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/12), [T33](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/14) e [T46](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/23).

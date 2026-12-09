@@ -47,7 +47,7 @@ docker compose @t48Compose stop minio
 
 A validação exercita as operações S3 do adaptador. A limpeza de versões
 temporárias aguarda integração com a reserva do backend, conforme o
-[procedimento de limpeza](../../README.md#finalização-e-limpeza-de-temporários-da-t48).
+[procedimento de limpeza](../../docs/infra/operacao.md#finalização-e-limpeza-de-temporários-da-t48).
 O consumidor segue desativado.
 
 ## Leitura de PDFs já gerados

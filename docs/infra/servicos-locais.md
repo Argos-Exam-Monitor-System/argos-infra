@@ -1,21 +1,74 @@
-# Infraestrutura local
+# Desenvolvimento local
 
-Documento interno da infraestrutura. A visão do sistema inteiro (componentes, comunicação e produção) está em [docs/project/arquitetura](../project/arquitetura/README.md).
+Use um diretório de trabalho com o clone de `argos-infra` e os clones dos componentes que pretende executar. Mantenha as versões compatíveis com os contratos da [fonte de verdade](../project/README.md). Os [repositórios de cada aplicação](../../README.md#arquitetura) documentam suas ferramentas e seus builds.
 
-Conteúdo trazido de `docs/reference/architecture.md`, que saiu na unificação da documentação em 03/12/2026.
+## Preparar e iniciar
 
-## Serviços do Compose local
+1. Use Git, Docker Engine e Docker Compose 2.24.4 ou posterior. Confirme que as portas locais estão livres.
+2. Na raiz do clone, execute `cp -n .env.example .env`. Configure `ARGOS_DEV_PASSWORD` e substitua as senhas e chaves de exemplo. Empregue credenciais distintas para serviços distintos e use os mesmos valores em cada cliente que depende deles. Deixe `SUAP_ENABLED=false` para testes com o realm local. O override de desenvolvimento carrega automaticamente com a base.
+3. Execute os comandos a seguir.
 
-| Serviço | Imagem/build | Porta interna; variável de porta no host | Persistência/saúde |
-| --- | --- | --- | --- |
-| PostgreSQL | `postgres:16.6-alpine` | 5432; `POSTGRES_PORT` | `postgres_data`; `pg_isready` |
-| RabbitMQ | `rabbitmq:3.13.7-management-alpine` | 5672/15672/15692; `RABBITMQ_PORT`, `RABBITMQ_MANAGEMENT_PORT`, métricas em 15692 | `rabbitmq_data`; diagnostics ping |
-| MinIO | build local release `RELEASE.2025-09-06T17-38-46Z` | 9000/9001; `MINIO_API_PORT`, `MINIO_CONSOLE_PORT` | `minio_data`; HTTP live |
-| minio-init | build mc `RELEASE.2024-10-29T15-34-59Z` | sem porta | job aguarda MinIO saudável; cria bucket privado |
-| Keycloak | `quay.io/keycloak/keycloak:26.8.2` fixada por digest | 8080; `KEYCLOAK_PORT` | `keycloak_data`; HTTP readiness na 9000; aguarda PostgreSQL |
-| Prometheus | `prom/prometheus:v3.5.5` | Loopback do host, `PROMETHEUS_PORT` (9090) | `prometheus_data`; `/-/ready` |
-| Grafana | `grafana/grafana:12.4.16` | Loopback do host, `GRAFANA_PORT` (3000) | `grafana_data`; `/api/health` |
+```bash
+docker compose config --quiet
+docker compose up -d --build
+docker compose ps -a
+```
 
-Prometheus e Grafana iniciam no comando padrão. Consulte os destinos de scrape, as credenciais e o acesso pelo domínio no [guia de observabilidade](observability.md).
+PostgreSQL, RabbitMQ, MinIO, Keycloak, Prometheus e Grafana devem ficar saudáveis. Os coletores sobem por padrão. Consulte as [credenciais, a rede do host e os destinos de scrape](observability.md#desenvolvimento). `rabbitmq-init` e `minio-init` devem terminar com código 0. Consulte a [tabela de serviços e portas](../../README.md#desenvolvimento).
 
-O Compose é dividido conforme a decisão `INF-I8`: `compose.yaml` traz a base comum, sem portas, e `compose.override.yaml` traz o desenvolvimento local, carregado automaticamente; a produção fica em `compose.prod.yaml` (issue #12). Todas as portas publicadas em desenvolvimento são vinculadas a `127.0.0.1`. A rede Compose de desenvolvimento é `argos-local`. O script de inicialização cria banco e usuário separados para Keycloak no PostgreSQL; é executado automaticamente apenas na inicialização de um diretório novo. Variáveis e padrões locais estão em `.env.example` e README. O Keycloak usa `start-dev` e importa o realm de `keycloak/realms/argos-dev.json`. Para aplicar a [federação SUAP da T33 no realm habitual](../../tests/t33/HOMOLOGACAO.md), use a ferramenta de provisionamento após a subida do Compose. API, dashboard, cliente, serviços de evidências e relatórios são executados separadamente no desenvolvimento.
+## Conectar as aplicações
+
+| Aplicação | Configuração local |
+| --- | --- |
+| Backend | Perfil `local`. Use `DB_HOST=127.0.0.1` e mapeie `DB_PORT`, `DB_NAME`, `DB_USERNAME` e `DB_PASSWORD` para `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER` e `POSTGRES_PASSWORD`. Use `http://localhost:8081/realms/argos-dev` como issuer padrão. [README](https://github.com/Argos-Exam-Monitor-System/argos-backend/blob/develop/README.md) |
+| Dashboard | Abra `http://localhost:5173/login`. Configure `VITE_DATA_SOURCE=api` para consultar o Backend, pois o modo padrão usa demonstração. [README](https://github.com/Argos-Exam-Monitor-System/argos-dashboard/blob/develop/README.md) |
+| Cliente | No Windows, configure `ARGOS_API_BASE_URL=http://localhost:8080/api/v1` para uma API acessível nesse endereço. Em máquinas distintas, use os endereços autorizados da API e do emissor, respeitando o issuer OIDC e a exigência de HTTPS fora do loopback. [README](https://github.com/Argos-Exam-Monitor-System/argos-client/blob/develop/README.md) |
+| Evidências | Use a URL do JWKS da API, as credenciais de Evidências para S3 e AMQP e um diretório de estado persistente para o journal SQLite. [README](https://github.com/Argos-Exam-Monitor-System/argos-evidence/blob/develop/README.md) |
+| Relatórios | Use as credenciais de Relatórios, as chaves distintas de dados e reserva e os buckets configurados na infra. Para executar junto à API no host, o roteiro usa a porta 8083. [README](https://github.com/Argos-Exam-Monitor-System/argos-report/blob/develop/README.md) |
+
+Processos no host usam as portas publicadas em loopback. Contêineres na rede `argos-local` usam os nomes DNS do Compose, como `postgres:5432`, `rabbitmq:5672` e `minio:9000`. Os nomes DNS do Docker só resolvem nas redes correspondentes. Se o Cliente Windows estiver em outra máquina, o loopback dele aponta para o próprio Windows.
+
+## Realm de desenvolvimento
+
+O Compose usa a imagem oficial Keycloak 26.8.2, fixada por digest. O Keycloak importa `keycloak/realms/argos-dev.json` na criação do realm. Os clients públicos usam Authorization Code com PKCE S256. O Dashboard exige a origem `localhost:5173`; preserve o mesmo host do emissor configurado no Backend. As contas fictícias abaixo compartilham o valor local de `ARGOS_DEV_PASSWORD` definido antes da primeira importação.
+
+| Conta | Matrícula fictícia | Papéis |
+| --- | --- | --- |
+| `professor-a` | `90000001` | professor |
+| `professor-b` | `90000002` | professor |
+| `coordenador` | `90000003` | coordenador, professor |
+| `participante-1` | `90000004` | participante |
+| `participante-2` | `90000005` | participante |
+| `participante-3` | `90000006` | participante |
+
+O console em `http://localhost:8081/admin/` usa `KEYCLOAK_ADMIN` e `KEYCLOAK_ADMIN_PASSWORD`. O Keycloak mantém um realm existente ao reiniciar. Para ajustar senhas ou selecionar o tema `argos`, use o console autorizado. [Tema](tema-login-keycloak.md) · [Contrato de identidade](../project/contratos/identidade.md) · [Realms e validade de sessões](specs/029-realms-validade-tokens-producao.md)
+
+Para provisionar a federação no realm habitual depois da subida, siga a [homologação da T33](../../tests/t33/HOMOLOGACAO.md).
+
+## Saúde e diagnóstico
+
+```bash
+docker compose ps -a
+docker compose logs --tail=100 keycloak rabbitmq-init minio-init
+curl -fsS http://127.0.0.1:9000/minio/health/live
+curl -fsS http://localhost:8081/realms/argos-dev/.well-known/openid-configuration
+```
+
+Ajuste as URLs se tiver mudado as portas no `.env`. Para Prometheus e Grafana, consulte o [procedimento de desenvolvimento](observability.md#desenvolvimento).
+
+| Sintoma | Verificação |
+| --- | --- |
+| Porta ocupada | Ajuste a variável de porta e os endereços dos consumidores. Para Keycloak, mantenha o mesmo issuer em todos os componentes. |
+| API devolve 401 | Compare issuer, realm e host do login, incluindo `localhost` versus `127.0.0.1`. |
+| Job de provisionamento falhou | Consulte os logs e verifique credenciais, nomes dos buckets e compatibilidade do estado persistido. [Operação](operacao.md) |
+| Falta o banco do Keycloak em um volume existente | Após conferir o `.env`, execute a inicialização idempotente abaixo. A inicialização automática do PostgreSQL ocorre apenas em um volume novo. |
+
+```bash
+docker compose up -d --force-recreate --wait postgres
+docker compose exec -T postgres sh /docker-entrypoint-initdb.d/10-create-keycloak-database.sh
+docker compose up -d keycloak
+```
+
+Encerre com `docker compose stop` para preservar contêineres e volumes, ou `docker compose down` para remover contêineres e rede e manter os volumes nomeados.
+
+[Validação no CI](specs/016-validacao-compose-ci.md#14-procedimentos-atuais) · [T33 e federação SUAP](../../tests/t33/README.md)

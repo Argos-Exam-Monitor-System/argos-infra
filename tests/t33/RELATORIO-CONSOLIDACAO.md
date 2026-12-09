@@ -142,7 +142,7 @@ ocorre no navegador do responsável; senha/token não são enviados ao agente.
 - `tools/keycloak_t33_update.py`, `tools/keycloak_t33_federation.py`, `tools/suap_contract_probe.py`, `tools/keycloak_t33_homologation.py`.
 - `tests/compose.t33-isolated.yaml`, `tests/compose.t33-homologation.yaml`, `tests/t33/`.
 - `tests/compose.t55-isolated.yaml`, `tests/t55/runtime.py`, `tests/t55/README.md`.
-- `docs/specs/014-federacao-keycloak-suap.md`, `016-validacao-compose-ci.md`, índice.
+- `docs/infra/specs/014-federacao-keycloak-suap.md`, `016-validacao-compose-ci.md`, índice.
 
 ## Texto sugerido para o PR
 

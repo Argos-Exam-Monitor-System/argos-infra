@@ -101,7 +101,7 @@ exercitada separadamente pelo executor deste tema.
 
 Ao atualizar as versões do Keycloak, repetir os testes dos templates e páginas
 herdadas. Ao alterar marca/fonte na dashboard, sincronizar os três assets locais
-do tema. [Spec e progresso](../specs/RASCUNHO-tema-login-keycloak.md).
+do tema. [Spec e progresso](specs/RASCUNHO-tema-login-keycloak.md).
 
 Referências técnicas: [temas do Keycloak](https://www.keycloak.org/ui-customization/themes),
 [template base 26.0.7](https://github.com/keycloak/keycloak/blob/26.0.7/themes/src/main/resources/theme/base/login/template.ftl)

@@ -53,7 +53,7 @@ Consultar os documentos oficiais atualizados antes da implementação.
 
 Caso algum documento não esteja disponível no repositório, registrar essa limitação e não inventar decisões, URLs ou critérios de teste.
 
-> **Adequação à develop em 05/12/2026:** `INF-I8` define os caminhos e a composição vigentes abaixo. O registro da execução anterior na seção 11 permanece histórico; a revalidação está em [RESULTADOS-POS-MERGE.md](../../tests/t55/RESULTADOS-POS-MERGE.md).
+> **Adequação à develop em 05/12/2026:** `INF-I8` define os caminhos e a composição vigentes abaixo. O registro da execução anterior na seção 11 permanece histórico; a revalidação está em [RESULTADOS-POS-MERGE.md](../../../tests/t55/RESULTADOS-POS-MERGE.md).
 
 ## 4. Escopo
 
@@ -507,9 +507,9 @@ Os caminhos, comandos e resultados desta seção descrevem a execução anterior
 
 ### Resultados
 
-Execução local em 05/12/2026. [Roteiro e comandos](../../tests/t55/README.md),
-[relatório completo e comparação com a issue](../../tests/t55/RESULTADOS.md).
-Saída original: [34 registros JSONL](../../tests/t55/evidencias.jsonl).
+Execução local em 05/12/2026. [Roteiro e comandos](../../../tests/t55/README.md),
+[relatório completo e comparação com a issue](../../../tests/t55/RESULTADOS.md).
+Saída original: [34 registros JSONL](../../../tests/t55/evidencias.jsonl).
 `python3 tests/t55/runtime.py` terminou com código 0 e PASS na suíte rápida.
 Os resultados abaixo são da infraestrutura isolada; não representam integração
 das aplicações nem o CI remoto. Aprovação da spec foi preservada.
@@ -565,7 +565,7 @@ monitoramento contínuo, fila local, bandeja ou ausência de perda de eventos.
 
 ### Arquivos modificados
 
-README.md, esta spec, docs/specs/README.md, referência de evolução em SPEC-006,
+README.md, esta spec, docs/infra/specs/README.md, referência de evolução em SPEC-006,
 keycloak/realm-argos.json e etapa JSON do workflow Infra CI. Criados
 keycloak/argos-realm.json, tools/keycloak_t55_update.py,
 tests/compose.t55-isolated.yaml e testes/roteiro/relatório em tests/t55.
@@ -597,7 +597,7 @@ aplicada no ambiente habitual, nem foram removidos volumes ou realms.
   mantido `matricula`/String somente no access token e os dois papéis do coordenador.
 - Origem HTTPS definitiva continua pendente T50; placeholder sem default preservado.
 - Resultados novos, cobertura CT-098/099 e limitações em
-  [RESULTADOS-POS-MERGE.md](../../tests/t55/RESULTADOS-POS-MERGE.md).
+  [RESULTADOS-POS-MERGE.md](../../../tests/t55/RESULTADOS-POS-MERGE.md).
   Evidências anteriores e status de integração não são reclassificados.
 
 ## 12. Definition of Done
