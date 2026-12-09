@@ -2,7 +2,7 @@
 
 Regras comuns ao cliente (que gera e assina os eventos), à API (que recebe, confere e reaplica a blacklist) e à dashboard (que mostra). O formato das rotas e dos campos JSON está no OpenAPI do backend; este documento fixa o que precisa ser igual dos dois lados.
 
-Decisões de origem: `PT-PD-01`, `PT-PD-06`, `API-Q-10`, `T16`, `0412-classification`, `0412-HMAC`, as `015-*` (spec 015 do backend, T20), as `028-*` (spec 028 do backend, T54) e as `CLI-007-*` (spec 007 do argos-client, T11) no [registro de decisões](../decisoes.md).
+Decisões de origem: `PT-PD-01`, `PT-PD-06`, `API-Q-10`, `T16`, `0412-classification`, `0412-HMAC`, as `015-*` (spec 015 do backend, T20), as `028-*` (spec 028 do backend, T54), as `CLI-007-*` (spec 007 do argos-client, T11) e as `CLI-009-*` (spec 009 do argos-client, T18 e T31) no [registro de decisões](../decisoes.md).
 
 ## Classificação
 
@@ -11,6 +11,7 @@ Decisões de origem: `PT-PD-01`, `PT-PD-06`, `API-Q-10`, `T16`, `0412-classifica
 - A classificação não depende do `type`: é alerta quando o evento bate com a blacklist da sessão. Os sinais gerais (RN-19) são sempre alerta.
 - Todo alerta do cliente aciona uma captura de tela (RF-36). O print não é um `type`: vem em um evento de alerta, com `evidence_id` e `evidence_sha256`.
 - Nos alertas de processo, a captura sai quando uma janela do item está em foco, em um evento novo do mesmo `type` com `still_active = true`. O alerta de abertura, o de encerramento e o de um item que nunca tem janela em foco ficam sem print (`CLI-007-P-11`).
+- No alerta de endereço (`browser_url_changed`) vale a mesma regra: a captura sai quando a janela daquele endereço está em foco, no próprio evento ou em um evento novo com `still_active = true`. Os alertas de depurador, relógio, extensão e monitor adicional pedem a captura no próprio evento. O bloqueio da sessão do Windows fica sem print (`CLI-009-P-02`, `CLI-009-P-04`).
 - A API reaplica a blacklist da versão do evento e sinaliza a divergência de classificação (RF-39).
 
 ### Reaplicação e divergência
@@ -22,12 +23,12 @@ Decisões de origem: `PT-PD-01`, `PT-PD-06`, `API-Q-10`, `T16`, `0412-classifica
 
 ### Campos de `data` usados na reaplicação
 
-`015-P-03`. Campos de texto; ausentes ou vazios não batem com nenhuma regra.
+`015-P-03`, com a comparação de `urls` alterada pela `CLI-009-D-03`. Campos de texto; ausentes ou vazios não batem com nenhuma regra.
 
 | `type` | Campos de `data` | Regra e comparação |
 | --- | --- | --- |
 | `process_started`, `process_ended` | `name`, `original_name`, `signer`, `command_line` (e `path`, só informativo) | `process_names` com `name` e `original_names` com `original_name`, iguais sem diferenciar maiúsculas; `signers` igual; `command_line_contains` como trecho de `command_line`, sem diferenciar maiúsculas |
-| `browser_url_changed` | `url` | `domains`: host igual ou subdomínio; `urls`: prefixo, sem diferenciar maiúsculas |
+| `browser_url_changed` | `url` | `domains`: host igual ou subdomínio; `urls`: trecho contido em `url`, em qualquer ponto, sem diferenciar maiúsculas; termo vazio não bate |
 | `browser_extension_detected`, `vscode_extension_detected` | `extension_id` | `extension_ids`, igual sem diferenciar maiúsculas |
 | `window_focus_changed` | `window_title` | Não reaplicada: o título é registro (`PT-PD-03`) |
 
@@ -42,6 +43,16 @@ O cliente não envia `signer` (`CLI-007-D-06`): a assinatura digital do executá
 | `still_active` | `true` no evento de captura repetida de uma ocorrência que continua. Não é uma nova abertura |
 | `already_running` | `true` quando o programa da blacklist já estava aberto no início do monitoramento ou na troca de versão da blacklist |
 | `process_count` | Quantidade de processos da instância do programa, quando há mais de um |
+
+`CLI-009-P-01`. Nos eventos de navegador, integridade, extensões e dispositivos, com o mesmo sentido; ausentes quando não se aplicam.
+
+| Campo | `type` | Significado |
+| --- | --- | --- |
+| `still_active` | `browser_url_changed` | `true` no evento de captura de um endereço da blacklist já informado: quando a janela ganha o foco e, depois, no máximo a cada 2 min enquanto o endereço continua aberto e a janela em foco. Não é uma nova navegação |
+| `already_open` | `browser_url_changed` | `true` para a página que já estava aberta no início do monitoramento e para a que passou a bater com a blacklist na troca de versão |
+| `already_installed` | `browser_extension_detected`, `vscode_extension_detected` | `true` para a extensão da blacklist que já estava lá no início do monitoramento ou na troca de versão da blacklist |
+| `already_connected` | `monitor_connected`, `removable_storage_connected` | `true` quando já havia mais de um monitor, ou a unidade já estava ligada, no início do monitoramento |
+| `already_attached` | `debugger_attached` | `true` quando o depurador já estava ligado no início do monitoramento |
 
 ## Origem
 
@@ -73,6 +84,29 @@ Versão de 03/12 (`API-Q-10`). A API valida o `type` contra esta lista; `type` n
 | `client_tampering_detected` | Adulteração do cliente ou da fila local | RN-19 | T32 |
 
 Acesso remoto chega como `process_started` com o item da blacklist. Navegador não suportado também chega como `process_started`, classificado como alerta (`PT-PD-12`).
+
+Nesta entrega o cliente não gera `browser_ai_sidebar_opened` (`CLI-009-D-02`), `network_changed`, `proxy_changed`, `windows_session_switched` (`CLI-009-D-06`) nem `virtual_machine_detected` (`CLI-009-P-09`). Os `type` continuam no catálogo e a API continua aceitando-os.
+
+### Dados dos eventos de navegador, integridade, extensões e dispositivos
+
+Spec 009 do argos-client (`CLI-009-P-01`, `CLI-009-P-03`, `CLI-009-P-05` e `CLI-009-P-06`). Os campos marcados com `*` só aparecem quando valem `true`.
+
+| `type` | Classificação | `data` |
+| --- | --- | --- |
+| `browser_url_changed` | alerta quando bate com a blacklist; senão, registro | `browser` (`chrome` ou `edge`), `url`, `pid` (processo dono da janela), `focused`\* (a janela estava em foco na leitura), `already_open`\*, `still_active`\* |
+| `debugger_attached` | alerta | `already_attached`\* |
+| `clock_changed` | alerta | Relógio: `kind` = `clock` e `shift_seconds`, inteiro, positivo quando o relógio foi adiantado. Fuso: `kind` = `timezone`, `from` e `to` (identificadores do fuso no Windows), `offset_minutes_from` e `offset_minutes_to` (minutos a leste de Greenwich) |
+| `windows_session_locked` | alerta | `{}` |
+| `browser_extension_detected` | alerta quando `extension_id` está na blacklist; senão, registro | `browser`, `extension_id`, `name` e `version` (quando o manifesto traz), `source` (`store`, `developer`, `command_line` ou `external`), `already_installed`\* |
+| `vscode_extension_detected` | alerta quando `extension_id` está na blacklist; senão, registro | `extension_id` (no formato `editor.nome`), `name` e `version` (quando o manifesto traz), `already_installed`\* |
+| `monitor_connected` | alerta | `monitors` (monitores ativos agora), `previous` (na leitura anterior; ausente com `already_connected`), `already_connected`\* |
+| `removable_storage_connected` | registro | `drive` (letra, como `E:`), `kind` (`removable` para pendrive e cartão, `external` para disco externo), `bus` (`usb`, `sd` ou `other`), `already_connected`\* |
+
+- O `url` é o endereço da aba ativa de uma janela do Chrome ou do Edge, inclusive janela atrás de outra, minimizada e anônima. Vai inteiro, com os parâmetros, sem usuário e senha, sem o trecho depois de `#` e cortado em 2.048 caracteres; o cliente completa `https://` quando o navegador esconde o protocolo (`CLI-009-P-03`).
+- Sai um `browser_url_changed` por janela quando o endereço muda; trocar de aba conta como mudança. Texto digitado na barra de endereço e fechamento da janela não geram evento.
+- Cada sinal gera um evento quando a situação aparece, e não a cada leitura enquanto ela dura. O desbloqueio da sessão e a entrada ou saída do horário de verão não geram evento.
+- A extensão do navegador que conta é a habilitada; no VS Code, a instalada (`CLI-009-D-04`). Desabilitar ou remover não gera evento; voltar gera.
+- Da unidade de armazenamento o cliente lê só a letra, o tipo e a ligação. Rótulo, número de série, tamanho e conteúdo não são lidos.
 
 ### Eventos gerados pela API
 
