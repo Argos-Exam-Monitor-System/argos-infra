@@ -1,0 +1,40 @@
+diff --git a/src/main/java/br/edu/argos/report/messaging/ReservedReportGeneration.java b/src/main/java/br/edu/argos/report/messaging/ReservedReportGeneration.java
+--- a/src/main/java/br/edu/argos/report/messaging/ReservedReportGeneration.java
++++ b/src/main/java/br/edu/argos/report/messaging/ReservedReportGeneration.java
+@@ -252,7 +252,7 @@ public final class ReservedReportGeneration {
+         if (existing.isPresent()) {
+           bytes = storage.verifyDefinitive(existing.get());
+         } else {
+-          Rendered rendered = render(request, publisher, lease);
++          Rendered rendered = render(request, publisher, lease, attempt);
+           bytes = rendered.bytes();
+           renderNanos = rendered.nanos();
+         }
+@@ -316,19 +316,26 @@ public final class ReservedReportGeneration {
+    * Gera o PDF com o Jasper; a falha segue para {@link #failBeforeFinalization}. A duração do
+    * sucesso só é registrada depois da autorização {@code ready} ({@link ReportMetrics#generated}).
+    */
+-  private Rendered render(ReportRequest request, StatusPublisher publisher, ReportLease lease)
++  private Rendered render(
++      ReportRequest request, StatusPublisher publisher, ReportLease lease, UUID attempt)
+       throws Exception {
+     lease.renew();
+     publisher.publish(ReportStatus.processing(request.reportId()));
+     var sample = metrics.start();
++    String observation = " report_id=" + request.reportId() + " attempt_id=" + attempt;
++    LOG.info("t39_render_started" + observation);
+     long started = System.nanoTime();
++    boolean success = false;
+     try {
+       byte[] bytes = renderer.render(request, lease::renew);
++      success = true;
+       return new Rendered(bytes, System.nanoTime() - started);
+     } catch (Rejected | Unavailable | InterruptedException interrupted) {
+       throw interrupted;
+     } catch (Exception failure) {
+       metrics.failed(request.type());
+       metrics.finished(request.type(), sample, false);
+       throw failure;
++    } finally {
++      LOG.info("t39_render_finished" + observation + " success=" + success);
+     }
