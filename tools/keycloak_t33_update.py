@@ -63,6 +63,8 @@ def provider(environment):
             raise PreflightError('Ativação recusada: credenciais obrigatórias ausentes.')
         raise PreflightError('Ativação BLOCKED: contrato e homologação de produção exigem autorização separada; ver SPEC-014.')
     result = json.loads((ROOT / 'keycloak/suap/provider.json').read_text())
+    # A preparação sempre começa desabilitada, mesmo se o template divergir.
+    result['enabled'] = False
     # Substituição explícita em memória: não é importação com placeholders.
     result['config']['clientId'] = client_id
     result['config']['clientSecret'] = secret
