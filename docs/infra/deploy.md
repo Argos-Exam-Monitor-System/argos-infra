@@ -73,6 +73,64 @@ Serve para `api`, `dashboard`, `evidence` e `report`. O script troca a versão n
 
 Mudanças do próprio infra (Compose, Nginx, Keycloak) entram por PR e sobem com `bash scripts/deploy.sh infra <tag do infra>`. Esse comando recusa rodar se houver arquivos editados à mão no servidor.
 
+## Atualizar os papéis SUAP
+
+O realm `argos` usa o Keycloak 26.8.2 por trás do Nginx em
+`https://argos.murlok.dev/auth`. O retorno cadastrado no SUAP é
+`https://argos.murlok.dev/auth/realms/argos/broker/suap/endpoint`. A importação na
+subida serve para criar o realm na primeira instalação. Em um realm existente,
+a atualização usa a API administrativa, com o SUAP ativo ou inativo.
+
+O responsável pelo deploy deve executar os comandos a partir de uma cópia do
+`argos-infra` que já contenha a correção, usando a credencial administrativa
+autorizada. Substitua `argos-admin` se a conta master tiver outro nome.
+
+```bash
+backup_dir=$(mktemp -d)
+python3 tools/keycloak_t33_native.py --url https://argos.murlok.dev/auth \
+  --realm argos --username argos-admin --roles-only
+python3 tools/keycloak_t33_native.py --url https://argos.murlok.dev/auth \
+  --realm argos --username argos-admin --roles-only --apply \
+  --backup "$backup_dir/argos-suap-roles-before.json"
+python3 tools/keycloak_t33_native.py --url https://argos.murlok.dev/auth \
+  --realm argos --username argos-admin --roles-only
+```
+
+O primeiro comando mostra os grupos e mappers a corrigir. Aplique depois de
+conferir o plano. A última execução deve apresentar listas vazias e o mesmo valor
+de `provider_enabled`. Guarde o backup privado de configuração; ele só é criado
+quando há alterações. Colisões com recursos de mesmo nome que não correspondam à
+política da T33 exigem revisão no console antes de aplicar. O script atua nos
+grupos `suap-alunos` e `suap-docentes`, suas associações com realm roles, e nos
+dois mappers correspondentes. A API do Keycloak aplica essas alterações em
+execução, dispensando reinício ou reimportação.
+
+Confirme o resultado depois de um novo login pelo provedor, consultando **Users →
+Groups** e **Role mapping** com papéis herdados. Os tokens já emitidos mantêm os
+papéis que tinham quando foram emitidos. Em **Clients → argos-client → Client
+scopes → Evaluate**, confira `realm_access.roles` no token gerado. Se a role
+estiver no usuário mas faltar no token, confira o client scope padrão `roles` e
+seu mapper de realm roles antes de mexer no provedor.
+
+Para uma instalação nova, rode primeiro a preparação versionada da T33 com o
+SUAP desabilitado. Use a origem acima e a conta master nos três comandos. Preencha
+as credenciais institucionais de produção no `.env` privado, com
+`SUAP_ENABLED=false` durante a preparação.
+
+```bash
+backup_dir=$(mktemp -d)
+python3 tools/keycloak_t33_update.py --url https://argos.murlok.dev/auth \
+  --username argos-admin --prepare-profile --apply --backup "$backup_dir/profile-before.json"
+python3 tools/keycloak_t33_update.py --url https://argos.murlok.dev/auth \
+  --username argos-admin --env-file .env --apply --backup "$backup_dir/t33-before.json"
+python3 tools/keycloak_t33_native.py --url https://argos.murlok.dev/auth \
+  --username argos-admin --apply --backup "$backup_dir/t33-native-before.json"
+```
+
+Isso instala os mesmos mappers de papéis. A habilitação institucional da nova
+instância segue a [T33](../specs/014-federacao-keycloak-suap.md) e o cadastro da
+[T50](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/10).
+
 ## Voltar uma versão
 
 O mesmo comando com a versão anterior, que está em `/opt/argos/deploy.log`:

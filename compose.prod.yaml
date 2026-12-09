@@ -22,7 +22,6 @@ services:
   keycloak:
     # T33: broker OAuth2 nativo e correções da versão fixa. Antes do upgrade,
     # aplicar --prepare-profile e backup conforme tests/t33/README.md.
-    # Desenvolvimento permanece na imagem da base (26.0.7).
     image: quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
     restart: unless-stopped
     # Modo de produção atrás do Nginx: HTTP interno, TLS no proxy, tudo em /auth (INF-I2, INF-I3).

@@ -25,9 +25,11 @@ services:
     image: argos-local-minio-client:2024-10-29
 
   keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
     command: start-dev --http-host=0.0.0.0 --http-port=8080 --import-realm
     environment:
       ARGOS_DEV_PASSWORD: ${ARGOS_DEV_PASSWORD:?Set ARGOS_DEV_PASSWORD in .env; see README}
+      KC_LOG_LEVEL: "INFO,org.keycloak.broker:ERROR,org.keycloak.social.user_profile_dump:OFF"
     ports:
       - "127.0.0.1:${KEYCLOAK_PORT:?Set KEYCLOAK_PORT in .env}:8080"
     volumes:

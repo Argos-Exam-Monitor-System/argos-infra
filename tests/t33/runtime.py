@@ -29,8 +29,9 @@ sys.path.insert(0, str(ROOT / 'tests/t55'))
 from keycloak_t55_update import Admin  # noqa: E402
 from keycloak_t33_update import prepare_profile, update  # noqa: E402
 import keycloak_t33_update as t33  # noqa: E402
+import keycloak_t33_native as native  # noqa: E402
 from keycloak_t33_native import IMAGE, install as install_native  # noqa: E402
-from runtime import NoRedirect, LoopbackCookiePolicy, request, require, verify  # noqa: E402
+from runtime import NoRedirect, LoopbackCookiePolicy, login, request, require, verify  # noqa: E402
 
 FIXTURE = json.loads((ROOT / 'tests/t33/profile-observed.synthetic.json').read_text())
 APP_ROLES = {'participante', 'professor', 'coordenador'}
@@ -41,13 +42,17 @@ def evidence(name, **values):
 
 
 class Environment:
-    def __init__(self):
+    def __init__(self, realm):
+        self.realm = realm
+        self.realm_path = '/realms/' + realm
         self.project = 'argos-t33-' + secrets.token_hex(6)
         self.env = {k: v for k, v in os.environ.items() if k in (
             'PATH', 'HOME', 'DOCKER_HOST', 'DOCKER_CONTEXT', 'XDG_RUNTIME_DIR')}
         self.env.update(T33_DB_PASSWORD=secrets.token_urlsafe(24), T33_COMMAND='start-dev',
-                        T33_ADMIN_PASSWORD=secrets.token_urlsafe(24), T33_IMAGE=IMAGE,
-                        T33_MOCK_ID='synthetic-' + secrets.token_hex(8),
+                        T33_ADMIN_PASSWORD=secrets.token_urlsafe(24),
+                        T33_IMAGE='quay.io/keycloak/keycloak:26.0.7' if realm == 'argos-dev' else IMAGE,
+                        T33_REALM=realm, T33_HTTP_PATH='/' if realm == 'argos-dev' else '/auth',
+                        T33_DEV_PASSWORD=secrets.token_urlsafe(24), T33_MOCK_ID='synthetic-' + secrets.token_hex(8),
                         T33_MOCK_SECRET=secrets.token_urlsafe(32))
         self.directory = Path(tempfile.mkdtemp(prefix=self.project + '-'))
         self.base = None
@@ -64,13 +69,13 @@ class Environment:
                            '-f', str(ROOT / 'tests/compose.t33-isolated.yaml'), *args)
 
     def wait(self):
-        self.base = 'http://' + self.compose('port', 'keycloak', '8080') + '/auth'
+        self.base = 'http://' + self.compose('port', 'keycloak', '8080') + self.env['T33_HTTP_PATH'].rstrip('/')
         self.mock = 'http://' + self.compose('port', 'mock', '8000')
         self.admin = Admin(self.base, 't33-admin', self.env['T33_ADMIN_PASSWORD'])
         until = time.monotonic() + 300
         while time.monotonic() < until:
             try:
-                if request(self.base + '/realms/argos/.well-known/openid-configuration')[0] == 200:
+                if request(self.base + self.realm_path + '/.well-known/openid-configuration')[0] == 200:
                     return
             except (urllib.error.URLError, OSError):
                 pass
@@ -78,7 +83,16 @@ class Environment:
         raise RuntimeError('Keycloak não ficou pronto em 300 s')
 
     def api(self, method, path='', data=None):
-        return self.admin.request(method, '/realms/argos' + path, data)
+        return self.admin.request(method, self.realm_path + path, data)
+
+    def mock_provider(self, values):
+        result = t33.provider(values)
+        result['config'].update(authorizationUrl='http://mock:8000/authorize',
+                                tokenUrl='http://mock:8000/token', userInfoUrl='http://mock:8000/api/rh/eu/')
+        return result
+
+    def mock_credentials(self):
+        return {'SUAP_CLIENT_ID': self.env['T33_MOCK_ID'], 'SUAP_CLIENT_SECRET': self.env['T33_MOCK_SECRET']}
 
     def users(self):
         return self.api('GET', '/users?max=100')
@@ -137,15 +151,18 @@ def broker_login(env, client='argos-client', hints=None, expect_success=True):
     verifier = secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip('=')
     state = secrets.token_urlsafe(24)
-    redirect = ('http://127.0.0.1:18123/callback' if client == 'argos-client'
-                else 'https://dashboard.t33.example.invalid/sessoes')
+    dashboard = 'http://localhost:5173' if env.realm == 'argos-dev' else 'https://dashboard.t33.example.invalid'
+    redirect = 'http://127.0.0.1:18123/callback' if client == 'argos-client' else dashboard + '/sessoes'
     params = dict(client_id=client, response_type='code', scope='openid', redirect_uri=redirect,
                   state=state, code_challenge=challenge, code_challenge_method='S256')
+    if env.realm == 'argos-dev':
+        params['kc_idp_hint'] = 'suap'
     if hints:
         params.update(hints)
     jar = http.cookiejar.CookieJar(policy=LoopbackCookiePolicy())
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar), NoRedirect())
-    url = env.base + '/realms/argos/protocol/openid-connect/auth?' + urllib.parse.urlencode(params)
+    issuer = env.base + env.realm_path
+    url = issuer + '/protocol/openid-connect/auth?' + urllib.parse.urlencode(params)
     for _ in range(12):
         # Apenas o navegador sintético traduz DNS interno do mock para a porta
         # loopback publicada. O Keycloak chama /token e /profile na rede privada.
@@ -165,7 +182,7 @@ def broker_login(env, client='argos-client', hints=None, expect_success=True):
                 require('code' not in query, 'Autenticação que deveria falhar emitiu code')
                 return None
             require('code' in query, 'Broker devolveu erro ao client')
-            status, _, data = request(env.base + '/realms/argos/protocol/openid-connect/token', {
+            status, _, data = request(issuer + '/protocol/openid-connect/token', {
                 'client_id': client, 'grant_type': 'authorization_code', 'redirect_uri': redirect,
                 'code_verifier': verifier, 'code': query['code'][0]})
             require(status == 200, 'Troca PKCE falhou')
@@ -186,11 +203,114 @@ def claims(env, profile, client='argos-client'):
         raise
     payload = json.loads(base64.urlsafe_b64decode(tokens['access_token'].split('.')[1] + '=='))
     roles = set(payload.get('realm_access', {}).get('roles', [])) & APP_ROLES
-    keys = json.loads(request(env.base + '/realms/argos/protocol/openid-connect/certs')[2])
-    verified = verify(tokens['access_token'], keys, env.base + '/realms/argos', client,
+    issuer = env.base + env.realm_path
+    keys = json.loads(request(issuer + '/protocol/openid-connect/certs')[2])
+    verified = verify(tokens['access_token'], keys, issuer, client,
                            profile['identificacao'], tuple(roles))
     require(verified['exp'] - verified['iat'] == (18000 if client == 'argos-client' else 300), 'Tempo T55 mudou')
     return verified
+
+
+def role_repair(env):
+    path = native.SUAP + '/mappers'
+    mappers = {m['name']: m for m in env.api('GET', path)}
+    student = mappers['t33-suap-alunos']
+    teacher = mappers['t33-suap-docentes']
+    env.api('DELETE', path + '/' + student['id'])
+    env.api('PUT', path + '/' + teacher['id'], dict(teacher, config=dict(teacher['config'], syncMode='IMPORT')))
+    group = env.api('GET', '/group-by-path/suap-alunos')
+    grant_path = '/groups/' + group['id'] + '/role-mappings/realm'
+    env.api('DELETE', grant_path, env.api('GET', grant_path))
+    # Estado anterior: um mapper ausente e outro que só sincroniza no primeiro login.
+    scenarios = [('Aluno', 'participante', 'argos-client'), ('Docente', 'professor', 'argos-dashboard')]
+    existing = []
+    for index, (kind, role, client) in enumerate(scenarios, start=901):
+        profile = dict(FIXTURE, identificacao=str(index).zfill(14), tipo_usuario=kind,
+                       email_academico=f'repair-{index}@t33.example.invalid')
+        first_kind = 'Desconhecido' if kind == 'Docente' else kind
+        first = claims(env, dict(profile, tipo_usuario=first_kind), client)
+        old = claims(env, profile, client)
+        require(old and first and old['sub'] == first['sub']
+                and not set(old['realm_access']['roles']) & APP_ROLES, 'Regressão anterior não reproduzida')
+        existing.append((profile, role, client, old['sub']))
+    evidence('suap-roles-before-repair', status='REPRODUCED', realm=env.realm,
+             student='no mapper', teacher='IMPORT on existing account')
+
+    def preserved():
+        state = env.preserved()
+        state.pop('broker_mappers')
+        state.pop('groups')
+        state['provider'] = env.api('GET', native.SUAP)
+        state['sessions'] = {uid: [s['id'] for s in env.api('GET', '/users/' + uid + '/sessions')]
+                             for _, _, _, uid in existing}
+        return state
+
+    before = preserved()
+    configuration_before = env.preserved()
+    plan = native.sync_roles(env.admin, env.realm_path)
+    require(set(plan['mappers_to_update']) == {student['name'], teacher['name']} and not plan['changed']
+            and plan['groups_to_update'] == ['suap-alunos'] and env.preserved() == configuration_before,
+            'Dry-run deveria detectar drift sem escrever')
+    require(native.sync_roles(env.admin, env.realm_path, True, env.directory / 'roles.json')['changed'],
+            'Atualização não aplicada')
+    require(preserved() == before, 'Aplicação alterou o IdP, usuários, vínculos, sessões ou clients')
+    once = env.preserved()
+    require(not native.sync_roles(env.admin, env.realm_path, True)['changed'] and env.preserved() == once,
+            'Atualização repetida produziu alterações')
+    mappers = {m['name']: m for m in env.api('GET', path)}
+    for definition in native.role_definitions()['identityProviderMappers']:
+        require(mappers[definition['name']]['config'] == definition['config'], 'Mapper divergiu da política comum')
+    require(mappers[teacher['name']]['id'] == teacher['id'], 'Mapper existente foi recriado')
+
+    for index, (profile, role, client, uid) in enumerate(existing, start=911):
+        corrected = claims(env, profile, client)
+        require(corrected and corrected['sub'] == uid
+                and set(corrected['realm_access']['roles']) & APP_ROLES == {role}, 'Conta existente sem role corrigida')
+        new_profile = dict(profile, identificacao=str(index).zfill(14),
+                           email_academico=f'repair-{index}@t33.example.invalid')
+        first = claims(env, new_profile, client)
+        second = claims(env, new_profile, client)
+        for result in (first, second):
+            require(result and result['sub'] == first['sub']
+                    and set(result['realm_access']['roles']) & APP_ROLES == {role}, 'Primeiro login/relogin sem role')
+        user_path = '/users/' + second['sub']
+        groups = env.api('GET', user_path + '/groups')
+        require(len(groups) == 1 and groups[0]['path'] == mappers[
+            student['name'] if role == 'participante' else teacher['name']]['config']['group'],
+            'Grupos duplicados ou divergentes')
+    evidence('suap-roles-repaired', status='PASS', realm=env.realm, retries='no changes',
+             first_and_existing_logins=True, users_links_sessions_preserved=True, clients=['argos-client', 'argos-dashboard'])
+
+
+def run_dev(env):
+    require(len(env.users()) == 6, 'Realm habitual deve manter suas seis fixtures')
+    users_before = {u['id'] for u in env.users()}
+    realm_before = env.api('GET')['id']
+    postgres_before = env.compose('ps', '-q', 'postgres')
+    prepare_profile(env.admin, True, env.directory / 'dev-profile-before.json', env.realm_path)
+    env.env['T33_IMAGE'] = IMAGE
+    env.compose('up', '-d', '--no-deps', 'keycloak')
+    env.wait()
+    require({u['id'] for u in env.users()} == users_before and env.api('GET')['id'] == realm_before
+            and env.compose('ps', '-q', 'postgres') == postgres_before,
+            'Upgrade não preservou o realm, as contas ou o PostgreSQL')
+    evidence('suap-local-upgrade', status='PASS', versions=['26.0.7', '26.8.2'], same_database=True)
+    configured_provider = env.mock_provider(env.mock_credentials())
+    with patch.object(native, 'provider', return_value=configured_provider):
+        result = native.sync_roles(env.admin, env.realm_path, True, env.directory / 'dev-setup.json',
+                                   env.mock_credentials())
+    require(result['changed'] and not result['provider_enabled'], 'Preparação local inesperada')
+    p = env.api('GET', native.SUAP)
+    require(not p['enabled'] and p['firstBrokerLoginFlowAlias'] == t33.FIRST, 'IdP local não preparado')
+    env.api('PUT', native.SUAP, dict(p, enabled=True))
+    role_repair(env)
+    tokens = login(env.base, env.realm, 'argos-client', 'participante-1', env.env['T33_DEV_PASSWORD'],
+                   'http://127.0.0.1:18123/callback')
+    issuer = env.base + env.realm_path
+    keys = json.loads(request(issuer + '/protocol/openid-connect/certs')[2])
+    verify(tokens['access_token'], keys, issuer, 'argos-client', '90000004', ('participante',))
+    require(len(env.users()) == 10, 'Contas anteriores ou federadas duplicadas/perdidas')
+    evidence('suap-local-fixtures', status='PASS', preserved=6, local_login='PKCE, matrícula and role unchanged')
 
 
 def run(env):
@@ -198,15 +318,9 @@ def run(env):
     container = env.compose('ps', '-q', 'keycloak')
     env.docker('exec', container, '/bin/bash', '-c', 'for item in /opt/keycloak/providers/*.jar; do [ ! -f "$item" ] || exit 1; done')
     prepare_profile(env.admin, True, env.directory / 'profile-native.json')
-    original_provider = t33.provider
-    def synthetic(values):
-        result = original_provider(values)
-        result['config'].update(authorizationUrl='http://mock:8000/authorize', tokenUrl='http://mock:8000/token',
-                                userInfoUrl='http://mock:8000/api/rh/eu/')
-        return result
-    credentials = {'SUAP_CLIENT_ID': env.env['T33_MOCK_ID'], 'SUAP_CLIENT_SECRET': env.env['T33_MOCK_SECRET']}
-    with patch.object(t33, 'provider', side_effect=synthetic):
-        update(env.admin, credentials, True, env.directory / 'native-before.json')
+    configured_provider = env.mock_provider(env.mock_credentials())
+    with patch.object(t33, 'provider', return_value=configured_provider):
+        update(env.admin, env.mock_credentials(), True, env.directory / 'native-before.json')
     types = env.api('GET', '/identity-provider/instances/suap/mapper-types')
     require('oidc-advanced-group-idp-mapper' not in types, 'Reavaliar compatibilidade declarada na versão fixa')
     evidence('native-mapper-compatibility', status='LIMITATION', image=IMAGE, custom_jars=0,
@@ -322,6 +436,7 @@ def run(env):
              transient_raw_broker_context='native behavior; not claimed scrubbed')
     for client in ('argos-client', 'argos-dashboard'):
         broker_login(env, client, hints={'kc_idp_hint': ''}, expect_success=False)
+    role_repair(env)
     p['enabled'] = False
     env.api('PUT', '/identity-provider/instances/suap', p)
     evidence('native-mandatory-suap', status='PASS', local_fallback=False, provider_enabled=False)
@@ -330,20 +445,21 @@ def run(env):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--fail-after-start', action='store_true', help='Falha controlada para conferir limpeza')
+    parser.add_argument('--realm', choices=('argos', 'argos-dev'), default='argos')
     args = parser.parse_args()
-    env = Environment()
+    env = Environment(args.realm)
     baseline = env.docker('ps','-aq'); networks = env.docker('network','ls','-q')
-    evidence('native-environment', project=env.project, image=IMAGE, synthetic_only=True)
+    evidence('native-environment', project=env.project, realm=env.realm,
+             image=env.env['T33_IMAGE'], synthetic_only=True)
     try:
         env.compose('up','-d'); env.wait()
         if args.fail_after_start: raise RuntimeError('Falha controlada para testar limpeza')
-        run(env)
+        (run_dev if args.realm == 'argos-dev' else run)(env)
     finally:
         env.cleanup()
         require(env.docker('ps','-aq') == baseline, 'Outros contêineres alterados')
         require(env.docker('network','ls','-q') == networks, 'Outras redes alteradas')
-    evidence('native-review', status='PASS', meaning='Canonical String cases passed; array, whitespace and OAuth2 compatibility limitations documented', official_cases='BLOCKED')
-    evidence('suite-t33', status='PASS', official_tests='BLOCKED', activation='OFF; production not authorized')
+    evidence('suite-t33', status='PASS', realm=env.realm, official_tests='BLOCKED', production_access=False)
 
 
 if __name__ == '__main__':
