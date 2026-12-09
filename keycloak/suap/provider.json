@@ -2,7 +2,7 @@
   "alias": "suap",
   "displayName": "SUAP",
   "providerId": "oauth2",
-  "enabled": false,
+  "enabled": true,
   "trustEmail": false,
   "storeToken": false,
   "addReadTokenRoleOnCreate": false,
