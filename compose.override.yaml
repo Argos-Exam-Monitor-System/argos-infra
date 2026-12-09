@@ -10,6 +10,7 @@ services:
     ports:
       - "127.0.0.1:${RABBITMQ_PORT:?Set RABBITMQ_PORT in .env}:5672"
       - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:?Set RABBITMQ_MANAGEMENT_PORT in .env}:15672"
+      - "127.0.0.1:15692:15692"
 
   rabbitmq-init:
     image: argos-local-rabbitmq-init:3.13.7
@@ -24,24 +25,42 @@ services:
     image: argos-local-minio-client:2024-10-29
 
   keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
     command: start-dev --http-host=0.0.0.0 --http-port=8080 --import-realm
     environment:
       ARGOS_DEV_PASSWORD: ${ARGOS_DEV_PASSWORD:?Set ARGOS_DEV_PASSWORD in .env; see README}
+      KC_LOG_LEVEL: "INFO,org.keycloak.broker:ERROR,org.keycloak.social.user_profile_dump:OFF"
     ports:
       - "127.0.0.1:${KEYCLOAK_PORT:?Set KEYCLOAK_PORT in .env}:8080"
     volumes:
       - ./keycloak/realms/argos-dev.json:/opt/keycloak/data/import/argos-dev-realm.json:ro
 
   prometheus:
-    ports:
-      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    # Os serviços Java e Rust locais escutam no loopback do host.
+    network_mode: host
+    networks: !reset []
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.listen-address=127.0.0.1:${PROMETHEUS_PORT:-9090}
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=2GB
+      - --log.format=json
+    volumes:
+      - ./observability/prometheus/prometheus.host.yml:/etc/prometheus/prometheus.yml:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:${PROMETHEUS_PORT:-9090}/-/ready"]
 
   grafana:
-    ports:
-      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    network_mode: host
+    networks: !reset []
+    environment:
+      GF_SERVER_HTTP_ADDR: "127.0.0.1"
+      GF_SERVER_HTTP_PORT: "${GRAFANA_PORT:-3000}"
+      ARGOS_PROMETHEUS_URL: "http://127.0.0.1:${PROMETHEUS_PORT:-9090}"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:${GRAFANA_PORT:-3000}/api/health"]
 
 networks:
   argos:
     name: argos-local
-  observabilidade:
-    internal: false

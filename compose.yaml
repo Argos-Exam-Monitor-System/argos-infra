@@ -187,7 +187,6 @@ services:
 
   prometheus:
     image: prom/prometheus:v3.5.5
-    profiles: ["observabilidade"]
     logging: *rotating-logs
     restart: unless-stopped
     command:
@@ -213,14 +212,16 @@ services:
 
   grafana:
     image: grafana/grafana:12.4.16
-    profiles: ["observabilidade"]
     logging: *rotating-logs
     restart: unless-stopped
     environment:
       GF_AUTH_ANONYMOUS_ENABLED: "false"
       GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SNAPSHOTS_ENABLED: "false"
+      GF_PUBLIC_DASHBOARDS_ENABLED: "false"
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-argos-observabilidade}
       GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
+      ARGOS_PROMETHEUS_URL: http://prometheus:9090
       GF_LOG_MODE: console
       GF_LOG_CONSOLE_FORMAT: json
       GF_DATABASE_WAL: "true"

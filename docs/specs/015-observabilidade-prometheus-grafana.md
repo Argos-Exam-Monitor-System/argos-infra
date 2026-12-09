@@ -11,7 +11,8 @@
 | Estimativa | 3 SP |
 | Dificuldade | Média |
 | Status | EM TESTES |
-| Branch | feature/observabilidade-prometheus-grafana |
+| Branch original | feature/observabilidade-prometheus-grafana |
+| Revisão 1.2 | fix/observabilidade-dev-prod |
 | Dependência formal | argos-infra#12 — T34 |
 | Integração técnica | argos-backend#20 — T35-backend |
 
@@ -135,7 +136,9 @@ O serviço deverá realizar coletas periódicas dos quatro componentes previstos
 
 Não utilizar endereços localhost para acessar outros containers.
 
-Utilizar os nomes DNS, portas internas e redes definidos pelo Compose vigente.
+Em produção, utilizar DNS e portas internas do Compose. No desenvolvimento, a configuração
+de coleta usa a rede do host para acessar as aplicações locais em loopback. Os dois coletores
+iniciam por padrão em ambos os ambientes.
 
 ### RF-T35I-02 — API
 
@@ -550,6 +553,7 @@ Utilizar os estados PASS, FAIL, BLOCKED e A EXECUTAR.
 |---|---|
 | 1.0 | Especificação inicial da T35-infra |
 | 1.1 | Entrega local de Compose, painel, métricas de Relatórios e logs documentados |
+| 1.2 | Subida padrão em desenvolvimento e produção. Coleta da T22, Grafana via HTTPS, estados explícitos dos alvos e validação em CI. |
 
 ## 17. Registro de implementação e validação
 
@@ -557,8 +561,13 @@ Utilizar os estados PASS, FAIL, BLOCKED e A EXECUTAR.
 - [Roteiro único de homologação e Insomnia](../../tests/t35/README.md)
 - [Resultados por critério, evidências T42 e ordem de PRs](../../tests/t35/RESULTADOS.md)
 
-O ensaio local comprovou scrape de API, RabbitMQ e duas réplicas de Relatórios.
+Na entrega histórica 1.1 (PR #59), o ensaio local comprovou scrape de API, RabbitMQ e duas réplicas de Relatórios.
 Evidências depende da T22. O fluxo de Relatórios pela interface pública depende
 da T27, enquanto a autorização da geração real foi verificada com pedido
 sintético válido no projeto isolado. Revisão, CI remoto da T35-infra e integração
-permanecem pendentes.
+estavam pendentes no registro original.
+
+Na revisão 1.2, a API, a T22/T23, a T27 e a T48 foram exercitadas com tráfego
+sintético no Compose habitual. O proxy HTTPS e o provisionamento foram validados
+em teste automatizado com certificado sintético. O acesso ao servidor publicado e o
+aceite do CI remoto são etapas de revisão. [Resultados da revisão](../../tests/t35/RESULTADOS.md#revisão-12--09122026)

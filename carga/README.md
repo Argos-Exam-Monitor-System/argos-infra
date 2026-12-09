@@ -47,8 +47,7 @@ docker compose ps -a
 Para coletar métricas das aplicações executadas diretamente no host Linux, use o complemento opcional de observabilidade. Ele liga o Prometheus e o Grafana do mesmo projeto e usa os volumes habituais.
 
 ```bash
-docker compose -f compose.yaml -f compose.override.yaml -f compose.observability-host.yaml \
-  --profile observabilidade up -d --build --wait
+docker compose up -d --build --wait
 ```
 
 Por padrão, o arquivo de scrape usa API `8080`, Evidências `8082`, Relatórios `8083` e RabbitMQ `15692`. Se alterar uma dessas portas, alinhe [a configuração de scrape](../observability/prometheus/prometheus.host.yml). A API e o Prometheus usam a mesma `ARGOS_METRICS_API_KEY` do `.env` local.

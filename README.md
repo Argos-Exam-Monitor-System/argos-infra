@@ -31,34 +31,31 @@ está em [docs/infra/deploy.md](docs/infra/deploy.md).
 
 ## Pré-requisitos
 
-- Docker Engine com Docker Compose v2 ou mais recente.
+- Docker Engine no Linux com Docker Compose 2.24.4 ou mais recente. Em Docker Desktop 4.34+, [habilite rede do host](https://docs.docker.com/engine/network/drivers/host/#docker-desktop) e confira acesso por loopback.
 - Uma porta local livre para cada serviço listado abaixo.
 - Um clone do [`argos-backend`](../argos-backend) para usar o PostgreSQL com o Spring Boot.
 
 ## Observabilidade
 
-Preencha a chave de métricas e a credencial inicial do Grafana no `.env` local e ative o perfil.
+Preencha `ARGOS_METRICS_API_KEY`, `GRAFANA_ADMIN_USER` e `GRAFANA_ADMIN_PASSWORD` no
+`.env` habitual. Prometheus e Grafana fazem parte da subida padrão.
 
 ```bash
-docker compose --profile observabilidade up -d --wait
+docker compose up -d --build
+docker compose ps -a
 ```
 
-O override local publica Prometheus em `http://127.0.0.1:9090` e Grafana em `http://127.0.0.1:3000`.
-Para coletar métricas das aplicações executadas diretamente no host Linux, inicie o ambiente
-habitual com o complemento de observabilidade local.
+- Prometheus em `http://localhost:9090/targets`.
+- Grafana em `http://localhost:3000/d/argos-overview`, com a conta local do Grafana.
+- A rede do host permite coletar API, Evidências e Relatórios em `127.0.0.1:8080`,
+  `:8082` e `:8083`, e as métricas do RabbitMQ em `:15692`. Se precisar mudar
+  a porta de uma aplicação, alinhe o [scrape local](observability/prometheus/prometheus.host.yml).
+- Em produção, o Grafana usa `https://<ARGOS_DOMAIN>/grafana/`, com a autenticação do
+  próprio Grafana. O Prometheus é acessível pela rede Docker ou por túnel SSH autorizado.
 
-```bash
-docker compose -f compose.yaml -f compose.override.yaml -f compose.observability-host.yaml \
-  --profile observabilidade up -d --build --wait
-```
-
-O complemento usa a rede do host para alcançar API, Evidências e Relatórios em loopback.
-Se as portas das aplicações forem diferentes, ajuste os destinos em
-[`prometheus.host.yml`](observability/prometheus/prometheus.host.yml). A coleta da API usa a
-chave `ARGOS_METRICS_API_KEY`. Prometheus, Grafana e as métricas do RabbitMQ escutam somente em
-loopback. Os [testes de carga da T38](carga/README.md) documentam a execução nesse ambiente.
-O [roteiro Insomnia da T35](tests/t35/README.md) descreve os ensaios de resiliência da T35.
-O [contrato de observabilidade](docs/infra/observability.md) descreve as métricas, o acesso privado em produção, a retenção e os logs.
+Consulte o [roteiro local e Insomnia](tests/t35/README.md), o
+[contrato de observabilidade](docs/infra/observability.md) e o
+[procedimento de operação em produção](docs/infra/deploy.md#atualizar-a-observabilidade-de-produção).
 
 ## Configurar e iniciar
 
@@ -177,7 +174,7 @@ O script é idempotente: esse procedimento pode ser repetido sem criar outro ban
 
 ### Realm de desenvolvimento
 
-O Keycloak 26.0.7 importa `keycloak/realms/argos-dev.json` como `argos-dev` na primeira
+O Keycloak 26.8.2 importa `keycloak/realms/argos-dev.json` como `argos-dev` na primeira
 inicialização. Antes de iniciar, configure no `.env` a senha fictícia comum
 `ARGOS_DEV_PASSWORD=ArgosDev-2026` para as seguintes contas exclusivamente locais:
 
@@ -258,7 +255,7 @@ SSO Session Idle é 18000 s e SSO Session Max é 36000 s. Cinco horas de token/i
 vêm de `PT-PD-14`; as dez horas de máximo vêm da SPEC-029, registradas como
 `0612-sso-max` em [decisões](docs/project/decisoes.md). O máximo SSO não é o
 horário-limite de uma avaliação, que é responsabilidade das aplicações. A duração global não foi
-alterada: Keycloak 26.0.7 importa o padrão de 300 s, usado pelo `argos-dashboard`.
+alterada: o padrão de 300 s é usado pelo `argos-dashboard`.
 Novas sessões emitem tokens do cliente com `exp - iat = 18000`; sessões próximas
 do máximo podem emitir tokens mais curtos. Client Session Idle/Max são herdados
 (0 na API administrativa), sem overrides que reduzam a duração neste JSON.
@@ -271,7 +268,7 @@ Coordenador continua com atribuição administrativa de ambos os papéis separad
 
 Na produção, o `compose.prod.yaml` define **dentro do contêiner Keycloak**
 `ARGOS_DASHBOARD_ORIGIN` como `https://${ARGOS_DOMAIN}`, sem barra final ou
-caminho. O Keycloak 26.0.7 resolve `${ARGOS_DASHBOARD_ORIGIN}` durante a importação:
+caminho. O Keycloak resolve `${ARGOS_DASHBOARD_ORIGIN}` durante a importação:
 
 | Campo da dashboard | Valor |
 | --- | --- |
@@ -322,23 +319,18 @@ expiração acelerada. O Compose definitivo e o CI remoto permanecem pendentes.
 
 ### Federação SUAP — T33
 
-A T33 usa somente a imagem oficial 26.8.2 por digest. O SUAP informa tipo_usuario
-String: Aluno → /suap-alunos → participante; Docente → /suap-docentes → professor.
-Mappers nativos de grupo FORCE preservam roles administrativas e outros grupos;
-coordenador continua exclusivamente administrativo. Matrícula String vem do
-username; email é selecionado em email_academico, sem fallback personalizado.
+Desenvolvimento e produção usam a imagem oficial 26.8.2 fixada por digest.
+O SUAP informa `tipo_usuario` como String. `Aluno` recebe `participante` pelo
+grupo `/suap-alunos` e `Docente` recebe `professor` pelo grupo `/suap-docentes`.
+Os mappers nativos usam `FORCE` para sincronizar também contas já federadas a
+cada novo login pelo SUAP. Coordenador é atribuído administrativamente.
 
-O responsável confirmou login real local e acesso aos dados antes desta revisão
-de grupos. A configuração via API usa mappers OIDC não anunciados para OAuth2
-genérico; arrays inválidos e espaços externos permanecem limitações explícitas.
-[Detalhes e contraexemplos](tests/t33/REVISAO-NATIVA.md).
-
-[Login local em dois comandos e verificação da role no token](tests/t33/HOMOLOGACAO.md),
-[testes/resultados](tests/t33/RESULTADOS.md) e [relatório](tests/t33/RELATORIO.md).
-Sem Java próprio, Maven ou imagem personalizada. Produção e Plano B continuam OFF.
-Compose prod propõe a imagem oficial 26.8.2; base/dev mantêm 26.0.7. Nenhum banco
-habitual é atualizado pelo ensaio; backup/perfil/transição são necessários antes
-de eventual atualização autorizada.
+O provisionamento versionado funciona em instalações novas depois de cadastrar o
+SUAP e também atualiza os mappers de realms existentes pela API administrativa.
+Siga o [roteiro local no Compose habitual](tests/t33/HOMOLOGACAO.md) ou o
+[procedimento de produção](docs/infra/deploy.md#atualizar-os-papéis-suap).
+A [SPEC-014](docs/specs/014-federacao-keycloak-suap.md#20-correção-do-provisionamento-dos-papéis)
+registra o diagnóstico, a cobertura dos testes e os limites do mapper nativo.
 
 ## RabbitMQ: topologia e permissões
 

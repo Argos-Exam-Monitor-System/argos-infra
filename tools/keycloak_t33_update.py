@@ -63,14 +63,16 @@ def provider(environment):
             raise PreflightError('Ativação recusada: credenciais obrigatórias ausentes.')
         raise PreflightError('Ativação BLOCKED: contrato e homologação de produção exigem autorização separada; ver SPEC-014.')
     result = json.loads((ROOT / 'keycloak/suap/provider.json').read_text())
+    # A preparação sempre começa desabilitada, mesmo se o template divergir.
+    result['enabled'] = False
     # Substituição explícita em memória: não é importação com placeholders.
     result['config']['clientId'] = client_id
     result['config']['clientSecret'] = secret
     return result
 
 
-def executions(admin, alias):
-    return admin.request('GET', REALM + '/authentication/flows/' + alias + '/executions')
+def executions(admin, alias, realm=REALM):
+    return admin.request('GET', realm + '/authentication/flows/' + alias + '/executions')
 
 
 def profile_target(current):
@@ -96,52 +98,52 @@ def private_backup(path, data):
         json.dump(data, out, ensure_ascii=False, indent=2)
 
 
-def prepare_profile(admin, apply=False, backup=None):
+def prepare_profile(admin, apply=False, backup=None, realm=REALM):
     """Executar antes do upgrade: atributos não declarados são ocultados em versões novas."""
     version = admin.request('GET', '/serverinfo')['systemInfo']['version']
     if version not in ('26.0.7', '26.8.2'):
         raise PreflightError('Preparação de perfil validada somente em 26.0.7 e 26.8.2.')
-    current = admin.request('GET', REALM + '/users/profile')
+    current = admin.request('GET', realm + '/users/profile')
     target = profile_target(current)
     if apply:
-        private_backup(backup, {'realm': 'argos', 'user_profile': current, 'version': version})
-        admin.request('PUT', REALM + '/users/profile', target)
-        observed = admin.request('GET', REALM + '/users/profile')
+        private_backup(backup, {'realm': realm.rsplit('/', 1)[-1], 'user_profile': current, 'version': version})
+        admin.request('PUT', realm + '/users/profile', target)
+        observed = admin.request('GET', realm + '/users/profile')
         if profile_target(observed) != observed:
             raise RuntimeError('Read-back do perfil divergente; revisar antes do upgrade.')
-    return {'realm': 'argos', 'mode': 'APPLIED' if apply else 'DRY-RUN', 'keycloak': version,
+    return {'realm': realm.rsplit('/', 1)[-1], 'mode': 'APPLIED' if apply else 'DRY-RUN', 'keycloak': version,
             'profile_changed': target != current, 'institutional_attributes': 'declarados, editáveis somente por admin',
             'unrelated_profile_configuration': 'preservada'}
 
 
-def validate_flow(admin, flow, authenticator, default=None):
+def validate_flow(admin, flow, authenticator, default=None, realm=REALM):
     if flow.get('builtIn') or flow.get('description') != MARKER or not flow.get('topLevel'):
         raise PreflightError('Alias de fluxo ocupado por configuração não gerenciada: ' + flow['alias'])
-    steps = executions(admin, flow['alias'])
+    steps = executions(admin, flow['alias'], realm)
     if len(steps) != 1 or steps[0].get('providerId') != authenticator or steps[0]['requirement'] != 'REQUIRED':
         raise PreflightError('Fluxo T33 divergente; revisar sem sobrescrever: ' + flow['alias'])
     if default:
         config_id = steps[0].get('authenticationConfig')
-        config = admin.request('GET', REALM + '/authentication/config/' + config_id) if config_id else {}
+        config = admin.request('GET', realm + '/authentication/config/' + config_id) if config_id else {}
         if config.get('config') != {'defaultProvider': default}:
             raise PreflightError('Redirecionamento institucional divergente; nenhuma escrita aplicada.')
 
 
-def ensure_flow(admin, alias, authenticator, default=None):
-    flows = admin.request('GET', REALM + '/authentication/flows')
+def ensure_flow(admin, alias, authenticator, default=None, realm=REALM):
+    flows = admin.request('GET', realm + '/authentication/flows')
     found = next((f for f in flows if f['alias'] == alias), None)
     if found:
-        validate_flow(admin, found, authenticator, default)
+        validate_flow(admin, found, authenticator, default, realm)
         return
-    admin.request('POST', REALM + '/authentication/flows', {
+    admin.request('POST', realm + '/authentication/flows', {
         'alias': alias, 'description': MARKER, 'providerId': 'basic-flow',
         'topLevel': True, 'builtIn': False})
-    endpoint = REALM + '/authentication/flows/' + alias + '/executions'
+    endpoint = realm + '/authentication/flows/' + alias + '/executions'
     admin.request('POST', endpoint + '/execution', {'provider': authenticator})
-    step = executions(admin, alias)[0]
+    step = executions(admin, alias, realm)[0]
     admin.request('PUT', endpoint, dict(step, requirement='REQUIRED'))
     if default:
-        admin.request('POST', REALM + '/authentication/executions/' + step['id'] + '/config', {
+        admin.request('POST', realm + '/authentication/executions/' + step['id'] + '/config', {
             'alias': 't33-suap-default', 'config': {'defaultProvider': default}})
 
 
@@ -249,9 +251,13 @@ def main():
     parser.add_argument('--username', required=True, help='Administrador autorizado do realm master')
     parser.add_argument('--apply', action='store_true')
     parser.add_argument('--prepare-profile', action='store_true', help='Preparação anterior ao upgrade, sem criar provider/fluxos')
+    parser.add_argument('--realm', choices=('argos', 'argos-dev'), default='argos',
+                        help='Realm para --prepare-profile')
     parser.add_argument('--backup', type=Path)
     parser.add_argument('--env-file', type=Path, help='Arquivo privado com SUAP_*; valores literais em uma linha')
     args = parser.parse_args()
+    if args.realm != 'argos' and not args.prepare_profile:
+        parser.error('Use --prepare-profile para selecionar argos-dev.')
     url = urllib.parse.urlsplit(args.url)
     if (url.scheme != 'https' and not (url.scheme == 'http' and url.hostname in ('localhost', '127.0.0.1'))
             or not url.hostname or url.username or url.password or url.query or url.fragment):
@@ -262,7 +268,7 @@ def main():
     provider(environment)  # Validar inclusive antes de solicitar senha.
     password = getpass.getpass('Senha administrativa master (não será exibida): ')
     admin = Admin(args.url, args.username, password)
-    result = (prepare_profile(admin, args.apply, args.backup) if args.prepare_profile
+    result = (prepare_profile(admin, args.apply, args.backup, '/realms/' + args.realm) if args.prepare_profile
               else update(admin, environment, args.apply, args.backup))
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
