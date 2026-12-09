@@ -109,7 +109,7 @@ services:
 
   evidence:
     logging: *rotating-logs
-    # Ligue com COMPOSE_PROFILES=evidencias quando o argos-evidence tiver código (T22).
+    # Habilitado no servidor com COMPOSE_PROFILES=evidencias (T22).
     profiles: ["evidencias"]
     build:
       context: https://github.com/Argos-Exam-Monitor-System/argos-evidence.git#${EVIDENCE_REF:?Set EVIDENCE_REF in .env}
@@ -120,10 +120,10 @@ services:
         condition: service_completed_successfully
       minio-init:
         condition: service_completed_successfully
-    # Variáveis propostas para a T22; o serviço responde em /evidence na porta 8082.
     environment:
       ARGOS_EVIDENCE_LISTEN: 0.0.0.0:8082
       ARGOS_EVIDENCE_JWKS_URL: http://api:8080/.well-known/jwks.json
+      ARGOS_EVIDENCE_STATE_DIR: /var/lib/argos-evidence
       MINIO_ENDPOINT: http://minio:9000
       MINIO_BUCKET: ${MINIO_EVIDENCE_BUCKET:?Set MINIO_EVIDENCE_BUCKET in .env}
       MINIO_ACCESS_KEY: ${MINIO_EVIDENCIAS_ACCESS_KEY:?Set MINIO_EVIDENCIAS_ACCESS_KEY in .env}
@@ -132,6 +132,14 @@ services:
       RABBITMQ_PORT: "5672"
       RABBITMQ_USER: ${RABBITMQ_EVIDENCIAS_USER:?Set RABBITMQ_EVIDENCIAS_USER in .env}
       RABBITMQ_PASSWORD: ${RABBITMQ_EVIDENCIAS_PASSWORD:?Set RABBITMQ_EVIDENCIAS_PASSWORD in .env}
+    volumes:
+      - evidence_state:/var/lib/argos-evidence
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8082 && printf \"GET /health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"HTTP/1.1 200\" <&3'"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
     deploy:
       resources:
         limits:
@@ -207,6 +215,26 @@ services:
     networks:
       - argos
 
+  grafana:
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        case "$$(cat /run/secrets/grafana_admin_password)" in
+          ''|admin|troque-senha-grafana|change-this-local-grafana-password)
+            printf '%s\n' '{"level":"error","service":"grafana","message":"Configure a senha inicial de produção do Grafana"}' >&2
+            exit 1 ;;
+        esac
+        exec /run.sh
+    environment:
+      GF_SERVER_ROOT_URL: https://${ARGOS_DOMAIN:?Set ARGOS_DOMAIN in .env}/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_SECURITY_COOKIE_SECURE: "true"
+      GF_SECURITY_COOKIE_SAMESITE: lax
+    healthcheck:
+      # O binário direto de wget retorna 200 no endpoint com o prefixo configurado.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/grafana/api/health"]
+
   nginx:
     logging: *rotating-logs
     image: nginx:1.28-alpine
@@ -231,6 +259,7 @@ services:
           memory: 128m
     networks:
       argos: {}
+      observabilidade: {}
       report_api:
         aliases:
           - ${ARGOS_DOMAIN:?Set ARGOS_DOMAIN in .env}
@@ -277,5 +306,6 @@ networks:
     internal: true
 
 volumes:
+  evidence_state:
   letsencrypt:
   certbot_www:

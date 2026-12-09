@@ -26,14 +26,14 @@ jobs:
         run: env -i PATH="$PATH" HOME="$HOME" ARGOS_DEV_PASSWORD=ci-only-fake-password docker compose --env-file .env.example -f compose.yaml -f compose.override.yaml config --quiet
       - name: Validar Prometheus e consultas do painel ARGOS
         run: bash tests/t35/check-config.sh
-      - name: Verificar provisioning em Compose isolado
-        timeout-minutes: 4
+      - name: Verificar provisionamento e rotas HTTPS da observabilidade
+        timeout-minutes: 5
         run: bash tests/t35/check-provisioning.sh
       - name: Validar Compose isolado da T35
         run: |
           env -i PATH="$PATH" HOME="$HOME" docker compose -p argos-t35-ci \
             --env-file .env.prod.example -f compose.yaml -f compose.prod.yaml \
-            -f tests/t35/compose.yaml --profile observabilidade --profile relatorios config --quiet
+            -f tests/t35/compose.yaml --profile relatorios config --quiet
       - name: Validar realms do Keycloak
         run: |
           for required in keycloak/realms/argos-dev.json keycloak/realms/argos.json; do
@@ -138,12 +138,3 @@ jobs:
           echo "${RUNNER_TEMP}/k6-${version}-linux-amd64" >> "${GITHUB_PATH}"
       - name: Validar helpers e vetor oficial da T16
         run: bash carga/check.sh
-      - name: Validar observabilidade opcional de desenvolvimento
-        run: |
-          ARGOS_DEV_PASSWORD=ci-only-fake-password docker compose --env-file .env.example \
-            -f compose.yaml -f compose.override.yaml -f compose.observability-host.yaml \
-            --profile observabilidade config --quiet
-          docker run --rm --network none --entrypoint /bin/promtool \
-            -v "${PWD}/observability/prometheus/prometheus.host.yml:/etc/prometheus/prometheus.yml:ro" \
-            -v "${PWD}/.env.example:/run/secrets/argos_metrics_api_key:ro" \
-            prom/prometheus:v3.5.5 check config /etc/prometheus/prometheus.yml

@@ -52,7 +52,7 @@ Antes, é preciso ter:
    bash scripts/deploy.sh certificado
    ```
 
-5. **Subir tudo.** Constrói a API e a dashboard e sobe banco, filas, MinIO, Keycloak, Nginx e certbot:
+5. **Subir tudo.** Constrói a API e a dashboard e sobe banco, filas, MinIO, Keycloak, Prometheus, Grafana, Nginx e certbot:
 
    ```bash
    bash scripts/deploy.sh infra develop
@@ -164,17 +164,103 @@ grep -oE '^ARGOS_(SIGNING_KEY|HMAC_SECRET|REPORT_DATA_API_KEY|REPORT_RESERVATION
 
 - `ARGOS_SIGNING_KEY`: os tokens da prova já entregues deixam de valer no Serviço de Evidências, porque o JWKS passa a ter só a chave nova. A blacklist é assinada de novo na entrega seguinte. Troque sem sessão em andamento.
 - `ARGOS_HMAC_SECRET`: a API deixa de conferir os eventos assinados com as chaves já entregues e grava `event_chain_broken`. Troque sem sessão em andamento.
-- API keys: troque no `.env` e recrie a API e o Serviço de Relatórios juntos, com `docker compose up -d api report`. A de métricas: recrie a API e o coletor juntos.
+- API keys: troque no `.env` e recrie a API e o Serviço de Relatórios juntos, com `docker compose up -d api report`. A de métricas: rode `docker compose up -d --force-recreate api prometheus` depois da troca.
 
 ## Ligar o Serviço de Evidências e o de Relatórios
 
-Os dois ficam desligados até terem código (T22 e T48). Quando estiverem prontos, no `.env`:
+A T22 e a T48 já têm implementação no `develop`. Para executar os dois serviços, configure as referências de release no `.env` e habilite os perfis da aplicação:
 
 ```bash
 COMPOSE_PROFILES=evidencias,relatorios
 ```
 
 Depois, `bash scripts/deploy.sh evidence <versão>` e `bash scripts/deploy.sh report <versão>`. O número de instâncias do Serviço de Relatórios fica em `REPORT_REPLICAS` (`INF-I7`).
+
+## Atualizar a observabilidade de produção
+
+1. Registre a revisão anterior, preserve o nome do projeto `argos` e faça o backup
+   dos volumes usados pelo deploy. Para um backup consistente de Grafana/SQLite e da
+   TSDB, pare os coletores durante a cópia ou use o snapshot consistente do servidor.
+   Guarde o backup fora do clone, em diretório privado.
+2. No `.env` do servidor, confirme `COMPOSE_FILE=compose.yaml:compose.prod.yaml`,
+   `ARGOS_DOMAIN=argos.murlok.dev` e remova a entrada `observabilidade` da lista de
+   `COMPOSE_PROFILES`. Preserve os perfis da aplicação que o servidor usa.
+   Confira a presença de `ARGOS_METRICS_API_KEY` conforme o procedimento acima.
+   Para uma instalação sem credencial inicial do Grafana, como usuário `deploy`:
+
+   ```bash
+   cd /opt/argos/argos-infra
+   umask 077
+   grep -q '^GRAFANA_ADMIN_USER=' .env || printf 'GRAFANA_ADMIN_USER=argos-observabilidade\n' >> .env
+   grep -q '^GRAFANA_ADMIN_PASSWORD=' .env || printf 'GRAFANA_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 24)" >> .env
+   chmod 600 .env
+   ```
+
+   Se houver valor vazio ou de exemplo, substitua-o no editor antes da subida.
+   Para um Grafana que já usa `grafana_data`, revise as contas existentes e
+   troque a senha de administrador pela UI autenticada. Alterar a senha inicial
+   no `.env` só vale para a criação do banco do Grafana.
+
+3. Se Evidências já estiver em produção sem volume no diretório de estado,
+   migre o registro SQLite **antes** de publicar a release do infra. Verifique o
+   mount com `docker inspect --format '{{range .Mounts}}{{println .Name .Destination}}{{end}}' "$(docker compose ps -q evidence)"`.
+   Se o volume `argos_evidence_state` já estiver montado nesse caminho, preserve-o.
+   Se houver outro volume ou outro diretório configurado, adapte o backup à origem
+   efetiva. Para a instalação T22 com estado na camada do contêiner:
+
+   ```bash
+   evidence_id=$(docker compose ps -q evidence)
+   test -n "$evidence_id" && evidence_image=$(docker inspect --format '{{.Image}}' "$evidence_id")
+   backup=$(mktemp -d "$HOME/argos-evidence-state.XXXXXX")
+   docker compose stop evidence
+   docker cp "$evidence_id:/var/lib/argos-evidence/." "$backup"
+   docker volume create argos_evidence_state
+   docker run --rm --network none --user root --entrypoint sh \
+     --mount type=volume,src=argos_evidence_state,dst=/var/lib/argos-evidence \
+     --mount "type=bind,src=$backup,dst=/backup,readonly" "$evidence_image" -ec '
+       state=/var/lib/argos-evidence
+       test -z "$(ls -A "$state")"
+       cp -a /backup/. "$state/"
+       chown -R argos:argos "$state"
+       chmod 700 "$state"
+     '
+   ```
+
+   Execute em janela de manutenção. A cópia inclui SQLite e arquivos auxiliares
+   e fica como backup privado. Se a cópia ou a importação falhar, interrompa o deploy
+   e retome o contêiner anterior com `docker compose start evidence`.
+   Em primeira instalação, a imagem inicializa o volume vazio.
+
+4. Depois da revisão e integração, use a release de infra aprovada pelo workflow
+   T56 ou execute `bash scripts/deploy.sh infra <tag-revisada>`. Em composições
+   explícitas, o equivalente de subida é
+   `docker compose --env-file .env -f compose.yaml -f compose.prod.yaml up -d`.
+   O arquivo de produção seleciona o Nginx em 80/443 e reaproveita o certificado
+   do domínio. A mudança não requer registros DNS ou emissão de certificado.
+5. Rode `docker compose config --quiet`, `docker compose ps -a` e
+   `docker compose exec -T nginx nginx -t`. Confira os alvos pelo
+   [acesso administrativo ao Prometheus](observability.md#produção). No navegador,
+   acesse `https://argos.murlok.dev/grafana/`, confira login, dashboard
+   `argos-overview`, autorização por conta e ausência de acesso anônimo. Valide as
+   rotas anteriores de dashboard, API, Keycloak e SSE com o roteiro da T34.
+   `/prometheus/`, `/metrics`, `/actuator/prometheus` e
+   `/api/v1/internal/` devem retornar 404 no proxy público. Restrinja o uso ao
+   tráfego operacional autorizado.
+
+### Rollback da observabilidade
+
+- Para conter falha nos coletores, execute `docker compose stop grafana prometheus`.
+  Os dados permanecem nos volumes. Se o proxy também precisar voltar, publique uma
+  revisão de infra que restaure o template Nginx da versão anterior.
+- Se Evidências já estiver gravando no novo volume, mantenha o mount
+  `evidence_state:/var/lib/argos-evidence` nessa revisão de rollback. Isso preserva
+  o registro atualizado mesmo se o deploy recriar o contêiner. Antes da primeira
+  migração do registro, pode-se voltar diretamente com
+  `bash scripts/deploy.sh infra <tag-anterior>`. Se a versão anterior usa o perfil
+  legado de observabilidade e os operadores ainda precisam dos coletores, restaure
+  a entrada correspondente no `.env`.
+- Em qualquer caminho, mantenha `COMPOSE_PROJECT_NAME=argos` e os volumes. Verifique
+  saúde, logs e as rotas da aplicação antes de reabrir a janela de operação.
 
 ## Logs e espaço em disco
 
