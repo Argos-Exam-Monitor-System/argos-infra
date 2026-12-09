@@ -38,3 +38,7 @@ Status permitidos: AGUARDANDO ESPECIFICAÇÃO, RASCUNHO, APROVADA, EM IMPLEMENTA
 | [#29](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/29) | T55 | Realm: validade dos tokens e realm de produção | [SPEC-029](029-realms-validade-tokens-producao.md) | EM TESTES | #6 | Realms em keycloak/realms conforme INF-I8, 18000/36000 e URLs parametrizadas; revalidação em tests/t55/RESULTADOS-POS-MERGE.md; inatividade >30 min, domínio T50, Compose definitivo T34, CI remoto e revisão pendentes |
 
 Issues abertas não fornecem evidência suficiente para distinguir implementação, testes ou revisão: não se infere progresso da ausência de labels. Fechadas sem evidência técnica suficiente não receberam spec retrospectiva.
+
+Personalização aprovada em 08/12/2026, com issue a associar pela equipe:
+[tema de login Keycloak](RASCUNHO-tema-login-keycloak.md), EM REVISÃO. Alternativa
+local exclusiva do desenvolvimento; política institucional de produção preservada.

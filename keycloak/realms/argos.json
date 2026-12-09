@@ -2,6 +2,10 @@
   "realm": "argos",
   "enabled": true,
   "registrationAllowed": false,
+  "loginTheme": "argos",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["pt-BR"],
+  "defaultLocale": "pt-BR",
   "ssoSessionIdleTimeout": 18000,
   "ssoSessionMaxLifespan": 36000,
   "roles": {

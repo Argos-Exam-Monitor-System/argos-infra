@@ -99,6 +99,13 @@ jobs:
         run: |
           set -o pipefail
           T55_KEYCLOAK_IMAGE=quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3 "$RUNNER_TEMP/t33-venv/bin/python" tests/t55/runtime.py | tee "$RUNNER_TEMP/t55-results.jsonl"
+      - name: Validar tema ARGOS nas duas versões do Keycloak
+        run: |
+          set -o pipefail
+          "$RUNNER_TEMP/t33-venv/bin/python" tests/keycloak-theme/runtime.py | tee "$RUNNER_TEMP/theme-26.0.7-results.jsonl"
+          "$RUNNER_TEMP/t33-venv/bin/python" tests/keycloak-theme/runtime.py \
+            --image quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3 \
+            | tee "$RUNNER_TEMP/theme-26.8.2-results.jsonl"
       - name: Preservar evidências anonimizadas T33
         if: always()
         uses: actions/upload-artifact@v4
@@ -108,5 +115,7 @@ jobs:
             ${{ runner.temp }}/t33-results.jsonl
             ${{ runner.temp }}/t55-results.jsonl
             ${{ runner.temp }}/t33-homologation-results.jsonl
+            ${{ runner.temp }}/theme-26.0.7-results.jsonl
+            ${{ runner.temp }}/theme-26.8.2-results.jsonl
           if-no-files-found: ignore
           retention-days: 14
