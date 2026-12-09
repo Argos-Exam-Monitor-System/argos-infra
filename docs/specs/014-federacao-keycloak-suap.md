@@ -1065,3 +1065,42 @@ a autorização de ingresso para a API. Os ensaios do Keycloak usaram apenas
 contas sintéticas e foram executados em sequência. Pendente a homologação pessoal
 no SUAP, a validação das interfaces com login institucional e a aplicação em
 produção.
+
+## 21. Regressão da preparação no CI do PR #74 — 09/12/2026
+
+O [PR #69](https://github.com/Argos-Exam-Monitor-System/argos-infra/pull/69)
+introduziu `enabled: true` em `keycloak/suap/provider.json` na `main` pelo
+commit `cb6af33`. O merge provisório `bdfb71d` do PR #74 incorporou esse valor.
+`provider()` copiava `enabled` do JSON depois de validar `SUAP_ENABLED`, que
+assume `false` na ausência da variável. Os dois testes falharam em `enabled`,
+com e sem credenciais sintéticas. `storeToken`, `trustEmail` e
+`addReadTokenRoleOnCreate` estavam em `false`.
+
+A função `provider()` agora define `enabled: false` na configuração em memória
+usada para preparar `argos` e cadastrar um novo provedor com `--prepare-local`
+em `argos-dev`. As credenciais continuam sendo resolvidas literalmente. A
+preparação recusa `SUAP_ENABLED=true` antes de acessar a API administrativa e
+a habilitação segue o procedimento institucional. Para realms existentes,
+`--roles-only` lê o estado do IdP e atualiza os mappers e grupos gerenciados,
+preservando o estado de ativação e as credenciais do provedor.
+
+`check_config.py` reproduziu as duas falhas no checkout usado pelo
+[Infra CI](https://github.com/Argos-Exam-Monitor-System/argos-infra/actions/runs/48360812437).
+Com a correção aplicada à mesma árvore, passaram 9 testes de configuração,
+incluindo a regressão com o template ativo, e 19 testes de contrato. O Compose
+base, de desenvolvimento e de produção passou em `config --quiet` com os
+arquivos de exemplo. Os JSONs do CI e `git diff --check` também passaram.
+
+`python3 tests/t33/runtime.py` e `python3 tests/t33/runtime.py --realm argos-dev`
+passaram em sequência com Keycloak oficial e OAuth2 sintético. Confirmaram o
+cadastro inicial desabilitado, os papéis no primeiro login e no retorno de
+usuários federados, a preservação do IdP ativo, das contas, dos vínculos e das
+sessões durante a atualização e a reaplicação idempotente. O cenário `argos`
+também confirmou a preservação das atribuições e grupos administrativos, e
+`argos-dev` preservou as seis contas de teste durante a migração para 26.8.2.
+Ambos os projetos isolados liberaram seus contêineres e redes.
+
+O smoke de homologação, a regressão T02/T55 e a suíte de temas seguem no check
+`validate-infrastructure`. As duas suítes da T33 cobrem a mudança de preparação.
+O login institucional real e a configuração do servidor publicado ficaram
+fora dos ensaios sintéticos.

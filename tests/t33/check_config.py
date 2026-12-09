@@ -6,6 +6,7 @@ import sys
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
@@ -34,6 +35,19 @@ class Configuration(unittest.TestCase):
         self.assertEqual(p['config']['clientId'], env['SUAP_CLIENT_ID'])
         self.assertEqual(p['config']['clientSecret'], env['SUAP_CLIENT_SECRET'])
         self.assertFalse(p['enabled'])
+
+    def test_enabled_template_does_not_activate_preparation(self):
+        relative_path = Path('keycloak/suap/provider.json')
+        template = json.loads((ROOT / relative_path).read_text())
+        template['enabled'] = True
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / relative_path
+            path.parent.mkdir(parents=True)
+            path.write_text(json.dumps(template))
+            with patch('keycloak_t33_update.ROOT', Path(directory)):
+                self.assertIs(provider({})['enabled'], False)
+                self.assertIs(provider({'SUAP_ENABLED': 'false', 'SUAP_CLIENT_ID': 'synthetic-id',
+                                        'SUAP_CLIENT_SECRET': 'synthetic-secret'})['enabled'], False)
 
     def test_activation_without_credentials_rejected_before_network(self):
         with self.assertRaisesRegex(PreflightError, 'credenciais'):
