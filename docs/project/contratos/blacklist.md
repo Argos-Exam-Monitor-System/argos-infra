@@ -21,10 +21,12 @@ Decidido depois da RN-19: navegador não suportado (Firefox, Opera, inclusive po
 
 `CLI-009-D-03`. Um item de site é reconhecido no evento `browser_url_changed` de dois jeitos, e basta um deles:
 
-- `domains`: o domínio do endereço é igual ao da regra ou é subdomínio dele. `exemplo.com` cobre `app.exemplo.com` e não cobre `outroexemplo.com`.
+- `domains`: o domínio do endereço é igual ao da regra ou é subdomínio dele. `exemplo.com` cobre `app.exemplo.com` e não cobre `outroexemplo.com`. O ponto final do domínio não conta: `exemplo.com.` é o mesmo site que `exemplo.com`, no endereço e na regra.
 - `urls`: o endereço contém o termo da regra, em qualquer ponto, sem diferenciar maiúsculas. Serve para um caminho dentro de um site (`huggingface.co/chat`) e para um trecho que aparece em site liberado, como um parâmetro de busca (CT-041). Termo vazio não bate com nada.
 
-O cliente compara com o endereço como o navegador mostra, completando `https://` quando o protocolo está escondido. O Chrome esconde também o `www.`. Por isso o termo deve ser escrito sem `www.` e sem `http://`; com `https://` ou sem protocolo, bate nos dois navegadores. A regra `domains` não é afetada.
+O cliente compara com o endereço como o navegador mostra, completando `https://` quando o protocolo está escondido. O Chrome esconde também o `www.`. Por isso o termo do catálogo deve ser escrito sem `www.` e sem `http://`; com `https://` ou sem protocolo, bate nos dois navegadores. A regra `domains` não é afetada.
+
+O item livre de site do preset é ajustado pela API ao montar a blacklist da sessão, então o professor pode digitar o endereço como copiou do navegador: saem o `http://` ou `https://`, o `www.` do começo, o trecho depois de `#` e as barras do fim. O que sobra sem `/` nem `?` vira `domains`; o resto, `urls`. O nome do item continua como foi digitado.
 
 A API reaplica as duas regras do mesmo jeito (RF-39), como descrito em [eventos e integridade](eventos-e-integridade.md#campos-de-data-usados-na-reaplicação).
 
