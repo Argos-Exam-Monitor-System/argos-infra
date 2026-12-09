@@ -137,18 +137,18 @@ e então a série sem `rate`. Consulte [os estados e as ações de diagnóstico]
 ## 4. Gerar tráfego sintético no Insomnia
 
 1. Configure OAuth 2.0 Authorization Code com PKCE S256 pelo
-   [roteiro da API T35](../../../argos-backend/docs/testing/020-insomnia.md#2-obter-tokens-antes-de-interromper-keycloak).
+   [roteiro da API T35](https://github.com/Argos-Exam-Monitor-System/argos-backend/blob/5d99acd3c70a3e8510603ad75285d299cba0996d/docs/testing/020-insomnia.md#2-obter-tokens-antes-de-interromper-keycloak).
    Use `base_url=http://127.0.0.1:8080` e
    `issuer=http://localhost:8081/realms/argos-dev`. Obtenha access tokens para
    `professor-a` e `participante-1` com a senha fictícia de `ARGOS_DEV_PASSWORD`.
    Sem Bearer, `GET {{base_url}}/api/v1/sessions` deve retornar 401.
 2. Antes de enviar o lote, registre os contadores brutos para API e Relatórios.
-   Siga os [bodies e etapas de sessão, heartbeat, HMAC e lote](../../../argos-backend/docs/testing/020-insomnia.md#4-criar-sessão-participação-e-chave).
+   Siga os [bodies e etapas de sessão, heartbeat, HMAC e lote](https://github.com/Argos-Exam-Monitor-System/argos-backend/blob/5d99acd3c70a3e8510603ad75285d299cba0996d/docs/testing/020-insomnia.md#4-criar-sessão-participação-e-chave).
    Espere 202 para o lote válido e para seu reenvio idempotente. Um lote vazio retorna
    400. Nas métricas, espere +2 eventos aceitos e +1 lote recusado quando executar
    exatamente esse caso. A contagem de alertas pode incluir outros eventos da sessão.
 3. Para testar também o upload associado, use o
-   [gerador de evento assinado da T23](../../../argos-backend/docs/testing/015-insomnia.md).
+   [gerador de evento assinado da T23](https://github.com/Argos-Exam-Monitor-System/argos-backend/blob/5d99acd3c70a3e8510603ad75285d299cba0996d/docs/testing/015-insomnia.md).
    Use `argos-infra/carga/synthetic.jpg`, gere o SHA-256 com `sha256sum carga/synthetic.jpg`
    e associe `evidence_id` e `evidence_sha256` ao evento assinado pelo cliente de
    teste. Envie `POST http://127.0.0.1:8082/evidence/{{evidence_id}}` com Bearer do

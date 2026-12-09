@@ -571,7 +571,7 @@ Dependências indisponíveis deverão produzir BLOCKED, não aprovação artific
 
 ## 20. Implementação e validação inicial
 
-Os comandos, os parâmetros de carga e a configuração habitual estão no [roteiro da T38](../../carga/README.md). As revisões de referência, os bloqueios e o registro para a T42 estão em [carga/resultados](../../carga/resultados/README.md).
+Os comandos, os parâmetros de carga e a configuração habitual estão no [roteiro da T38](../../../carga/README.md). As revisões de referência, os bloqueios e o registro para a T42 estão em [carga/resultados](../../../carga/resultados/README.md).
 
 A validação estática conferiu o vetor oficial da T16, oito testes de helpers, o workload k6 v2.4.0 e a configuração opcional de observabilidade local. A consulta ao Compose local retornou sem serviços. Smoke, LOAD-001 a LOAD-004, NFR-19, NFR-30, CI remoto e revisão continuam pendentes. O critério de evidências do LOAD-003 está bloqueado na revisão consultada do backend pela T23. A issue #18 permanece aberta.
 

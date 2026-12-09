@@ -1,6 +1,8 @@
 > Roteiro histórico anterior à revisão nativa. Os comandos da SPI antiga não
 > implementam a política atual de email. Consulte README.md e HOMOLOGACAO.md.
 
+> **Registro histórico.** O [roteiro T33](README.md) contém o procedimento atual com o broker nativo. Esta consolidação registra as versões e abordagens avaliadas durante a implementação.
+
 # T33 — Testes, administração e Insomnia
 
 **SPI complementar implementada e testada; federação institucional real BLOCKED.**
@@ -15,7 +17,7 @@ A simulação não aprova casos oficiais. Executar na raiz de `argos-infra`.
 [relatório](RELATORIO.md), [homologação em 19 etapas](HOMOLOGACAO.md),
 [contrato/coleta controlada](CONTRATO-SUAP.md),
 `../../keycloak/suap-mapper/README.md` (removido; referência histórica),
-[SPEC-014](../../docs/specs/014-federacao-keycloak-suap.md).
+[SPEC-014](../../docs/infra/specs/014-federacao-keycloak-suap.md).
 
 ## Validação local sem credenciais reais
 
@@ -261,7 +263,7 @@ sem indicação válida, nenhuma concessão automática. Parâmetros do cliente 
 arbitrários de roles não concedem privilégios. O nome real desse campo é pendente.
 
 Após preparar o Plano B, usar `tools/keycloak_t33_federation.py` conforme o
-[roteiro de instalação e ativação](CONTRATO-SUAP.md#instalar-a-solução-no-servidor-autorizado-ainda-off).
+[roteiro de instalação e ativação](README.md#servidor--somente-administrador-autorizado).
 Ele instala grupos/mapper e configuração revisada mantendo OFF, com dry-run e
 backup. Provisório/sintético nunca satisfaz a ativação: o comando separado exige
 contrato institucional, evidências, `--activate`, referência de autorização e

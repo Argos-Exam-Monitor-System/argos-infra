@@ -1,6 +1,6 @@
 # Evidências da T39 · LOAD-007
 
-O [relatório](../relatorio/T39-LOAD-007-relatorio.pdf) apresenta a análise do ensaio de 08/12/2026. A [SPEC-019](../../../docs/specs/019-escala-relatorios-load-007.md) registra os critérios, a calibração, as tentativas e a precisão dos cálculos.
+O [relatório](../relatorio/T39-LOAD-007-relatorio.pdf) apresenta a análise do ensaio de 08/12/2026. A [SPEC-019](../../../docs/infra/specs/019-escala-relatorios-load-007.md) registra os critérios, a calibração, as tentativas e a precisão dos cálculos.
 
 - [Perfil congelado](perfil-congelado.json) com a ordem das escalas, o volume, a janela de chegadas e os tempos do ensaio.
 - [Resultados das seis rodadas oficiais](rodadas-oficiais.csv) com contagens, latências, drenagem e elegibilidade da fila. O p95 até `ready` é apurado por rodada. Os finais `_min_30s` e `_max_30s` nas contagens indicam a faixa de incerteza da correlação dos relógios.

@@ -125,7 +125,7 @@ VITE_DATA_SOURCE=api npm run dev
    O retorno deve passar por `localhost:8081`. Professor entra em **Sessões**.
    Participante autenticado recebe **Acesso negado** na dashboard de professores.
 3. Para homologar o acesso do participante, use o cliente ARGOS no Windows no
-   ambiente local, conforme o [README do cliente](../../../argos-client/README.md#rodar-o-cliente-com-o-keycloak-local).
+   ambiente local, conforme o [README do cliente](https://github.com/Argos-Exam-Monitor-System/argos-client/blob/998b1d950a9efd8637b9d08281128e270953488f/README.md#rodar-o-cliente-com-o-keycloak-local).
    Abra pelo ícone da bandeja, escolha **Logar com SUAP** e pare após o retorno
    autenticado. Com a conta real, fique no login. Use apenas contas fictícias
    para ingressar em avaliações ou testar sessões, inventário, capturas e evidências.

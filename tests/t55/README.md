@@ -221,8 +221,8 @@ no arquivo de produção. Não inferir produção limpa pela tela do realm errad
 ## Referências e limites
 
 - [Issue #29](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/29),
-  [SPEC-029](../../docs/specs/029-realms-validade-tokens-producao.md),
-  [SPEC-006](../../docs/specs/006-realm-keycloak.md).
+  [SPEC-029](../../docs/infra/specs/029-realms-validade-tokens-producao.md),
+  [SPEC-006](../../docs/infra/specs/006-realm-keycloak.md).
 - [Contrato de identidade](../../docs/project/contratos/identidade.md),
   [decisões](../../docs/project/decisoes.md),
   [Plano v5.6](../../docs/project/testes/plano-de-testes.md): CT-098 e CT-099 ainda

@@ -804,7 +804,7 @@ do v5.4 foram conferidos sem extrapolar a versão ausente.
 `compose.yaml`, `.env.example`, `README.md`, `minio/Dockerfile`, `minio/provision.sh`,
 `minio/policies/*.json`, `rabbitmq/Dockerfile`, `rabbitmq/definitions.json`,
 `rabbitmq/provision.sh`, `tests/compose.t08-isolated.yaml`, `tests/t08/*`, esta spec e
-`docs/specs/README.md`.
+`docs/infra/specs/README.md`.
 
 ### Defeitos encontrados
 
@@ -897,8 +897,8 @@ Nenhum outro repositório será alterado.
 Novas verificações foram registradas como A EXECUTAR antes de implementar; após execução
 em 03/12/2026, RV-01–12 passaram no escopo de infraestrutura. Resultados efetivos, evidências
 individuais para T42, comandos e limitações estão em
-[RESULTADOS-PR28.md](../../tests/t08/RESULTADOS-PR28.md) e
-[evidencias-pr28.txt](../../tests/t08/evidencias-pr28.txt). MQ-009 deve distinguir broker de consumidor
+[RESULTADOS-PR28.md](../../../tests/t08/RESULTADOS-PR28.md) e
+[evidencias-pr28.txt](../../../tests/t08/evidencias-pr28.txt). MQ-009 deve distinguir broker de consumidor
 real/failed; EVD-017 e NFR-25 distinguem proteção das versões de integração; NFR-32 distingue
 configuração de expiração temporal observada. T40-infra #16 continua aberta e sem workflow
 remoto em 03/12/2026; não implementar CI nesta branch nem declarar sua aprovação.
@@ -956,13 +956,13 @@ personalizadas.
 
 A validação em MinIO isolado passou para instalação nova e migração com
 PDF existente. Os comandos e a matriz HTTP estão no
-[registro de validação da T48](../../tests/t08/RESULTADOS-T48-MINIO.md).
+[registro de validação da T48](../../../tests/t08/RESULTADOS-T48-MINIO.md).
 
 ## 15. Bucket temporário para a finalização T48
 
 A solicitação de implementação autoriza a etapa MinIO prevista na
-[spec da reserva do backend](../../../argos-backend/docs/specs/reserva-geracao-relatorio.md)
-e na [spec da T48](../../../argos-report/docs/specs/t48-report-spec.md).
+[spec da reserva do backend](https://github.com/Argos-Exam-Monitor-System/argos-backend/blob/5d99acd3c70a3e8510603ad75285d299cba0996d/docs/specs/reserva-geracao-relatorio.md)
+e na [spec da T48](https://github.com/Argos-Exam-Monitor-System/argos-report/blob/6a57a370582dc753041f670d780ecd50da11a9cc/docs/specs/t48-report-spec.md).
 O prefixo de escrita da T08 continua valendo para PDFs definitivos conforme
 `MQ-RT-22`. A finalização da T48 acrescenta escrita e leitura versionada
 em `tmp/*` de um bucket separado. O job reaproveita a política de Relatórios
@@ -976,7 +976,7 @@ de PDFs da seção 14.
 - [ ] Revisar a alteração com a equipe.
 
 Os resultados de instalação, atualização e disputa multipart estão no
-[registro de validação da T48](../../tests/t08/RESULTADOS-T48-MINIO.md).
+[registro de validação da T48](../../../tests/t08/RESULTADOS-T48-MINIO.md).
 
 ## 16. Referências
 

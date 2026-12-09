@@ -18,7 +18,7 @@
 | Dificuldade | Alta |
 | Dependências | T48 e T35-infra, declaradas na issue. T27, T51, reserva V5 e preparação da massa, necessárias ao fluxo integrado |
 | Branch / destino | `test/t39-load-007` → `develop`, com base de publicação em `5d86f1a`. O ensaio usou a base de Infra `3d5364d`. |
-| Fontes documentais | [Plano de Testes v5.6](../project/testes/plano-de-testes.md) e [Requisitos de 01/12/2026](../project/requisitos/requisitos.md), [Decisões](../project/decisoes.md) no commit de base e fontes da seção 14 |
+| Fontes documentais | [Plano de Testes v5.6](../../project/testes/plano-de-testes.md) e [Requisitos de 01/12/2026](../../project/requisitos/requisitos.md), [Decisões](../../project/decisoes.md) no commit de base e fontes da seção 14 |
 
 ## 1. Contexto
 
@@ -43,12 +43,12 @@ Medir o efeito de usar três réplicas em vez de uma na vazão de relatórios ge
 
 | Tipo | Identificador oficial | Fonte e relação |
 | --- | --- | --- |
-| Requisito | RNF-35 | [Requisitos](../project/requisitos/requisitos.md) · independência, consumo concorrente, unicidade e DLQ |
-| Requisito | RNF-36 | [Requisitos](../project/requisitos/requisitos.md) · ganho de desempenho demonstrado por carga |
-| Casos | LOAD-007, NFR-36 | [Plano v5.6](../project/testes/plano-de-testes.md) · escala e gargalo medido |
-| Casos | MQ-013, NFR-35 | [Plano v5.6](../project/testes/plano-de-testes.md) · distribuição de 30 pedidos e independência, resposta e falha repetida |
-| Arquitetura e decisões | INF-I7, INF-I8, BCK-B5, 0612-reservas, 0612-chaves-internas, 0612-bucket-temporario, 0812-reserva-https | [Arquitetura](../project/arquitetura/README.md) e [Decisões](../project/decisoes.md) · escala, composição, integração e armazenamento |
-| Contratos | 007-R-02, 022-Q-01/Q-02/Q-06/Q-09, 022-P-02/P-03, MQ-RT-18, 0412-espera | [Identidade](../project/contratos/identidade.md), [contratos comuns](../project/contratos/README.md) e [decisões](../project/decisoes.md) · JWT, pedido novo, integridade, recibos, tentativas e DLQ |
+| Requisito | RNF-35 | [Requisitos](../../project/requisitos/requisitos.md) · independência, consumo concorrente, unicidade e DLQ |
+| Requisito | RNF-36 | [Requisitos](../../project/requisitos/requisitos.md) · ganho de desempenho demonstrado por carga |
+| Casos | LOAD-007, NFR-36 | [Plano v5.6](../../project/testes/plano-de-testes.md) · escala e gargalo medido |
+| Casos | MQ-013, NFR-35 | [Plano v5.6](../../project/testes/plano-de-testes.md) · distribuição de 30 pedidos e independência, resposta e falha repetida |
+| Arquitetura e decisões | INF-I7, INF-I8, BCK-B5, 0612-reservas, 0612-chaves-internas, 0612-bucket-temporario, 0812-reserva-https | [Arquitetura](../../project/arquitetura/README.md) e [Decisões](../../project/decisoes.md) · escala, composição, integração e armazenamento |
+| Contratos | 007-R-02, 022-Q-01/Q-02/Q-06/Q-09, 022-P-02/P-03, MQ-RT-18, 0412-espera | [Identidade](../../project/contratos/identidade.md), [contratos comuns](../../project/contratos/README.md) e [decisões](../../project/decisoes.md) · JWT, pedido novo, integridade, recibos, tentativas e DLQ |
 | Issue | argos-infra #19 | Entrega, PKCE com `argos-dashboard`, revisão humana, CI e integração ao `develop` |
 
 ## 6. Regras de negócio
@@ -61,7 +61,7 @@ Medir o efeito de usar três réplicas em vez de uma na vazão de relatórios ge
 
 ### Ambiente e autenticação
 
-- Usar projeto Compose exclusivo, com rede, volumes, portas de loopback, realm e credenciais próprios. A base mais o override de desenvolvimento fornecem Infra e observabilidade. O [overlay T35](../../tests/t35/README.md) é o precedente para montar a topologia completa com API, Report e HTTPS interno. A configuração candidata usa `compose.yaml`, `compose.override.yaml`, `compose.prod.yaml` e `tests/t35/compose.yaml` nessa ordem. O `config` estático confirmou o isolamento dos nomes e o Report sem porta publicada. O override adiciona portas de desenvolvimento às do overlay T35, inclusive publicações adicionais de Keycloak, Prometheus e Grafana. Antes do ensaio, manter só as publicações necessárias em loopback e confirmar portas livres, caminhos de montagem, perfis e ausência de referências ao projeto habitual ou à produção.
+- Usar projeto Compose exclusivo, com rede, volumes, portas de loopback, realm e credenciais próprios. A base mais o override de desenvolvimento fornecem Infra e observabilidade. O [overlay T35](../../../tests/t35/README.md) é o precedente para montar a topologia completa com API, Report e HTTPS interno. A configuração candidata usa `compose.yaml`, `compose.override.yaml`, `compose.prod.yaml` e `tests/t35/compose.yaml` nessa ordem. O `config` estático confirmou o isolamento dos nomes e o Report sem porta publicada. O override adiciona portas de desenvolvimento às do overlay T35, inclusive publicações adicionais de Keycloak, Prometheus e Grafana. Antes do ensaio, manter só as publicações necessárias em loopback e confirmar portas livres, caminhos de montagem, perfis e ausência de referências ao projeto habitual ou à produção.
 - No Compose versionado a chave é `report`. Usar `--scale report=1` ou `--scale report=3`, confirmando o serviço, o número de contêineres saudáveis e consumidores na configuração efetiva. O `--scale relatorios=3` da issue usa um nome diferente. Manter `REPORT_REPLICAS` coerente, sem `container_name` nem publicação fixa de porta para o worker. Renderizar com API, RabbitMQ e MinIO reais. Preservar o HTTPS interno confiável para a reserva fora de loopback, as duas chaves internas distintas e a identidade de leitura da API no MinIO.
 - Obter Bearer do professor pelo client público `argos-dashboard` no `argos-dev`, via Authorization Code com PKCE S256, usando redirect autorizado. Validar `iss`, `azp`, papel, propriedade e validade para toda a rodada, incluindo espera e coleta posterior. Preparar o token fora da janela medida, usando armazenamento efêmero e renovação pelo fluxo autorizado quando necessário. Nunca registrar o token, passar em query ou habilitar Direct Access Grants.
 - Fixar commits, IDs ou digests das imagens, JDK, k6, Compose e arquivos efetivos. Registrar CPU, núcleos, RAM, disco, SO, backend do Docker Desktop, orçamento da VM, limites e configuração JVM por contêiner, carga do host e consumo do k6. Manter o orçamento total da VM, limites por réplica e limites dos demais serviços fixos. Registrar que três réplicas podem usar mais CPU e memória agregadas. Preservar volumes, filas, buckets e recursos existentes. Encerrar preservando dados e evidências, sem `down -v`, purge ou limpezas indiscriminadas.
@@ -144,7 +144,7 @@ Antes de MQ-013, verificar que a coleta captura todas as entradas e saídas do r
 - [x] Registrar a aprovação explícita da versão 0.2.
 - [ ] Resolver as pré-condições da seção 11.
 - [x] Fixar a composição isolada e os artefatos. Preparar carga da massa real e comprovar observabilidade e rastreabilidade por ID.
-- [x] Implementar o k6 em `carga/load-007/` e verificar a configuração e os caminhos principais sem carga. [Roteiro](../../carga/load-007/README.md)
+- [x] Implementar o k6 em `carga/load-007/` e verificar a configuração e os caminhos principais sem carga. [Roteiro](../../../carga/load-007/README.md)
 - [x] Fazer piloto, registrar ajustes e congelar o perfil antes das rodadas oficiais.
 - [x] Executar LOAD-007 nas duas escalas na ordem definida, e verificar MQ-013 e NFR-35 em separado.
 - [x] Consolidar resultados, executar validações locais e preparar o relatório e as evidências para revisão humana.
@@ -157,7 +157,7 @@ Antes de MQ-013, verificar que a coleta captura todas as entradas e saídas do r
 | T51 e reserva da T48 no backend | **Confirmadas no Compose isolado.** T51 no merge `4a0860d` (PR #45), reserva e migração V5 no merge `100b97c` (PR #43). O Report autenticado no Nginx interno concluiu a massa. A projeção T51 real correspondeu ao fixture. | Conciliar as aplicações da reserva por ID com a versão definitiva no relatório. |
 | T48 · Report e concorrência | **Confirmadas no código e em evidência anterior.** Report local `6fca28e` em `docs/t43-ADR-do-argos-rport`, com `develop` local `a861df5`. A SPEC T48 registra corrida de finalização com uma versão definitiva e MQ-013 com 30 pedidos, 10 por JVM, correspondência de recibos e PDFs. Integração histórica usa seed e publicação de teste. [PR Report #14](https://github.com/Argos-Exam-Monitor-System/argos-report/pull/14), merge `6fac9e9` na `main`, corrige o `pending` observado na T27 quando MinIO falha antes da reserva. A sincronização com `develop` veio no PR #18. | Usar imagem que inclua a correção e a integração de métricas. Retestar a combinação escolhida. Recuperação se `failed` não for confirmado e limpeza do bucket temporário seguem pendências registradas da T48. |
 | Massa de 50 na stack real | **Confirmada.** O carregador `carga/load-007/massa-t48.py` gerou SQL transacional, aplicado no banco da T39. O professor do realm é dono da sessão, a API T51 devolveu a projeção esperada e os 80 objetos do MinIO conferiram pelo SHA-256. | A T22/T23 permanece **não verificada** para uma preparação futura por ingestão real. A escolha aprovada deste ensaio é carregar o estado sintético persistido. |
-| T35-infra · #15 | **Confirmada na preparação.** [PR #59](https://github.com/Argos-Exam-Monitor-System/argos-infra/pull/59), merge `cf03623` no `develop`. [Resultados históricos](../../tests/t35/RESULTADOS.md) e nova conferência no projeto T39 com 3 alvos Report, fila, DLQs, recursos disponíveis no Docker e exportação de eventos por instância. | Preservar séries, relógios e rastreabilidade por tentativa. O scrape padrão do Grafana permanece 15 s. A coleta dedicada usa atualização do RabbitMQ a cada 1 s na topologia isolada. |
+| T35-infra · #15 | **Confirmada na preparação.** [PR #59](https://github.com/Argos-Exam-Monitor-System/argos-infra/pull/59), merge `cf03623` no `develop`. [Resultados históricos](../../../tests/t35/RESULTADOS.md) e nova conferência no projeto T39 com 3 alvos Report, fila, DLQs, recursos disponíveis no Docker e exportação de eventos por instância. | Preservar séries, relógios e rastreabilidade por tentativa. O scrape padrão do Grafana permanece 15 s. A coleta dedicada usa atualização do RabbitMQ a cada 1 s na topologia isolada. |
 | Compose do sistema e PKCE | **Confirmados no notebook.** O overlay da T39 preserva os recursos isolados e usa o serviço `report` sem portas fixas. O professor foi autenticado com Authorization Code e PKCE S256 em `argos-dashboard`. A renovação em memória mantém a duração padrão dos tokens. | Manter ordem dos overlays, imagens versionadas e perfis registrados. |
 | Método específico da T39 | **Aprovado na versão 0.2.** A origem de `gerado_em` está confirmada no merge da T27. | Fixar a imagem que contém o merge e reconfirmar a semântica se for escolhido um sucessor. Verificar antes das rodadas a coleta de relógios, fila e renderização por ID. |
 
@@ -200,7 +200,7 @@ Cada coluna usa a mediana das três rodadas oficiais da escala, incluindo as jan
 
 O aumento de vazão observado foi de aproximadamente **70,8%** na descrição. Duas janelas com três instâncias ficaram abaixo do mínimo de três mensagens prontas. A R3 chegou a zero e a R6 chegou a uma. O LOAD-007 teve execução e conclusão funcionais comprovadas. A comparação formal com o limiar de 20% e o aceite integral do **NFR-36 ficaram inconclusivos**. **MQ-013 e NFR-35 passaram** nos cenários separados, conforme as evidências da tabela. Uma nova medição com disponibilidade de fila nas duas escalas permanece como pendência futura.
 
-A revisão documental atualizou o [relatório de quatro páginas](../../carga/load-007/relatorio/T39-LOAD-007-relatorio.pdf) com os cálculos descritivos. SHA-256 da versão revisada `eec0d3696dcd490e644a42e042d1068237862c8ace667b8eacfddd90f7e94874`. As [evidências essenciais e instruções de consulta](../../carga/load-007/evidencias/README.md) acompanham o relatório. O relatório original e o ZIP de evidências permanecem preservados.
+A revisão documental atualizou o [relatório de quatro páginas](../../../carga/load-007/relatorio/T39-LOAD-007-relatorio.pdf) com os cálculos descritivos. SHA-256 da versão revisada `eec0d3696dcd490e644a42e042d1068237862c8ace667b8eacfddd90f7e94874`. As [evidências essenciais e instruções de consulta](../../../carga/load-007/evidencias/README.md) acompanham o relatório. O relatório original e o ZIP de evidências permanecem preservados.
 
 ## 13. Definition of Done
 
@@ -211,7 +211,7 @@ A revisão documental atualizou o [relatório de quatro páginas](../../carga/lo
 
 ## 14. Referências
 
-- [Fonte de verdade do ARGOS](../project/README.md), [Plano de Testes v5.6](../project/testes/plano-de-testes.md), [registro de decisões](../project/decisoes.md) e [DER rev. 3](../project/modelo-de-dados/README.md).
-- [README da Infra](../../README.md), [SPEC-012 / T34](012-compose-producao-deploy.md), [SPEC-015 / T35](015-observabilidade-prometheus-grafana.md), [contrato de observabilidade](../infra/observability.md), [roteiro T35](../../tests/t35/README.md) e [resultados de 07/12/2026](../../tests/t35/RESULTADOS.md).
+- [Fonte de verdade do ARGOS](../../project/README.md), [Plano de Testes v5.6](../../project/testes/plano-de-testes.md), [registro de decisões](../../project/decisoes.md) e [DER rev. 3](../../project/modelo-de-dados/README.md).
+- [README da Infra](../../../README.md), [SPEC-012 / T34](012-compose-producao-deploy.md), [SPEC-015 / T35](015-observabilidade-prometheus-grafana.md), [contrato de observabilidade](../observability.md), [roteiro T35](../../../tests/t35/README.md) e [resultados de 07/12/2026](../../../tests/t35/RESULTADOS.md).
 - [SPEC-022 / T27](https://github.com/Argos-Exam-Monitor-System/argos-backend/blob/05070841576d680b916635050b126ab881ccce1e/docs/specs/022-relatorios-na-api.md), [SPEC-016 / T51](https://github.com/Argos-Exam-Monitor-System/argos-backend/blob/4a0860d20b40c7cc3b9753dda3785b9412956bbb/docs/specs/016-rotas-internas-dados-relatorio.md) e [contrato de mensageria do backend](https://github.com/Argos-Exam-Monitor-System/argos-backend/blob/05070841576d680b916635050b126ab881ccce1e/docs/contracts/messaging.md).
 - [SPEC T48 do Report](https://github.com/Argos-Exam-Monitor-System/argos-report/blob/a861df5/docs/specs/t48-report-spec.md), [guia e pendências da massa de 50](https://github.com/Argos-Exam-Monitor-System/argos-report/blob/a861df5/docs/testing/mass50.md) e [ReportComposeIT](https://github.com/Argos-Exam-Monitor-System/argos-report/blob/a861df5/src/test/java/br/edu/argos/report/ReportComposeIT.java).

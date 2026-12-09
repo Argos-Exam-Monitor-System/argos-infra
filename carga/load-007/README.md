@@ -1,6 +1,6 @@
 # T39 · LOAD-007
 
-O método, as condições de aceite e a ordem `1, 3, 3, 1, 1, 3` estão na [SPEC-019](../../docs/specs/019-escala-relatorios-load-007.md). Use somente a stack sintética isolada. A preparação e o pedido de verificação antecedem o piloto.
+O método, as condições de aceite e a ordem `1, 3, 3, 1, 1, 3` estão na [SPEC-019](../../docs/infra/specs/019-escala-relatorios-load-007.md). Use somente a stack sintética isolada. A preparação e o pedido de verificação antecedem o piloto.
 
 - [Relatório do ensaio em PDF](relatorio/T39-LOAD-007-relatorio.pdf)
 - [Resultados essenciais e instruções de consulta](evidencias/README.md)

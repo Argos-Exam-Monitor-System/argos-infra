@@ -11,7 +11,7 @@ Strings com espaços externos podem conceder papéis. Não declarar esses casos 
 Java próprio/Maven/SPI/imagem customizada permanecem removidos. Produção OFF.
 Login real local confirmado pelo responsável antes dos grupos desta revisão.
 [Repetir login e verificar token](HOMOLOGACAO.md), [relatório](RELATORIO.md),
-[resultados](RESULTADOS.md), [SPEC-014](../../docs/specs/014-federacao-keycloak-suap.md).
+[resultados](RESULTADOS.md), [SPEC-014](../../docs/infra/specs/014-federacao-keycloak-suap.md).
 
 ## Validação local sem credenciais reais
 

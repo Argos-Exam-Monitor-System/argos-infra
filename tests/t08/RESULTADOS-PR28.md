@@ -35,7 +35,7 @@ Nenhum contrato externo foi alterado.
 
 Modificados:
 
-- `README.md`, `docs/specs/011-filas-dlq-object-lock-retencao.md`, `docs/specs/README.md`.
+- `README.md`, `docs/infra/specs/011-filas-dlq-object-lock-retencao.md`, `docs/infra/specs/README.md`.
 - `rabbitmq/definitions.json`, `rabbitmq/provision.sh`.
 - `minio/provision.sh`, `minio/policies/evidencias-write.json`, `minio/policies/relatorios-read-write.json`.
 - `tests/compose.t08-isolated.yaml`.
@@ -187,7 +187,7 @@ localizado na infra. O contrato do backend cita v5.6, mas isso não substitui o 
 
 ## 13. Procedimento seguro de atualização
 
-Ver também o [README](../../README.md#atualização-segura-de-filas-classic-existentes).
+Ver também o [guia de operação](../../docs/infra/operacao.md#atualização-segura-de-filas-classic-existentes).
 
 1. Ambiente novo: init cria Quorum; validar runtime, argumentos, bindings e credenciais.
 2. Ambiente descartável: usar projeto/rede/volumes novos e override sem portas. Não excluir os antigos.
