@@ -72,6 +72,9 @@ jobs:
           docker run --rm -e ARGOS_DOMAIN="$dominio" \
             -v "$PWD/nginx/bootstrap:/etc/nginx/templates:ro" \
             "$imagem" nginx -t
+      - name: Verificar rota pública do JWKS da API
+        timeout-minutes: 3
+        run: python3 tests/t34/check-jwks.py
       - name: Validar scripts
         run: |
           for script in scripts/*.sh; do

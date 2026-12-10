@@ -160,8 +160,16 @@ Confirme serviços esperados em execução, healthchecks saudáveis onde definid
 curl -sSI http://<domínio>/
 curl -fsS -o /dev/null https://<domínio>/
 curl -fsS https://<domínio>/auth/realms/argos/.well-known/openid-configuration
+curl -fsS -D - https://<domínio>/.well-known/jwks.json
 curl -sS -o /dev/null -w '%{http_code}\n' https://<domínio>/api/v1/sessions
 ```
+
+O JWKS da API deve responder HTTP 200 sem token, com `Content-Type: application/json`
+e um objeto JSON contendo o array `keys` com a chave pública vigente. HTML da
+dashboard nesse endereço indica roteamento incorreto. A rota exata
+`/.well-known/jwks.json` vai à API sem acrescentar `/api` ao caminho, conforme
+[identidade e acesso](../project/contratos/identidade.md#token-da-prova) (`API-Q-07`).
+Ela é distinta do JWKS do Keycloak, usado na autenticação OIDC.
 
 Valide também o login e os fluxos dos perfis ativos conforme o [Plano de Testes](../project/testes/plano-de-testes.md). O Nginx reserva a entrada pública às rotas previstas, impede acesso público direto a métricas e rotas internas da API e mantém SSE sem buffer. O console do Keycloak depende da autenticação administrativa. Consulte a [política de logs](observability.md#logs) para rotação e acesso.
 
