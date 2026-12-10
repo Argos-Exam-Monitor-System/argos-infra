@@ -9,8 +9,8 @@
 | Tarefa | T33 |
 | Status | EM TESTES |
 | Aprovação do escopo | APROVADA v1.0, preservada |
-| Progresso | Grupos nativos FORCE por tipo_usuario String. Provisionamento de papéis para argos e argos-dev existentes. Homologação institucional dos papéis pendente. |
-| Versão | 1.8 |
+| Progresso | Grupos nativos FORCE por tipo_usuario String. Instalação de papéis e atualização de matrícula para argos e argos-dev existentes. Homologação institucional da matrícula pendente. |
+| Versão | 1.9 |
 | Responsável | @vix-git |
 | Sprint | Sprint 7 |
 | Estimativa | 5 SP |
@@ -1104,3 +1104,64 @@ O smoke de homologação, a regressão T02/T55 e a suíte de temas seguem no che
 `validate-infrastructure`. As duas suítes da T33 cobrem a mudança de preparação.
 O login institucional real e a configuração do servidor publicado ficaram
 fora dos ensaios sintéticos.
+
+## 22. Preenchimento da matrícula no cadastro SUAP
+
+O IdP `suap` usa `identificacao` como ID federado e como username, conforme
+`keycloak/suap/provider.json`. O instalador nativo de produção também mapeava
+`username` para a claim `matricula` (String) no access token dos dois clients.
+O atributo no User Profile já podia existir, mas `tools/keycloak_t33_native.py`
+instalava a importação do SUAP somente em `argos-dev`, com o mapper
+`t33-suap-matricula-dev`. Por isso a configuração anterior de produção emitia
+JWTs com a claim mesmo com o cadastro do usuário sem o atributo.
+
+Os dois realms usam o mapper nativo `t33-suap-matricula`
+(`oidc-user-attribute-idp-mapper`), de `identificacao` para o atributo
+`matricula`, em `FORCE`. O mapper é declarado para OIDC no Keycloak 26.8.2
+e foi exercitado com o OAuth v2 genérico na mesma versão pelo Admin REST API.
+As novas instalações da T33 já o incluem. O modo `--matricula-only` atualiza
+instalações existentes sem reinício e reaproveita o ID do mapper local
+anterior. O atributo fica editável pelo administrador no User Profile, que
+preserva as demais regras. A mesma identidade federada recebe o valor no
+primeiro login e a cada novo login pelo SUAP, com `sub` e vínculo preservados.
+Uma sessão SSO já aberta pode ser reutilizada sem voltar ao broker. Use uma
+janela privada nova para testar a sincronização.
+
+Os protocol mappers instalados continuam emitindo `matricula` como String.
+Em `argos`, o instalador nativo mantém a origem `username`. Em `argos-dev`,
+os dois clients continuam lendo o atributo, que também abastece os tokens das
+seis contas fictícias. O backend usa a claim `matricula`, vincula a identidade
+pelo `sub` e persiste a matrícula textual na primeira operação que registra o
+usuário. A sessão e o ingresso referenciam o ID interno da API, que também
+identifica o autor nos eventos de auditoria. No cenário reproduzido, a claim
+emitida a partir do username já fornecia a matrícula que essas operações usam.
+Registros já vinculados ao mesmo
+`sub` continuam sendo reutilizados pela API.
+
+O contrato do SUAP exige `identificacao` como String. No ensaio sem o campo, o
+broker rejeitou o login antes do provisionamento. O Keycloak 26.8.2 converteu para texto um
+número JSON fornecido pelo mock. A conversão já existe na extração do ID e do
+username pelo broker. Zeros à esquerda são preservados quando a origem envia
+a String canônica.
+
+O procedimento usa dry-run, backup privado da configuração afetada na
+aplicação e verificação idempotente. A aplicação da matrícula pode ocorrer
+com o SUAP ativo e preserva a política de grupos, os clients e o IdP. Os
+procedimentos estão no [roteiro local](../../../tests/t33/HOMOLOGACAO.md) e
+no [guia de produção](../deploy.md#atualizar-o-preenchimento-da-matrícula-suap).
+
+### Validação em 10/12/2026
+
+| Comando | Resultado |
+| --- | --- |
+| `python3 tests/t33/check_config.py` | 9 testes aprovados. |
+| `python3 tests/t33/test_contract_tools.py` | 22 testes aprovados, incluindo o callback TLS em loopback, a detecção de colisão e o reaproveitamento do mapper anterior. |
+| `python3 tests/t33/runtime.py` | No realm `argos` isolado, a regressão foi reproduzida com a claim já presente nos dois JWTs. A correção com SUAP ativo preencheu o atributo no primeiro login e no retorno das contas federadas. O ensaio confirmou String com zeros à esquerda, assinatura dos JWTs, backup privado, papéis, vínculos e reaplicação sem escritas. |
+| `python3 tests/t33/runtime.py --realm argos-dev` | Passou com o mesmo PostgreSQL ao migrar de 26.0.7 para 26.8.2. Preservou o ID do mapper anterior, as seis contas fictícias, seus atributos e o login local. Cobriu as contas federadas e os dois clients. |
+| `python3 tools/keycloak_t33_homologation.py --smoke-test` | Instalação, reaplicação e callback de localhost conferidos com dados sintéticos. Contêineres e rede liberados. |
+| `docker compose config --quiet` com os arquivos de desenvolvimento e produção | Os dois modelos passaram. O modelo de produção usou `.env.prod.example`. |
+| Maven com os filtros de `CurrentUserTest`, `SecurityTestJwtTest`, `SessionsApiIntegrationTest`, `HistoryAndCoordinationIntegrationTest` e `AuditIntegrationTest` | 27 testes aprovados, incluindo criação e propriedade de sessão, criação pelo coordenador, associação de participante e autoria da auditoria. |
+
+Os dois ensaios de runtime liberaram seus contêineres e redes. A
+homologação com conta institucional no ambiente habitual e a aplicação pelo
+responsável na VPS seguem pendentes.

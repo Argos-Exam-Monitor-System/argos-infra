@@ -102,9 +102,49 @@ python3 tools/keycloak_t33_native.py --url https://argos.murlok.dev/auth \
   --username argos-admin --apply --backup "$backup_dir/t33-native-before.json"
 ```
 
-Isso instala os mesmos mappers de papéis. A habilitação institucional da nova
+Isso instala os mappers de papéis e de matrícula. A habilitação institucional da nova
 instância segue a [T33](specs/014-federacao-keycloak-suap.md) e o cadastro da
 [T50](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/10).
+
+## Atualizar o preenchimento da matrícula SUAP
+
+Na raiz do `argos-infra` atualizado na VPS, use a conta master autorizada.
+Troque `argos-admin` se a conta tiver outro nome. Cada invocação lê a senha
+administrativa com entrada oculta.
+
+```bash
+(umask 077 &&
+ install -d -m 700 "$HOME/.local/state/argos/keycloak-backups" &&
+ backup_dir=$(mktemp -d "$HOME/.local/state/argos/keycloak-backups/suap-matricula.XXXXXXXX") &&
+ python3 tools/keycloak_t33_native.py --url https://argos.murlok.dev/auth \
+   --realm argos --username argos-admin --matricula-only &&
+ python3 tools/keycloak_t33_native.py --url https://argos.murlok.dev/auth \
+   --realm argos --username argos-admin --matricula-only --apply \
+   --backup "$backup_dir/argos-suap-matricula-before.json" &&
+ python3 tools/keycloak_t33_native.py --url https://argos.murlok.dev/auth \
+   --realm argos --username argos-admin --matricula-only --verify &&
+ printf 'Diretório privado de backup: %s\n' "$backup_dir")
+```
+
+O dry-run mostra se o mapper ou o User Profile precisa de atualização. A
+aplicação salva a configuração afetada em arquivo `0600` quando há mudanças e
+confere o resultado na API. A verificação final deve retornar `VERIFIED`,
+`provider_enabled: true`, `profile_changed: false` e `mappers_to_update: []`.
+O realm permanece em execução durante a atualização.
+
+No [console administrativo](https://argos.murlok.dev/auth/admin/master/console/),
+selecione **argos → Identity providers → suap → Mappers** e confira
+`t33-suap-matricula`, com origem `identificacao`, destino `matricula` e
+`FORCE`. Em **Realm settings → User profile**, a edição de `matricula` deve
+estar reservada ao administrador.
+
+Quem já tem conta federada deve iniciar um novo login pelo SUAP, por exemplo,
+em uma janela privada nova. Em **Users → Details** do usuário, confira se o
+campo `matricula` contém o mesmo texto do **Username**. Em **Identity provider
+links**, confira `suap` e em **Groups** e **Role mapping** os grupos e papéis
+herdados. Em **Clients → argos-client** e **Clients → argos-dashboard**, use
+**Client scopes → Evaluate → Generated access token** com o usuário selecionado
+para conferir `matricula` como String.
 
 ## Saúde e logs
 

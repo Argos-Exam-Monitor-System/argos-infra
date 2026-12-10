@@ -192,7 +192,7 @@ def broker_login(env, client='argos-client', hints=None, expect_success=True):
 
 
 
-def claims(env, profile, client='argos-client'):
+def claims(env, profile, client='argos-client', check_registration=True):
     env.scenario(profile=profile, required_scopes=['identificacao', 'email'])
     try:
         tokens = broker_login(env, client)
@@ -205,15 +205,99 @@ def claims(env, profile, client='argos-client'):
     roles = set(payload.get('realm_access', {}).get('roles', [])) & APP_ROLES
     issuer = env.base + env.realm_path
     keys = json.loads(request(issuer + '/protocol/openid-connect/certs')[2])
-    verified = verify(tokens['access_token'], keys, issuer, client,
-                           profile['identificacao'], tuple(roles))
+    registration = profile['identificacao'] if check_registration else None
+    verified = verify(tokens['access_token'], keys, issuer, client, registration, tuple(roles))
     require(verified['exp'] - verified['iat'] == (18000 if client == 'argos-client' else 300), 'Tempo T55 mudou')
     return verified
 
 
+def require_registration(env, result, registration):
+    user = env.api('GET', '/users/' + result['sub'])
+    require(user['username'] == registration and user.get('attributes', {}).get('matricula') == [registration],
+            'Username, atributo textual e matrícula institucional divergentes')
+
+
+def registration_repair(env):
+    path = native.SUAP + '/mappers'
+    initial = next(m for m in env.api('GET', path) if m['name'] == native.REGISTRATION['name'])
+    prod = env.realm == 'argos'
+    if prod:
+        env.api('DELETE', path + '/' + initial['id'])
+        profile = env.api('GET', '/users/profile')
+        next(a for a in profile['attributes'] if a['name'] == 'matricula')['permissions']['edit'] = ['admin', 'user']
+        env.api('PUT', '/users/profile', profile)
+
+    existing = []
+    for index, (kind, client, roles) in enumerate([
+            ('Aluno', 'argos-client', {'participante'}),
+            ('Docente', 'argos-dashboard', {'professor', 'coordenador'})], start=700):
+        profile = dict(FIXTURE, identificacao=str(index).zfill(14), tipo_usuario=kind,
+                       email_academico=f'matricula-{index}@t33.example.invalid')
+        before = claims(env, profile, client)
+        require(before is not None, 'Conta sintética inicial não autenticou')
+        user_path = '/users/' + before['sub']
+        if not prod:
+            user = env.api('GET', user_path)
+            env.api('PUT', user_path, dict(user, attributes={}))
+        require(not env.api('GET', user_path).get('attributes', {}).get('matricula'), 'Conta antiga deveria ter matrícula vazia')
+        if kind == 'Docente':
+            env.api('POST', user_path + '/role-mappings/realm', [env.api('GET', '/roles/coordenador')])
+        existing.append((profile, client, roles, before['sub']))
+    if not prod:
+        env.api('PUT', path + '/' + initial['id'], dict(initial, name=native.LEGACY_REGISTRATION_NAME,
+                config=dict(initial['config'], syncMode='IMPORT')))
+    for profile, client, _, uid in existing:
+        old = claims(env, profile, client, check_registration=prod)
+        require(old and old['sub'] == uid and (prod or 'matricula' not in old),
+                'Token anterior à atualização da matrícula divergente')
+    evidence('suap-matricula-before-repair', status='REPRODUCED', realm=env.realm, empty_user_attribute=True,
+             production_tokens_already_have_matricula=prod)
+
+    def preserved():
+        state = env.preserved()
+        state['broker_mappers'] = sorted((m for m in state['broker_mappers'] if
+                                          m['name'] not in (native.REGISTRATION['name'], native.LEGACY_REGISTRATION_NAME)),
+                                         key=lambda m: m['name'])
+        state['provider'] = env.api('GET', native.SUAP)
+        state['sessions'] = {uid: sorted(s['id'] for s in env.api('GET', '/users/' + uid + '/sessions'))
+                             for _, _, _, uid in existing}
+        return state
+
+    before = preserved()
+    all_mappers = env.api('GET', path)
+    plan = native.sync_registration(env.admin, env.realm_path)
+    require(plan['provider_enabled'] and plan['mappers_to_update'] == [native.REGISTRATION['name']]
+            and plan['profile_changed'] == prod and not plan['changed']
+            and preserved() == before and env.api('GET', path) == all_mappers, 'Dry-run da matrícula divergente')
+    backup = env.directory / 'matricula-before.json'
+    require(native.sync_registration(env.admin, env.realm_path, True, backup)['changed'], 'Matrícula não aplicada')
+    saved = json.loads(backup.read_text())
+    require(backup.stat().st_mode & 0o777 == 0o600 and ('user_profile' in saved) == prod
+            and saved['mappers'] == ([] if prod else [m for m in all_mappers if m['name'] == native.LEGACY_REGISTRATION_NAME]),
+            'Backup da matrícula incompleto ou com permissões incorretas')
+    require(preserved() == before, 'Matrícula alterou IdP, contas, vínculos, sessões, clients ou papéis')
+    after = env.preserved()
+    require(not native.sync_registration(env.admin, env.realm_path, True)['changed'] and env.preserved() == after,
+            'Reaplicação da matrícula alterou recursos')
+    mapper = next(m for m in env.api('GET', path) if m['name'] == native.REGISTRATION['name'])
+    require(prod or mapper['id'] == initial['id'], 'Mapper local de matrícula foi recriado')
+    attribute = next(a for a in env.api('GET', '/users/profile')['attributes'] if a['name'] == 'matricula')
+    require(attribute['permissions']['edit'] == ['admin'], 'Matrícula editável pelo próprio usuário')
+
+    for profile, client, roles, uid in existing:
+        result = claims(env, profile, client)
+        require(result and result['sub'] == uid and set(result['realm_access']['roles']) & APP_ROLES == roles,
+                'Novo login alterou o sub ou os papéis')
+        require_registration(env, result, profile['identificacao'])
+    evidence('suap-matricula-repaired', status='PASS', realm=env.realm, provider_active=True,
+             idempotent=True, backup_private=True, roles_and_subject_preserved=True,
+             existing_users_backfilled_on_login=True, clients=['argos-client', 'argos-dashboard'])
+
+
 def role_repair(env):
     path = native.SUAP + '/mappers'
-    mappers = {m['name']: m for m in env.api('GET', path)}
+    before_mappers = env.api('GET', path)
+    mappers = {m['name']: m for m in before_mappers}
     student = mappers['t33-suap-alunos']
     teacher = mappers['t33-suap-docentes']
     env.api('DELETE', path + '/' + student['id'])
@@ -261,6 +345,8 @@ def role_repair(env):
     for definition in native.role_definitions()['identityProviderMappers']:
         require(mappers[definition['name']]['config'] == definition['config'], 'Mapper divergiu da política comum')
     require(mappers[teacher['name']]['id'] == teacher['id'], 'Mapper existente foi recriado')
+    require(mappers[native.REGISTRATION['name']] == next(m for m in before_mappers
+            if m['name'] == native.REGISTRATION['name']), 'Atualização de papéis mexeu na matrícula')
 
     for index, (profile, role, client, uid) in enumerate(existing, start=911):
         corrected = claims(env, profile, client)
@@ -273,6 +359,7 @@ def role_repair(env):
         for result in (first, second):
             require(result and result['sub'] == first['sub']
                     and set(result['realm_access']['roles']) & APP_ROLES == {role}, 'Primeiro login/relogin sem role')
+            require_registration(env, result, new_profile['identificacao'])
         user_path = '/users/' + second['sub']
         groups = env.api('GET', user_path + '/groups')
         require(len(groups) == 1 and groups[0]['path'] == mappers[
@@ -303,14 +390,30 @@ def run_dev(env):
     p = env.api('GET', native.SUAP)
     require(not p['enabled'] and p['firstBrokerLoginFlowAlias'] == t33.FIRST, 'IdP local não preparado')
     env.api('PUT', native.SUAP, dict(p, enabled=True))
+    registration_repair(env)
     role_repair(env)
     tokens = login(env.base, env.realm, 'argos-client', 'participante-1', env.env['T33_DEV_PASSWORD'],
                    'http://127.0.0.1:18123/callback')
     issuer = env.base + env.realm_path
     keys = json.loads(request(issuer + '/protocol/openid-connect/certs')[2])
     verify(tokens['access_token'], keys, issuer, 'argos-client', '90000004', ('participante',))
-    require(len(env.users()) == 10, 'Contas anteriores ou federadas duplicadas/perdidas')
+    require(len(env.users()) == 12, 'Contas anteriores ou federadas duplicadas/perdidas')
     evidence('suap-local-fixtures', status='PASS', preserved=6, local_login='PKCE, matrícula and role unchanged')
+
+
+def registration_input_contract(env):
+    profile = dict(FIXTURE, email_academico='missing-registration@t33.example.invalid')
+    profile.pop('identificacao')
+    before = len(env.users())
+    require(claims(env, profile, check_registration=False) is None and len(env.users()) == before,
+            'Perfil sem identificacao autenticou ou criou um usuário')
+    number = 801
+    invalid = claims(env, dict(profile, identificacao=number), check_registration=False)
+    if invalid:
+        require(invalid.get('matricula') == str(number), 'JWT tornou a matrícula numérica')
+        require_registration(env, invalid, str(number))
+    evidence('suap-registration-input-contract', status='LIMITATION' if invalid else 'PASS',
+             missing='login rejected', number='native scalar converted to String' if invalid else 'login rejected')
 
 
 def run(env):
@@ -347,6 +450,7 @@ def run(env):
     require(second['name'] == observed['nome'], 'Nome observado divergente')
     require(second['email'] == observed['email_academico'] and not second.get('email_verified'), 'Email acadêmico/verificação divergente')
     require(second['sub'] != observed['identificacao'], 'Sub foi substituído pelo ID externo')
+    require_registration(env, second, observed['identificacao'])
     uid = second['sub']
     require(len(env.users()) == 1, 'Primeiro/segundo login criou usuários extras')
     evidence('native-identity', status='PASS', first_second='same-sub', registration='matricula String; leading zeros kept',
@@ -436,7 +540,9 @@ def run(env):
              transient_raw_broker_context='native behavior; not claimed scrubbed')
     for client in ('argos-client', 'argos-dashboard'):
         broker_login(env, client, hints={'kc_idp_hint': ''}, expect_success=False)
+    registration_repair(env)
     role_repair(env)
+    registration_input_contract(env)
     p['enabled'] = False
     env.api('PUT', '/identity-provider/instances/suap', p)
     evidence('native-mandatory-suap', status='PASS', local_fallback=False, provider_enabled=False)
