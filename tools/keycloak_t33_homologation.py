@@ -22,7 +22,7 @@ import urllib.request
 
 from keycloak_t55_update import Admin, PreflightError
 from keycloak_t33_update import prepare_profile, read_environment, update, snapshot, REALM
-from keycloak_t33_native import (IMAGE, install as install_native, security_baseline,
+from keycloak_t33_native import (IMAGE, REGISTRATION, install as install_native, security_baseline,
                                  validate_contract, desired_provider, role_definitions, verify_roles)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -178,7 +178,7 @@ class Homologation:
         if current is None:
             update(self.admin, credentials, True, self.directory / 'plan-b.json')
         else:
-            snapshot(self.admin, role_definitions()['identityProviderMappers'])
+            snapshot(self.admin, [*role_definitions()['identityProviderMappers'], REGISTRATION])
         current = self.admin.request('GET', REALM + '/identity-provider/instances/suap')
         desired = desired_provider(current, contract, credentials)
         self.admin.request('PUT', REALM + '/identity-provider/instances/suap', desired)
