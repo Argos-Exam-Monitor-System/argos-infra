@@ -23,12 +23,74 @@ O SUAP não é provisionado nem habilitado por este tema. Se estiver indisponív
 o botão fica desabilitado e uma mensagem informa o estado. A configuração
 institucional continua seguindo a T33.
 
-Em `argos`, não existe alternativa de email/senha no tema. O fluxo institucional
-da T33, quando instalado, **redireciona diretamente para o SUAP**; por isso não
-aparece uma etapa intermediária com o botão. O tema continua nas páginas nativas
-exibidas pelo Keycloak, como erros. Não foi alterado esse fluxo para introduzir
-uma escolha de login. Esconder campos não substitui a proteção do fluxo: a T33
-continua responsável pela exigência institucional e suas pendências de produção.
+Em `argos`, por autorização explícita do Murilo em 09/12/2026, o tema também
+oferece **Logar com SUAP** e **Entrar com email e senha**. O acesso sem sessão deve
+abrir essa escolha. A conta local de professor permite a demonstração da
+apresentação; o SUAP continua disponível pelo link nativo do broker.
+
+Essa decisão substitui a restrição anterior do tema ao desenvolvimento e diverge
+da política institucional registrada anteriormente na SPEC-014 e em
+`docs/project`. A autorização e a divergência estão registradas na
+[spec do tema](specs/RASCUNHO-tema-login-keycloak.md#7-escolha-de-login-em-produção--autorização-de-09122026).
+O contrato comum será atualizado em PR próprio com revisão do Murilo.
+
+## Aplicar a escolha no realm de produção existente
+
+O deploy da dashboard não altera o fluxo do Keycloak. Disponibilize esta versão
+do tema em `keycloak/themes/argos/` no clone de infraestrutura do servidor e
+recrie somente Keycloak para carregar os templates. Os arquivos já estão montados
+como somente leitura pelo Compose. Não reimporte o realm ou recrie volumes.
+
+```sh
+docker compose up -d --no-deps --force-recreate keycloak
+python3 tools/keycloak_login_options.py \
+  --url https://argos.murlok.dev/auth --username argos-admin
+python3 tools/keycloak_login_options.py \
+  --url https://argos.murlok.dev/auth --username argos-admin --apply
+```
+
+Use a conta administrativa autorizada do **master** e digite sua senha sem eco
+quando solicitado. Nenhuma senha administrativa ou SUAP é lida de `.env` ou
+impressa. O primeiro comando Python é uma prévia, sem escrita. O segundo guarda
+backup privado em `~/.argos/keycloak-backups/` e altera somente `browserFlow` para
+`browser`, `loginTheme` para `argos` e `loginWithEmailAllowed` para `true`.
+Uma repetição sem mudanças não escreve nem gera novo backup.
+
+O comando confere a versão 26.8.2, os clients públicos/PKCE e o fluxo nativo sem
+provedor padrão. Se encontrar override de client, fluxo personalizado ou
+redirecionamento padrão no próprio `browser`, recusa a alteração para revisão.
+O provedor SUAP, suas credenciais, primeiro login, mappers, usuários, chaves,
+papéis, sessões e tempos dos tokens são preservados. Não cria contas.
+
+Os preparadores legados da T33 continuam representando a política institucional
+anterior; não reaplique um binding `t33-institucional` depois desta mudança.
+A ferramenta de papéis `--roles-only` continua restrita aos mappers e grupos.
+
+### Conta de professor da apresentação
+
+No console administrativo, selecione o realm **argos**, não `argos-dev`. Use uma
+conta sintética existente ou cadastre a conta da apresentação em **Users**. Defina
+um username de matrícula sintética, como `90000001`, e o atributo `matricula` com
+o mesmo texto, pois instalações T33 podem emitir essa claim do username ou do
+atributo. Use email sintético, nome de demonstração, senha própria definida em
+**Credentials** e atribua somente a realm role **professor**. Não conceda
+`coordenador` ou administração do Keycloak. Defina a senha pelo console, sem
+registrá-la no Git, em scripts ou na documentação. As seis contas de `argos-dev`
+não são importadas ou copiadas automaticamente para `argos`.
+
+Em janela privada, abra `https://argos.murlok.dev/login`: deve aparecer a tela
+ARGOS do Keycloak. Confira o link SUAP e a alternativa por email/senha. Entre com
+a conta sintética e confirme acesso a `/sessoes`. Após **Sair**, a dashboard
+confirma a saída; **Entrar novamente** abre a escolha do Keycloak. Uma sessão
+Keycloak já ativa pode ser reaproveitada normalmente pelo SSO.
+
+### Rollback da escolha
+
+Guarde o backup retornado pelo comando. No console de `argos`, restaure os três
+valores da seção `before`: **Authentication → Bindings → Browser flow**,
+**Realm settings → Themes → Login theme** e **Realm settings → Login → Login with
+email**. O binding anterior `t33-institucional` retoma o redirecionamento ao SUAP.
+Preserve usuários, senhas e o provedor; não é necessário excluir recursos.
 
 ## Instalação nova e ambientes existentes
 
@@ -53,7 +115,7 @@ entre no console administrativo autorizado, selecione o realm e ajuste:
 1. **Realm settings → Themes → Login theme:** `argos`.
 2. **Realm settings → Localization:** habilitar internacionalização, idioma
    suportado `pt-BR` e padrão `pt-BR`.
-3. Somente em `argos-dev`, em **Realm settings → Login**, conferir **Login with
+3. Em `argos-dev` e `argos`, em **Realm settings → Login**, conferir **Login with
    email** habilitado. Não habilitar **Email as username**: os usernames das contas
    existentes são preservados.
 
@@ -77,8 +139,8 @@ python tests/keycloak-theme/runtime.py --image quay.io/keycloak/keycloak:26.8.2@
 
 O executor cria um contêiner/rede exclusivos, H2 em tmpfs, contas sintéticas e
 IdP OIDC sintético, sem ler `.env` nem acessar o SUAP. Valida recursos reais,
-Code + PKCE por email nos dois clients, tempos dos tokens, ausência do formulário
-em produção e redirecionamento obrigatório do fluxo institucional. Remove apenas
+Code + PKCE por email nos dois clients, tempos dos tokens, escolha SUAP/senha
+em produção e atualização do binding institucional existente. Remove apenas
 seus contêineres/rede. Requer Docker e as dependências Python já utilizadas pela
 T55 (`cryptography`); não instala ferramentas automaticamente.
 
@@ -94,10 +156,9 @@ instância isolada do Edge, sem perfil pessoal. A verificação cobre desktop
 login por email, ausência de JavaScript e recuperação nativa de senha. Recursos
 externos são bloqueados. As capturas contêm somente dados sintéticos.
 
-A regressão T55 usa o tema nativo `keycloak` somente nas suas fixtures de
-produção/expiração que precisam de autenticação sintética por senha para testar
-tokens. Isso não valida login local de produção; a interface de produção é
-exercitada separadamente pelo executor deste tema.
+A regressão T55 usa o tema nativo `keycloak` nas fixtures sintéticas de tokens.
+A escolha SUAP/senha no tema e o login de professor no realm `argos` são
+exercitados separadamente pelo executor deste tema.
 
 Ao atualizar as versões do Keycloak, repetir os testes dos templates e páginas
 herdadas. Ao alterar marca/fonte na dashboard, sincronizar os três assets locais

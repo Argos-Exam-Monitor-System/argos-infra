@@ -71,6 +71,10 @@ Use `docker compose logs --tail=100 <serviço>` para diagnóstico e `docker comp
 
 ## Produção
 
+O login atual oferece SUAP ou email/senha pelo tema do Keycloak, conforme a
+autorização de 09/12/2026 para a apresentação. Em realms existentes, o deploy da
+dashboard não troca o fluxo: siga a [aplicação da escolha de login](docs/infra/tema-login-keycloak.md#aplicar-a-escolha-no-realm-de-produção-existente).
+
 Na primeira instalação, prepare o servidor Linux, configure o domínio e preencha o `.env` protegido com os perfis e as versões dos serviços. O servidor constrói as imagens das aplicações a partir das referências Git configuradas no Compose de produção. O comando `bash scripts/deploy.sh certificado` emite o certificado e `bash scripts/deploy.sh infra <versão>` constrói e sobe a stack. O Nginx redireciona HTTP para HTTPS e recarrega o certificado renovado pelo Certbot.
 
 Em uma instalação existente, consulte as versões ativas e o estado dos serviços com `bash scripts/deploy.sh status`. Para atualizar um componente, informe o serviço e a versão aprovada ao script. O guia detalha as verificações de saúde, o procedimento de rollback e os cuidados com os volumes. [Guia de deploy](docs/infra/deploy.md)

@@ -103,6 +103,7 @@ jobs:
       - name: Validar tema ARGOS nas duas versões do Keycloak
         run: |
           set -o pipefail
+          python3 tests/keycloak-theme/test_login_options.py
           "$RUNNER_TEMP/t33-venv/bin/python" tests/keycloak-theme/runtime.py | tee "$RUNNER_TEMP/theme-26.0.7-results.jsonl"
           "$RUNNER_TEMP/t33-venv/bin/python" tests/keycloak-theme/runtime.py \
             --image quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3 \

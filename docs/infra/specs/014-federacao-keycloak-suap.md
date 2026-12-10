@@ -306,6 +306,11 @@ Testar a ausência de elevação indevida de privilégios.
 
 ### RT-10 — Autenticação obrigatória
 
+**Mudança autorizada em 09/12/2026:** Murilo determinou que o ambiente publicado
+ofereça a escolha SUAP ou email/senha pelo tema do Keycloak, incluindo a conta de
+professor da apresentação. A política anterior abaixo fica registrada como
+histórico; o escopo atual dessa escolha está na seção 22 e na spec do tema.
+
 Em produção, o acesso às funcionalidades da aplicação deverá exigir identidade autenticada pelo SUAP.
 
 Configurar o fluxo institucional de autenticação.
@@ -1104,3 +1109,29 @@ O smoke de homologação, a regressão T02/T55 e a suíte de temas seguem no che
 `validate-infrastructure`. As duas suítes da T33 cobrem a mudança de preparação.
 O login institucional real e a configuração do servidor publicado ficaram
 fora dos ensaios sintéticos.
+
+## 22. Escolha SUAP ou email/senha em produção — 09/12/2026
+
+Autorização explícita do Murilo nesta conversa: abrir a tela personalizada do
+Keycloak quando não houver sessão, com SUAP e email/senha, para demonstrar uma
+conta de professor; esse passa a ser o comportamento atual de produção.
+A instrução substitui a exigência de fluxo exclusivamente SUAP deste escopo.
+O contrato comum ainda descreve SUAP obrigatório e contas fictícias apenas em
+`argos-dev`: divergência registrada, sem alterar `docs/project` neste conjunto.
+A atualização das fontes comuns exige PR próprio e revisão do responsável.
+
+A implementação e validação pertencem à
+[continuação aprovada da spec do tema](RASCUNHO-tema-login-keycloak.md#7-escolha-de-login-em-produção--autorização-de-09122026).
+O tema permite formulário nos realms `argos` e `argos-dev`, e a ferramenta
+`tools/keycloak_login_options.py` aplica ao realm `argos` existente somente o
+binding `browser`, tema `argos` e login por email. O provedor SUAP e seus mappers,
+usuários, vínculos, credenciais, roles, clients, PKCE e timeouts são preservados.
+Dry-run, backup privado, preflight e read-back permitem revisar a mudança.
+
+Não se importam as seis contas locais nem se embute senha na produção. A conta
+da apresentação é cadastrada ou conferida pelo administrador autorizado com
+matrícula sintética e somente papel professor. O login por senha no navegador
+continua usando Code/PKCE; não se habilitam Direct Access Grants ou autocadastro.
+Não reaplicar o binding institucional dos preparadores legados após esta decisão.
+Testes de SUAP obrigatório continuam históricos/pendentes e não recebem PASS com
+o login de demonstração. Nenhuma alteração remota foi executada pelo agente.

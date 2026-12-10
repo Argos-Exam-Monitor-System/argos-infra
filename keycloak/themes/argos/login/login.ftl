@@ -1,5 +1,5 @@
 <#import "template.ftl" as layout>
-<#assign allowLocal = realm.name == 'argos-dev' && realm.password>
+<#assign allowLocal = (realm.name == 'argos-dev' || realm.name == 'argos') && realm.password>
 <#assign hasLoginError = messagesPerField.existsError('username', 'password')>
 <@layout.registrationLayout displayMessage=!hasLoginError; section>
     <#if section == "header">

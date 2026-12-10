@@ -2,6 +2,7 @@
   "realm": "argos",
   "enabled": true,
   "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
   "loginTheme": "argos",
   "internationalizationEnabled": true,
   "supportedLocales": ["pt-BR"],

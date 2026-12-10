@@ -8,7 +8,7 @@
 | Issue / identificador | Aguardando associação pela equipe; não atribuir número fictício |
 | Status | EM REVISÃO |
 | Aprovação do escopo | APROVADA em 08/12/2026 pelo Murilo: “arroche”, após proposta de login local exclusivo do desenvolvimento |
-| Versão | 1.0 |
+| Versão | 1.1 — continuação aprovada em 09/12/2026 para escolha também em produção |
 | Dependências | SPEC-006, SPEC-014 e SPEC-029; alternativa local limitada ao desenvolvimento pela aprovação |
 | Branch / destino | `feat/tema-login-keycloak` / revisão humana; origem `docs/registrar-decisoes-t11` preservada |
 
@@ -181,7 +181,74 @@ o link de email/senha. Estado: PASS. Serviços locais mantidos em execução par
 o usuário visualizar. A atualização local desta continuação sucede o registro
 anterior, que não havia alterado o ambiente habitual.
 
-## 7. Referências
+## 7. Escolha de login em produção — autorização de 09/12/2026
+
+Murilo solicitou explicitamente que o acesso sem sessão abra o tema do Keycloak
+com **Logar com SUAP** e **Entrar com email e senha**, inclusive em produção,
+para demonstrar uma conta de professor na apresentação. A instrução define esse
+comportamento para o ambiente publicado e substitui a restrição ao desenvolvimento
+das seções anteriores. Escopo desta continuação: **APROVADO pelo responsável**.
+
+A decisão diverge de RT-10/CA-14 da SPEC-014 e da regra de contas fictícias apenas
+em `argos-dev` do contrato comum. A divergência fica registrada; `docs/project`
+permanece preservado, pois sua atualização exige PR próprio com revisão do Murilo.
+Não declarar os casos oficiais de SUAP obrigatório PASS com login de demonstração.
+
+Plano técnico e critérios desta continuação:
+
+- [x] Permitir o formulário nativo no tema dos realms `argos` e `argos-dev`.
+- [x] Preparar atualização do realm existente pelo Admin REST API, com dry-run, backup e
+  read-back, para usar o fluxo nativo `browser`, sem redirecionamento automático
+  ao SUAP. Preservar IdP, usuários, vínculos, senhas, mappers, papéis e PKCE.
+- [x] Documentar aplicação e rollback no servidor e cadastro administrativo da
+  conta sintética de professor, sem senha fixa ou criação automática de usuários.
+- [x] Testar escolha, login local de professor nos dois clients e link SUAP,
+  rejeição de senha incorreta, reaplicação e preservação em Keycloak isolado.
+- [x] Conferir visualmente o tema em desktop e celular.
+- [ ] Aplicar no servidor pelo administrador autorizado e homologar a conta da apresentação.
+
+O logout já corrigido na dashboard continua retornando à confirmação de saída;
+**Entrar novamente** abre a escolha do Keycloak. A conta local precisa existir no
+realm `argos`, ter matrícula sintética e papel `professor`. Contas do `argos-dev`
+não são copiadas para produção. O acesso por senha continua sendo Authorization
+Code com PKCE pelo navegador; Direct Access Grants e autocadastro seguem desligados.
+
+### Validação desta continuação
+
+- `python -X utf8 tests/keycloak-theme/test_login_options.py`: 5 testes PASS;
+  prévia sem escrita, PUT de somente três campos, reaplicação sem escrita,
+  recusa de fluxo/override/grant incompatível, de provedor padrão e de backup existente.
+- `python -X utf8 tests/keycloak-theme/runtime.py --image
+  quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
+  --browser-channel msedge --screenshots tests/keycloak-theme/screenshots/login-options-26.8.2`:
+  PASS. Migração do binding institucional para escolha, dry-run e reaplicação,
+  preservação de usuários/provedor/chaves/clients/roles; professor com matrícula
+  sintética e Code/PKCE nos dois clients, tempos 300/18000. Playwright validou
+  teclado, alternância, link nativo SUAP, senha inválida/válida, sem JavaScript e
+  recuperação nativa nos dois realms. Desktop 1440×900 e celular 390×844, sem
+  overflow ou erros JavaScript. Capturas de `argos` inspecionadas visualmente.
+- `python -X utf8 tests/keycloak-theme/runtime.py`: PASS em 26.0.7, sem navegador;
+  recursos e escolha nos dois realms, email/Code/PKCE e tempos preservados.
+  O migrador administrativo é validado e permitido somente em 26.8.2.
+- Quatro testes T55 de timeouts/flows, equivalência, separação e regressão local:
+  PASS. Compose base/dev/prod com exemplos: PASS. Sintaxe Python/JSON e
+  `git diff --check`: PASS. A CI inclui os cinco testes novos e o runtime existente.
+- Cleanup das duas execuções: PASS, contêineres preexistentes preservados,
+  somente H2/tmpfs e nenhum volume persistente de teste. Sem contato com SUAP real.
+
+A primeira execução detectou um problema da fixture administrativa: criar um
+usuário via Users REST não atribui automaticamente as realm roles do JSON de
+importação. A fixture passou a declarar o perfil e atribuir `professor` pela rota
+própria; os critérios de matrícula, papel e tempos foram preservados. A repetição
+final passou. Não houve mudança na política de autorização para acomodar o teste.
+
+As alterações para revisão estão na branch `feat/login-keycloak-producao`,
+separada das edições locais anteriores. Em 09/12/2026, Murilo solicitou abrir
+o PR, autorizando o commit e o push desta mudança. Não houve deploy, alteração
+do realm habitual ou de `docs/project`. A aplicação remota e a homologação da
+conta da apresentação permanecem pendentes de verificação pelo administrador.
+
+## 8. Referências
 
 - [AGENTS.md](../../../AGENTS.md), protocolo obrigatório, itens 1 a 5.
 - [SPEC-014](014-federacao-keycloak-suap.md), RT-10 e CA-14.

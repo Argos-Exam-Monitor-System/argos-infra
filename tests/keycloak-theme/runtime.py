@@ -26,6 +26,8 @@ sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT / 'tests/t55'))
 from keycloak_t55_update import Admin
 from runtime import login
+from keycloak_login_options import configure as configure_login_options
+from keycloak_t33_update import BROWSER, ensure_flow, prepare_profile
 
 
 def require(condition, message):
@@ -86,7 +88,7 @@ def provider():
                     validateSignature='true', useJwksUrl='true'))
 
 
-def browser_checks(base, password, channel, output):
+def browser_checks(base, password, channel, output, realm='argos-dev'):
     from playwright.sync_api import sync_playwright
     output.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as pw:
@@ -97,7 +99,7 @@ def browser_checks(base, password, channel, output):
         page = context.new_page()
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
-        page.goto(auth_url(base))
+        page.goto(auth_url(base, realm))
         page.wait_for_selector('#show-local-login')
         require(page.locator('#local-login').is_hidden(), 'Formulário não começa recolhido')
         require(page.locator('#social-suap').is_visible(), 'Botão SUAP ausente')
@@ -119,7 +121,7 @@ def browser_checks(base, password, channel, output):
         require(page.locator('#local-login').is_visible(), 'Erro escondeu formulário')
         require(page.locator('#username').input_value() == 'professor-a@example.invalid', 'Email não preservado')
         require(page.locator('#password').input_value() == '', 'Senha foi renderizada após erro')
-        page.goto(auth_url(base))
+        page.goto(auth_url(base, realm))
         page.locator('#show-local-login').click()
         page.screenshot(path=str(output / 'login-email-desktop.png'), full_page=True)
         page.set_viewport_size(dict(width=390, height=844))
@@ -130,7 +132,7 @@ def browser_checks(base, password, channel, output):
         # Verifica o link real emitido pelo broker sem seguir para a instituição.
         with page.expect_request('https://suap.example.invalid/authorize*'):
             page.locator('#social-suap').click()
-        page.goto(auth_url(base))
+        page.goto(auth_url(base, realm))
         page.locator('#show-local-login').click()
         page.locator('#username').fill('professor-a@example.invalid')
         page.locator('#password').fill(password)
@@ -139,14 +141,14 @@ def browser_checks(base, password, channel, output):
         context.close()
         context = browser.new_context(java_script_enabled=False)
         page = context.new_page()
-        page.goto(auth_url(base))
+        page.goto(auth_url(base, realm))
         require(page.locator('#username').is_visible(), 'Sem JS o formulário está escondido')
         require(page.locator('#social-suap').is_visible(), 'Sem JS o SUAP está escondido')
         context.close()
         # Recuperação nativa herda o layout e o contexto do Keycloak.
         context = browser.new_context()
         page = context.new_page()
-        page.goto(auth_url(base))
+        page.goto(auth_url(base, realm))
         page.locator('#show-local-login').click()
         page.get_by_text('Esqueceu sua senha?', exact=True).click()
         require(page.locator('.login-brand').is_visible(), 'Recuperação perdeu a marca')
@@ -226,33 +228,59 @@ def main():
                     client['attributes']['post.logout.redirect.uris'] = 'http://localhost:5173/login'
             admin.request('POST', '/realms', prod)
             html = fetch(auth_url(base, 'argos'))
-            require('kc-form-login' not in Page(html).ids and 'show-local-login' not in Page(html).ids, 'Produção expõe opção local')
+            require('kc-form-login' in Page(html).ids and 'show-local-login' in Page(html).ids,
+                    'Produção não oferece a opção local autorizada')
             admin.request('POST', '/realms/argos/identity-provider/instances', provider())
             html = fetch(auth_url(base, 'argos'))
-            require('social-suap' in Page(html).ids and 'kc-form-login' not in Page(html).ids, 'Escolha institucional incorreta')
-            # A proteção é do fluxo T33, não de esconder campos na interface.
-            flow = 'theme-institutional-test'
-            admin.request('POST', '/realms/argos/authentication/flows', dict(alias=flow, providerId='basic-flow', topLevel=True, builtIn=False))
-            admin.request('POST', f'/realms/argos/authentication/flows/{flow}/executions/execution', dict(provider='identity-provider-redirector'))
-            execution = admin.request('GET', f'/realms/argos/authentication/flows/{flow}/executions')[0]
-            admin.request('PUT', f'/realms/argos/authentication/flows/{flow}/executions', dict(id=execution['id'], requirement='REQUIRED'))
-            admin.request('POST', f'/realms/argos/authentication/executions/{execution["id"]}/config', dict(alias='suap', config=dict(defaultProvider='suap')))
-            admin.request('PUT', '/realms/argos', dict(browserFlow=flow))
-            class NoRedirect(urllib.request.HTTPRedirectHandler):
-                def redirect_request(self, *args):
-                    return None
-            opener = urllib.request.build_opener(NoRedirect())
-            for hint in ({}, {'kc_idp_hint': ''}):
-                try:
-                    opener.open(auth_url(base, 'argos', **hint), timeout=15)
-                    raise AssertionError('Fluxo institucional exibiu página em vez de redirecionar/rejeitar')
-                except urllib.error.HTTPError as response:
-                    if hint and response.code == 400:
-                        require('kc-form-login' not in Page(response.read().decode('utf-8')).ids, 'Hint vazio abriu formulário')
-                    else:
-                        require(response.code in (302, 303), 'Fluxo institucional não redirecionou')
-                        require('/broker/suap/' in response.headers['Location'], 'Redirecionamento não institucional')
-            record('production-institutional', status='PASS', local_form=False, required_redirect=True, real_suap='NOT_TESTED')
+            require('social-suap' in Page(html).ids and 'kc-form-login' in Page(html).ids,
+                    'Escolha SUAP/senha incorreta')
+            # Conta inteiramente sintética apenas no contêiner descartável.
+            prepare_profile(admin, True, Path(folder) / 'profile-before.json')
+            professor = next(u for u in fixture['users'] if u['username'] == 'professor-a')
+            admin.request('POST', '/realms/argos/users', professor)
+            uid = admin.request('GET', '/realms/argos/users?username=professor-a&exact=true')[0]['id']
+            role = admin.request('GET', '/realms/argos/roles/professor')
+            admin.request('POST', '/realms/argos/users/' + uid + '/role-mappings/realm', [role])
+            if '26.8.2' in args.image:
+                # Reproduzir o binding que envia direto ao SUAP nas instalações existentes.
+                ensure_flow(admin, BROWSER, 'identity-provider-redirector', 'suap')
+                admin.request('PUT', '/realms/argos', dict(browserFlow=BROWSER, loginWithEmailAllowed=False))
+                def preserved():
+                    return {key: admin.request('GET', '/realms/argos/' + key)
+                            for key in ('identity-provider/instances', 'users', 'keys', 'clients', 'roles')}
+                before = admin.request('GET', '/realms/argos')
+                resources = preserved()
+                report = configure_login_options(admin)
+                require(report['mode'] == 'DRY-RUN' and report['changed'], 'Prévia incorreta')
+                require(admin.request('GET', '/realms/argos') == before and preserved() == resources,
+                        'Dry-run escreveu configuração')
+                applied = configure_login_options(admin, True, Path(folder) / 'login-before.json')
+                require(applied['changed'] and preserved() == resources,
+                        'Migração alterou provedor, usuários, chaves, clients ou roles')
+                after = admin.request('GET', '/realms/argos')
+                require(all(after.get(k) == v for k, v in before.items()
+                            if k not in ('browserFlow', 'loginTheme', 'loginWithEmailAllowed')),
+                        'Migração alterou outro campo do realm')
+                require(not configure_login_options(admin, True, Path(folder) / 'unused.json')['changed']
+                        and not (Path(folder) / 'unused.json').exists(), 'Reaplicação não é idempotente')
+                record('production-existing-realm', status='PASS', dry_run_read_only=True,
+                       idempotent=True, users_provider_keys_clients_roles_preserved=True)
+            for client, redirect, expected in (('argos-dashboard', 'http://localhost:5173/sessoes', 300),
+                                               ('argos-client', 'http://127.0.0.1:18123/callback', 18000)):
+                tokens = login(base, 'argos', client, 'professor-a@example.invalid', password, redirect)
+                claims = json.loads(base64.urlsafe_b64decode(tokens['access_token'].split('.')[1] + '=='))
+                require(claims['azp'] == client and claims['exp'] - claims['iat'] == expected,
+                        'Client ou duração do token local de professor incorreto')
+                require('professor' in claims['realm_access']['roles'], 'Papel de professor ausente')
+                require(claims.get('matricula') == '90000001', 'Matrícula sintética ausente ou incorreta')
+            html = fetch(auth_url(base, 'argos'))
+            require('social-suap' in Page(html).ids and 'kc-form-login' in Page(html).ids,
+                    'Migração não abriu a escolha sem sessão')
+            record('production-login-options', status='PASS', local_form=True, automatic_suap_redirect=False,
+                   professor_code_pkce_clients=2, real_suap='NOT_TESTED')
+            if args.browser_channel:
+                admin.request('PUT', '/realms/argos', dict(resetPasswordAllowed=True))
+                browser_checks(base, password, args.browser_channel, args.screenshots / 'argos', realm='argos')
             logs = command('logs', name)
             require('Failed to process template' not in logs and 'Failed to load theme' not in logs, 'Erro de template/tema nos logs')
             record('suite', status='PASS')
