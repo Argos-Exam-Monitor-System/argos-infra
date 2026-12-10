@@ -1,6 +1,6 @@
 # ARGOS · Fonte de verdade do projeto
 
-Esta pasta guarda o que vale para todos os repositórios do ARGOS: escopo, requisitos, decisões, contratos comuns, arquitetura, modelo de dados e testes. Os demais repositórios não copiam estes documentos; eles apontam para cá.
+Esta pasta guarda o que vale para todos os repositórios do ARGOS: escopo, requisitos, decisões, contratos comuns, arquitetura, modelo de dados, privacidade e testes. Os demais repositórios não copiam estes documentos; eles apontam para cá.
 
 ## Regras
 
@@ -21,6 +21,8 @@ Esta pasta guarda o que vale para todos os repositórios do ARGOS: escopo, requi
 | [Arquitetura](arquitetura/README.md) | Vivo | Componentes, comunicação, ambientes e o [C4](arquitetura/c4.drawio) |
 | [Modelo de dados](modelo-de-dados/README.md) | DER rev. 3, 01/12/2026 | DBML do DER |
 | [Contratos comuns](contratos/README.md) | Vivo | Onde fica cada contrato; eventos e HMAC, blacklist, evidências e identidade |
+| [Proteção de dados pessoais](lgpd.md) | Vivo | Inventário de tratamento, retenção, controles e pendências institucionais |
+| [NFR-04 · Minimização](testes/nfr-04-minimizacao.md) | Plano 5.6 | Verificação técnica e rastreabilidade para a T42 |
 | [Plano de Testes](testes/plano-de-testes.md) | 5.6, 01/12/2026 | Casos, dados, critérios e rastreabilidade |
 | [Estratégia de Testes](testes/estrategia-de-testes.md) | 5.5, 01/12/2026 | Abordagem, níveis, riscos e critérios |
 
@@ -31,7 +33,7 @@ Os documentos convertidos levam no topo a origem e o aviso de que decisões post
 | Onde | O quê |
 | --- | --- |
 | `argos-infra/docs/project` | Esta pasta: fonte de verdade universal |
-| `argos-infra/docs/infra` | Documentos internos da infraestrutura. Hoje as specs e ADRs da infra ainda estão em `docs/specs` e `docs/adr`; a mudança para `docs/infra` está na T43-infra (#22) |
+| [`argos-infra/docs/infra`](../infra/README.md) | Desenvolvimento, implantação, operação, SPECs e ADRs da infraestrutura, conforme `0312-Q15` |
 | `<repositório>/docs` | Specs de issue, ADRs e documentos internos de cada repositório, com link para cá |
 
 ## Para agentes

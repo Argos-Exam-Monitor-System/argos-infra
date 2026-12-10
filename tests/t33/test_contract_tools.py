@@ -80,6 +80,30 @@ class ContractTools(unittest.TestCase):
         with self.assertRaises(PreflightError): matricula_target(client)
         self.assertEqual(client, before)
 
+    def test_registration_plan_installs_once_and_reuses_the_legacy_mapper(self):
+        target = native.REGISTRATION
+        self.assertEqual(native.registration_plan([]), [(None, target)])
+        self.assertEqual(native.registration_plan([dict(target, id='synthetic-mapper')]), [])
+        legacy = dict(target, name=native.LEGACY_REGISTRATION_NAME, id='legacy-mapper',
+                      config=dict(target['config'], syncMode='IMPORT'))
+        self.assertEqual(native.registration_plan([legacy]), [(legacy, target)])
+
+    def test_registration_plan_rejects_conflicting_destinations(self):
+        target = native.REGISTRATION
+        custom = dict(target, name='custom', config=dict(target['config'], claim='untrusted'))
+        for mappers in ([custom], [target, custom], [dict(target, config=custom['config'])]):
+            with self.subTest(mappers=mappers), self.assertRaises(PreflightError):
+                native.registration_plan(mappers)
+
+    def test_matricula_profile_scope_preserves_other_fields(self):
+        before = {'attributes': [{'name': 'email', 'permissions': {'edit': ['admin', 'user']}},
+                                 {'name': 'matricula', 'validations': {'length': {'max': 30}},
+                                  'permissions': {'view': ['admin', 'user'], 'edit': ['admin', 'user']}}]}
+        result = native.profile_target(before, ('matricula',))
+        self.assertEqual(result['attributes'][0], before['attributes'][0])
+        self.assertEqual(result['attributes'][1]['validations'], before['attributes'][1]['validations'])
+        self.assertEqual(result['attributes'][1]['permissions'], {'view': ['admin', 'user'], 'edit': ['admin']})
+
     def test_credentials_cannot_be_sent_to_other_institutions_or_http(self):
         for url in ('https://suap.other.example/token', 'http://suap.ifrn.edu.br/o/token/',
                     'https://user:password@suap.ifrn.edu.br/o/token/'):

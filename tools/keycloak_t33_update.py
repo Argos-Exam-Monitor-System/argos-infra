@@ -75,12 +75,14 @@ def executions(admin, alias, realm=REALM):
     return admin.request('GET', realm + '/authentication/flows/' + alias + '/executions')
 
 
-def profile_target(current):
+def profile_target(current, names=None):
     """Preserva o perfil existente e protege apenas os atributos da identidade."""
     result = copy.deepcopy(current)
-    policy = json.loads((ROOT / 'keycloak/suap/protected-attributes.json').read_text())
+    if names is None:
+        policy = json.loads((ROOT / 'keycloak/suap/protected-attributes.json').read_text())
+        names = policy['institutional'] + policy['standard']
     attributes = result.setdefault('attributes', [])
-    for name in policy['institutional'] + policy['standard']:
+    for name in names:
         attribute = next((a for a in attributes if a['name'] == name), None)
         if attribute is None:
             attribute = {'name': name, 'displayName': name, 'multivalued': False,

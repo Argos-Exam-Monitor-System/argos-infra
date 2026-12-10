@@ -1,6 +1,6 @@
 # T38 • Registro inicial para a T42
 
-O diagnóstico foi registrado em 08/12/2026. [Issue #18](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/18) · [SPEC-018](../../docs/specs/018-testes-carga-load-001-004.md) · [T42](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/21).
+O diagnóstico foi registrado em 08/12/2026. [Issue #18](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/18) · [SPEC-018](../../docs/infra/specs/018-testes-carga-load-001-004.md) · [T42](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/21).
 
 ## Bases conferidas
 

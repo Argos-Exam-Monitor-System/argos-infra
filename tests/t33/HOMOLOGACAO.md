@@ -45,21 +45,22 @@ anterior. Substitua
 `argos-admin` pelo administrador master configurado, quando for diferente. Os
 scripts pedem a senha administrativa local com entrada oculta.
 
-## Conferir o provedor e aplicar os mappers
+## Atualizar a matrícula no provedor SUAP
 
 Abra [o console administrativo local](http://localhost:8081/admin/master/console/),
 selecione **argos-dev → Identity providers** e procure **suap**.
 
-- **Se o provedor já está configurado**, execute o dry-run e depois a atualização.
-  A coluna `provider_enabled` informa se o login institucional está ativo. O
-  comando atualiza os dois mappers e seus grupos, inclusive com o provedor ativo.
+- **Se o provedor já está configurado**, execute o dry-run, a aplicação e a
+  verificação. Use a mesma raiz e o mesmo `.env` do Compose habitual.
 
   ```bash
-  backup_dir=$(mktemp -d)
+  backup_dir=$(mktemp -d) &&
   python3 tools/keycloak_t33_native.py --url http://localhost:8081 --realm argos-dev \
-    --username argos-admin --roles-only
+    --username argos-admin --matricula-only &&
   python3 tools/keycloak_t33_native.py --url http://localhost:8081 --realm argos-dev \
-    --username argos-admin --roles-only --apply --backup "$backup_dir/roles-before.json"
+    --username argos-admin --matricula-only --apply --backup "$backup_dir/matricula-before.json" &&
+  python3 tools/keycloak_t33_native.py --url http://localhost:8081 --realm argos-dev \
+    --username argos-admin --matricula-only --verify
   ```
 
 - **Se o provedor precisa ser configurado**, edite o mesmo `.env` e preencha
@@ -84,14 +85,24 @@ selecione **argos-dev → Identity providers** e procure **suap**.
   e, com as credenciais locais cadastradas, habilite o provedor. O binding de
   login local continua disponível para as contas fictícias.
 
-O dry-run posterior deve mostrar `groups_to_update: []` e
-`mappers_to_update: []`. Em **Identity providers → suap → Mappers**, os dois
-mappers de grupos usam `FORCE` e correspondem a `tipo_usuario` conforme a
-[política de versões](../../keycloak/suap/roles.json). Um login novo pelo SUAP
-reavalia os grupos de uma conta já federada. Use janela privada nova para passar
-pelo broker mesmo quando houver uma sessão anterior no Keycloak.
+A verificação da matrícula deve retornar `VERIFIED`, `profile_changed: false`
+e `mappers_to_update: []`. `provider_enabled: true` indica que o provedor está
+ativo para o teste. Em **Identity providers → suap → Mappers**, confira
+`t33-suap-matricula` com `identificacao`, `matricula` e `FORCE`. Os mappers
+de grupos usam `FORCE` e leem `tipo_usuario`. Se a correção anterior de papéis
+ainda não tiver sido aplicada neste realm, use `--roles-only` em uma execução
+separada, com o [procedimento de papéis](../../docs/infra/deploy.md#atualizar-os-papéis-suap)
+e a URL e o realm locais.
 
-## Iniciar as aplicações e autenticar
+## Autenticar com a conta institucional
+
+Abra [a conta do Keycloak](http://localhost:8081/realms/argos-dev/account/) em
+uma janela privada nova e escolha **Logar com SUAP**. Digite suas credenciais
+somente na página oficial do SUAP. O retorno deve passar por `localhost:8081`.
+Um novo login pelo broker carrega o atributo e reavalia os grupos da conta.
+PostgreSQL e Keycloak bastam para verificar o cadastro e os mappers no console.
+
+## Iniciar as aplicações para ensaios com contas fictícias
 
 Inicie as dependências que a API local usa, a partir de `argos-infra`:
 
@@ -119,35 +130,40 @@ npm ci
 VITE_DATA_SOURCE=api npm run dev
 ```
 
-1. Abra uma janela privada nova em [http://localhost:5173/login](http://localhost:5173/login).
-   Clique para entrar. Se o Keycloak exibir a tela de login, escolha **Logar com SUAP**.
-2. Digite suas credenciais apenas na página oficial `https://suap.ifrn.edu.br/`.
-   O retorno deve passar por `localhost:8081`. Professor entra em **Sessões**.
-   Participante autenticado recebe **Acesso negado** na dashboard de professores.
-3. Para homologar o acesso do participante, use o cliente ARGOS no Windows no
-   ambiente local, conforme o [README do cliente](../../../argos-client/README.md#rodar-o-cliente-com-o-keycloak-local).
-   Abra pelo ícone da bandeja, escolha **Logar com SUAP** e pare após o retorno
-   autenticado. Com a conta real, fique no login. Use apenas contas fictícias
-   para ingressar em avaliações ou testar sessões, inventário, capturas e evidências.
-
-Também é possível testar apenas o retorno institucional pela
-[conta do Keycloak](http://localhost:8081/realms/argos-dev/account/).
+Na [dashboard local](http://localhost:5173/login), use as contas fictícias
+do realm para criar sessões e conferir autorização. Para ingresso, use a conta
+fictícia de participante no cliente ARGOS. O [README do cliente desktop](https://github.com/Argos-Exam-Monitor-System/argos-client/blob/998b1d950a9efd8637b9d08281128e270953488f/README.md#rodar-o-cliente-com-o-keycloak-local)
+descreve como apontá-lo para o Keycloak de desenvolvimento.
 
 ## Conferir o usuário e o access token
 
 No console administrativo local, selecione **argos-dev → Users** e procure sua
-matrícula. Em **Identity provider links**, confira o vínculo `suap`. Em **Groups**,
+matrícula. Em **Details**, o campo `matricula` deve repetir o **Username**,
+incluindo eventuais zeros à esquerda. Em **Identity provider links**, confira
+o vínculo `suap`. Em **Groups**,
 Aluno tem `/suap-alunos` e Docente tem `/suap-docentes`. Em **Role mapping**, mostre
 também as atribuições herdadas. Aluno recebe `participante` do grupo e Docente
 recebe `professor`. Atribuições administrativas existentes continuam efetivas.
 Vínculos String desconhecidos ou ausentes ficam sem papel automático.
 
-Use **Clients → argos-client → Client scopes → Evaluate → Generated access token**
-com seu usuário para conferir uma amostra emitida pelo Keycloak. A amostra deve
-ter `matricula` como String e o papel em `realm_access.roles`. Para verificar o
-token de uma sessão real, use o access token da resposta local de
-`/protocol/openid-connect/token` na aba **Network** do navegador ao autenticar
-pela dashboard. Para testar o client público `argos-client` separadamente, o
+Use **Clients → Client scopes → Evaluate → Generated access token** para cada
+client, `argos-client` e `argos-dashboard`, selecionando seu usuário. Confira
+`matricula` como String e o papel em `realm_access.roles`.
+
+Para conferir o access token real de `argos-dashboard`, inicie apenas o
+frontend a partir de `argos-dashboard`, com Keycloak já em execução.
+
+```bash
+npm ci
+VITE_DATA_SOURCE=mock npm run dev
+```
+
+Em janela privada nova, abra [http://localhost:5173/login](http://localhost:5173/login),
+abra **Network**, habilite **Preserve log** e autentique pelo SUAP. Confira o
+`access_token` na resposta da primeira chamada `/protocol/openid-connect/token`.
+Professor entra em **Sessões**. Participante autenticado recebe **Acesso negado**
+na dashboard de professores. Com a conta real, faça somente a conferência do
+login e da identificação. Para testar o client público `argos-client`, o
 Insomnia local também pode obter o access token com Authorization Code e PKCE
 SHA-256, sem client secret, usando estes parâmetros:
 
@@ -159,19 +175,24 @@ SHA-256, sem client secret, usando estes parâmetros:
 | Redirect URL | `http://127.0.0.1:18123/callback` |
 | Scope | `openid profile` |
 
-Em um terminal privado, cole o token na entrada oculta para inspecionar apenas os
-papéis ARGOS. O comando decodifica o payload localmente. A API faz a validação
-criptográfica e confere o emissor, a validade e o client.
+Em um terminal privado, cole o token e digite a matrícula esperada nas entradas
+ocultas. Repita para cada client. O comando decodifica o payload localmente e
+exibe somente o client, a conferência de igualdade e os papéis ARGOS. A API faz
+a validação criptográfica e confere o emissor, a validade e o client.
 
 ```bash
 python3 - <<'PY'
 import base64, getpass, json
 
 token = getpass.getpass("Access token (entrada oculta): ")
+expected = getpass.getpass("Username do Keycloak (entrada oculta): ")
 payload = token.split(".")[1]
 claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
 roles = set(claims.get("realm_access", {}).get("roles", []))
-print("Papéis ARGOS:", ", ".join(sorted(roles & {"participante", "professor", "coordenador"})))
+registration = claims.get("matricula")
+print("Client", claims.get("azp"))
+print("Matrícula textual presente e igual ao username", isinstance(registration, str) and registration == expected)
+print("Papéis ARGOS", ", ".join(sorted(roles & {"participante", "professor", "coordenador"})))
 PY
 ```
 
@@ -195,4 +216,4 @@ python3 tests/t33/runtime.py --realm argos-dev
 O ensaio descartável anterior continua disponível para conferir a geração do
 callback local sem usar o SUAP real com
 `python3 tools/keycloak_t33_homologation.py --smoke-test`. O procedimento para o
-realm publicado está no [guia de deploy](../../docs/infra/deploy.md#atualizar-os-papéis-suap).
+realm publicado está no [guia de deploy](../../docs/infra/deploy.md#atualizar-o-preenchimento-da-matrícula-suap).

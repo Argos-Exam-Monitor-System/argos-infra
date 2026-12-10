@@ -108,6 +108,22 @@ Spec 009 do argos-client (`CLI-009-P-01`, `CLI-009-P-03`, `CLI-009-P-05` e `CLI-
 - A extensão do navegador que conta é a habilitada; no VS Code, a instalada (`CLI-009-D-04`). Desabilitar ou remover não gera evento; voltar gera.
 - Da unidade de armazenamento o cliente lê só a letra, o tipo e a ligação. Rótulo, número de série, tamanho e conteúdo não são lidos.
 
+### Dados do print recusado
+
+Spec 013 do argos-client (`CLI-013-P-04`). Quando o Serviço de Evidências recusa um print em definitivo (`400`, `403`, `409`, `413`, `415` ou `422`), o cliente apaga a imagem e, com o monitoramento autorizado, gera `client_tampering_detected`, alerta como todo sinal geral.
+
+| `type` | `reason` | `data` |
+| --- | --- | --- |
+| `client_tampering_detected` | `evidence_refused` | `{"reason", "evidence_id", "status"}`: `evidence_id` do evento cujo print foi recusado e `status`, o código HTTP da recusa. A evidência continua `pending` e vira `not_received` depois do prazo |
+
+### Dados do agente de tela parado
+
+Spec 015 do argos-client (`CLI-015-P-08`), entrega 2 da T32. O agente de tela, na conta do aluno, manda um sinal de vida ao serviço ARGOS pelo pipe a cada segundo. Quando o pipe fecha ou passa 3 s sem sinal, sem aviso do Windows de logoff ou desligamento e com o monitoramento autorizado, o serviço gera `client_tampering_detected`, alerta como todo sinal geral, e para o heartbeat (`CLI-015-P-07`). No logoff e no desligamento não há alerta: vale só a desconexão.
+
+| `type` | `reason` | `data` |
+| --- | --- | --- |
+| `client_tampering_detected` | `screen_agent_stopped` | `{"reason"}`. Sem print: o agente que captura a tela é o que parou |
+
 ### Eventos gerados pela API
 
 | `type` | Quando | Tarefa |
@@ -182,7 +198,7 @@ O vetor de teste fica em [vetor-hmac.json](vetor-hmac.json): chave, 3 eventos en
 - A chave fica só em memória, no serviço ARGOS do cliente (RNF-21, `PT-PD-06`).
 - Cada entrega da chave gera uma chave nova e o evento do servidor `hmac_key_reissued`, com `from_sequence` igual ao `last_sequence` do heartbeat mais 1 (`014-Q-12`).
 - A API não grava a chave: deriva cada uma do segredo `ARGOS_HMAC_SECRET`, do `connection_id` e do id do `hmac_key_reissued` da entrega, e a verificação reconstrói a chave pelos eventos da conexão (`014-P-01`).
-- Depois de reinício do cliente sem rede, os eventos seguem sem HMAC e com a sequência contínua. A API aceita esses eventos e registra `client_restarted_offline` com a quantidade de eventos sem assinatura. Lacuna de sequência continua gerando `event_chain_broken`.
+- Depois de reinício do cliente sem rede, os eventos seguem sem HMAC e com a sequência contínua. A API aceita esses eventos e registra `client_restarted_offline` com a quantidade de eventos sem assinatura. Lacuna de sequência continua gerando `event_chain_broken`. O cliente só retoma a coleta sem rede nas condições da `CLI-015-P-04`: mesmo usuário do Windows, monitoramento autorizado no último heartbeat, relógio no máximo 5 s atrás do último `server_time` e antes do último horário-limite recebido.
 
 ## Recepção
 

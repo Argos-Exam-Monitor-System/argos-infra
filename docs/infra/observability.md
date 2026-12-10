@@ -131,10 +131,10 @@ são os mesmos da configuração da T48.
 | Grafana, Prometheus | JSON de console nativo. Mensagens do entrypoint anteriores à aplicação podem ser texto. |
 | Proxy, bootstrap e Nginx do Dashboard | Acesso JSON com rota normalizada, sem IP, query string ou headers. O log nativo de erros (nível `error`, que inclui falhas de upstream) e a inicialização do Nginx são textuais. Status 4xx e 5xx ficam visíveis nos eventos de acesso. |
 | `rabbitmq-init`, `minio-init`, `certbot` | Eventos do script em JSON. Saída nativa do `mc`, `curl` e Certbot pode ser textual. O arquivo de log próprio do Certbot usa a rotação nativa. |
-| Evidências | `tracing` em JSON. A requisição registra status, código de erro quando aplicável e duração em microssegundos. Erros fatais antes do logger podem sair em texto. |
+| Evidências | `tracing` em JSON. A requisição registra status, código de erro quando aplicável e duração em microssegundos. Diagnósticos de recuperação podem incluir o identificador da evidência. Erros fatais antes do logger podem sair em texto. |
 
 A API local pode usar `LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs`; Evidências e Relatórios já emitem JSON. Use `docker compose logs --tail=100 prometheus grafana rabbitmq` para os contêineres. O driver `local` do Docker limita stdout/stderr a três arquivos de 10 MB por contêiner. O coletor PostgreSQL e os arquivos do Certbot têm rotação própria. Validar o JSON emitido pelo componente e sanitizar as evidências antes de compartilhar.
 
 - [Roteiro de homologação e Insomnia](../../tests/t35/README.md)
 - [Resultados e evidências para a T42](../../tests/t35/RESULTADOS.md)
-- [SPEC-015](../specs/015-observabilidade-prometheus-grafana.md)
+- [SPEC-015](specs/015-observabilidade-prometheus-grafana.md)

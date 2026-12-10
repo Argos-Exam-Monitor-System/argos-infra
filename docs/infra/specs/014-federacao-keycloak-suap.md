@@ -9,8 +9,8 @@
 | Tarefa | T33 |
 | Status | EM TESTES |
 | Aprovação do escopo | APROVADA v1.0, preservada |
-| Progresso | Grupos nativos FORCE por tipo_usuario String. Provisionamento de papéis para argos e argos-dev existentes. Homologação institucional dos papéis pendente. |
-| Versão | 1.8 |
+| Progresso | Grupos nativos FORCE por tipo_usuario String. Instalação de papéis e atualização de matrícula para argos e argos-dev existentes. Homologação institucional da matrícula pendente. |
+| Versão | 1.9 |
 | Responsável | @vix-git |
 | Sprint | Sprint 7 |
 | Estimativa | 5 SP |
@@ -546,11 +546,11 @@ estão na seção 17; não interpretar este registro como limitação atual do c
 ### Resultado e limites
 
 Implementada **a preparação do Plano B**, não a federação institucional completa.
-[AUDITORIA.md](../../tests/t33/AUDITORIA.md) registra a matriz anterior à mudança;
-[RESULTADOS.md](../../tests/t33/RESULTADOS.md) separa testes reais do Keycloak,
-simulação OAuth2 e casos oficiais. [Roteiro administrativo/Insomnia](../../tests/t33/README.md)
+[AUDITORIA.md](../../../tests/t33/AUDITORIA.md) registra a matriz anterior à mudança;
+[RESULTADOS.md](../../../tests/t33/RESULTADOS.md) separa testes reais do Keycloak,
+simulação OAuth2 e casos oficiais. [Roteiro administrativo/Insomnia](../../../tests/t33/README.md)
 contém comandos exatos, resultados esperados, backup, aplicação e rollback;
-[relatório final](../../tests/t33/RELATORIO.md) cobre os itens solicitados.
+[relatório final](../../../tests/t33/RELATORIO.md) cobre os itens solicitados.
 
 - `compose.prod.yaml` fixa Keycloak **26.8.2**, com broker OAuth2 nativo e as
   correções dessa release. Base/desenvolvimento permanecem em **26.0.7**.
@@ -753,9 +753,9 @@ Foi preparado `tools/suap_contract_probe.py`, com Code/state/cookie/uso único,
 callback cadastrado exato e TLS confiável em VM isolada. Tokens, code, secrets e
 valores pessoais não são impressos; saída só de estrutura/tipos e enums
 explicitamente conhecidos. Nenhum login SUAP real foi realizado pelo agente.
-[Pesquisa e procedimento controlado](../../tests/t33/CONTRATO-SUAP.md).
+[Pesquisa e procedimento controlado](../../../tests/t33/CONTRATO-SUAP.md).
 
-[Resultados atuais](../../tests/t33/RESULTADOS.md): T33 com Keycloak real e perfil
+[Resultados atuais](../../../tests/t33/RESULTADOS.md): T33 com Keycloak real e perfil
 sintético PASS, T55 na nova imagem PASS, tokens 18000/300 s, campos/roles/vínculos/
 atuação/conflitos/ausências/idempotência e limpeza aprovados. Estáticos: 8 de
 preparação, 11 de contrato/coletor, 5 T02/T55; Java: 6. Falhas intermediárias e
@@ -817,7 +817,7 @@ local/socket Unix, projeto aleatório, realm argos novo/vazio, banco em tmpfs,
 gateway TLS loopback e logs brutos desativados. --enable-for-test alcança somente
 o contêiner criado na execução, validando labels, marcador do realm e origem
 loopback; não recebe URL de produção. A ativação de produção mantém seus gates.
-Enter/SIGINT/SIGTERM limpam apenas o ensaio. O [roteiro de 19 etapas](../../tests/t33/HOMOLOGACAO.md)
+Enter/SIGINT/SIGTERM limpam apenas o ensaio. O [roteiro de 19 etapas](../../../tests/t33/HOMOLOGACAO.md)
 cobre validação, automação, homologação, conta/atributos/roles, Insomnia, aplicações,
 limpeza, servidor/ativação e rollback, com resultados esperados e limites.
 
@@ -831,8 +831,8 @@ componentes testáveis: aceitação do access token OAuth2 pelo perfil, escopos
 concedidos, método confidencial, ID e valores reais de vínculo/atuação. Template
 continua provisório e enums não observados permanecem vazios, sem auto grants.
 Plano A tecnicamente preparado; Plano B preservado/OFF. Nenhum caso institucional
-integral é aprovado por simulação. Resultados efetivos em [RESULTADOS.md](../../tests/t33/RESULTADOS.md)
-e comparação integral com a issue em [RELATORIO.md](../../tests/t33/RELATORIO.md).
+integral é aprovado por simulação. Resultados efetivos em [RESULTADOS.md](../../../tests/t33/RESULTADOS.md)
+e comparação integral com a issue em [RELATORIO.md](../../../tests/t33/RELATORIO.md).
 
 ## 16. Perfil observado e revisão nativa — 06/12/2026
 
@@ -867,7 +867,7 @@ perfil múltiplo, mesmo com indicação de atuação Aluno. Não foi instalada e
 configuração diagnóstica na produção. EmailClaim seleciona uma única propriedade:
 campos alternativos fixos funcionam, prioridade/validação entre eles não.
 
-A [matriz completa](../../tests/t33/REVISAO-NATIVA.md) registra resultados efetivos,
+A [matriz completa](../../../tests/t33/REVISAO-NATIVA.md) registra resultados efetivos,
 fontes fixas, tentativas corrigidas e proposta mínima para aprovação. Native-review
 PASS significa experimento concluído, não toda a federação atendida. Banco não
 continha atributos pessoais extras ou tokens externos; não se afirma sanitização
@@ -884,7 +884,7 @@ foi presumida. O usuário decidiu **manter apenas a revisão nativa e a proposta
 sem alterar Java**. A proposta remanescente não foi implementada nem promovida.
 
 A homologação recebeu --native-review, usando imagem oficial e sem build Maven;
-[roteiro atual de oito etapas](../../tests/t33/HOMOLOGACAO.md). O CI preserva
+[roteiro atual de oito etapas](../../../tests/t33/HOMOLOGACAO.md). O CI preserva
 validate-infrastructure, timeout 20 min e produção obrigatória, acrescentando a
 revisão nativa. A imagem customizada anterior em Compose prod é preservada como
 candidata, sem aprovação implícita para email vazio. Dev/base/realms e tarefas dos
@@ -922,7 +922,7 @@ executado em ambiente compartilhado.
 A remoção não elimina requisitos: seleção de um campo de email e política segura
 de papéis permanecem as limitações comprovadas. Provider OFF e casos oficiais
 BLOCKED; não houve grant incondicional/fallback local para declarar sucesso.
-[Roteiro atual](../../tests/t33/HOMOLOGACAO.md), [relatório](../../tests/t33/RELATORIO.md).
+[Roteiro atual](../../../tests/t33/HOMOLOGACAO.md), [relatório](../../../tests/t33/RELATORIO.md).
 
 ## 18. Ensaio localhost autorizado — 06/12/2026
 
@@ -935,13 +935,13 @@ Um Compose up e um comando administrativo aplicam/habilitam apenas o ensaio,
 selecionando email_academico; o usuário realiza o Code real no navegador.
 Helpers existentes de perfil/Plano B/nativo são reutilizados com escopo local.
 Não há concessões automáticas ARGOS, upgrade do banco habitual ou ação em produção.
-[Roteiro e verificações](../../tests/t33/HOMOLOGACAO.md). Casos integrais e lacunas
+[Roteiro e verificações](../../../tests/t33/HOMOLOGACAO.md). Casos integrais e lacunas
 continuam pendentes; nenhum commit/push/merge/deploy autorizado.
 
 Validação local: 29 testes estáticos/contrato PASS; Compose ensaio/base/dev/prod
 válidos com exemplos; smoke oficial comprova callback exato e reaplicação, sem
 contatar SUAP. Cleanup PASS e recursos Docker existentes preservados por comparação
-de IDs. [Evidências](../../tests/t33/localhost-evidencias.jsonl). Code real e casos
+de IDs. [Evidências](../../../tests/t33/localhost-evidencias.jsonl). Code real e casos
 integrais permanecem pendentes; não se declara autenticação institucional concluída.
 
 ## 19. Papéis nativos e contrato String — 07/12/2026
@@ -979,9 +979,9 @@ relatou conseguir autenticar e acessar seus dados. Registro documental em
 comprova roles desta revisão, login docente ou integração dashboard/desktop/API.
 Os testes automatizados continuam inteiramente sintéticos.
 
-[Relatório atual](../../tests/t33/RELATORIO.md),
-[resultados](../../tests/t33/RESULTADOS.md),
-[repetição local e token](../../tests/t33/HOMOLOGACAO.md).
+[Relatório atual](../../../tests/t33/RELATORIO.md),
+[resultados](../../../tests/t33/RESULTADOS.md),
+[repetição local e token](../../../tests/t33/HOMOLOGACAO.md).
 Seções 13–18 preservam o histórico anterior e não definem o contrato vigente de vínculos.
 CI remoto/CA-07 da SPEC-016, longa ociosidade, aplicações e revisão/merge continuam
 pendentes. Nenhum commit/push/merge/deploy ou ativação em produção autorizado.
@@ -994,7 +994,7 @@ localhost/reaplicação, Compose base/dev/prod/localhost e checks locais do CI
 como LIMITATION explícita na evidência; não se considera o requisito estrito de
 nenhum grant para qualquer valor divergente integralmente satisfeito.
 Contêineres/redes anteriores idênticos; volumes habituais e 4 novos próprios T55
-preservados. [Conferência final](../../tests/t33/native-roles-verificacoes.json).
+preservados. [Conferência final](../../../tests/t33/native-roles-verificacoes.json).
 
 ## 20. Correção do provisionamento dos papéis
 
@@ -1042,8 +1042,8 @@ desligado e usa um mapper nativo da claim `identificacao` para preencher o
 atributo `matricula` em contas SUAP. Os protocol mappers dos clients locais
 continuam emitindo o atributo que as contas fictícias já usam. Em produção, a
 instalação T33 mantém a configuração do realm `argos` e seu mapper de matrícula.
-As instruções de [homologação](../../tests/t33/HOMOLOGACAO.md) e
-[produção](../infra/deploy.md#atualizar-os-papéis-suap) cobrem instalações novas
+As instruções de [homologação](../../../tests/t33/HOMOLOGACAO.md) e
+[produção](../deploy.md#atualizar-os-papéis-suap) cobrem instalações novas
 e atualização de realms existentes.
 
 ### Validação em 09/12/2026
@@ -1104,3 +1104,64 @@ O smoke de homologação, a regressão T02/T55 e a suíte de temas seguem no che
 `validate-infrastructure`. As duas suítes da T33 cobrem a mudança de preparação.
 O login institucional real e a configuração do servidor publicado ficaram
 fora dos ensaios sintéticos.
+
+## 22. Preenchimento da matrícula no cadastro SUAP
+
+O IdP `suap` usa `identificacao` como ID federado e como username, conforme
+`keycloak/suap/provider.json`. O instalador nativo de produção também mapeava
+`username` para a claim `matricula` (String) no access token dos dois clients.
+O atributo no User Profile já podia existir, mas `tools/keycloak_t33_native.py`
+instalava a importação do SUAP somente em `argos-dev`, com o mapper
+`t33-suap-matricula-dev`. Por isso a configuração anterior de produção emitia
+JWTs com a claim mesmo com o cadastro do usuário sem o atributo.
+
+Os dois realms usam o mapper nativo `t33-suap-matricula`
+(`oidc-user-attribute-idp-mapper`), de `identificacao` para o atributo
+`matricula`, em `FORCE`. O mapper é declarado para OIDC no Keycloak 26.8.2
+e foi exercitado com o OAuth v2 genérico na mesma versão pelo Admin REST API.
+As novas instalações da T33 já o incluem. O modo `--matricula-only` atualiza
+instalações existentes sem reinício e reaproveita o ID do mapper local
+anterior. O atributo fica editável pelo administrador no User Profile, que
+preserva as demais regras. A mesma identidade federada recebe o valor no
+primeiro login e a cada novo login pelo SUAP, com `sub` e vínculo preservados.
+Uma sessão SSO já aberta pode ser reutilizada sem voltar ao broker. Use uma
+janela privada nova para testar a sincronização.
+
+Os protocol mappers instalados continuam emitindo `matricula` como String.
+Em `argos`, o instalador nativo mantém a origem `username`. Em `argos-dev`,
+os dois clients continuam lendo o atributo, que também abastece os tokens das
+seis contas fictícias. O backend usa a claim `matricula`, vincula a identidade
+pelo `sub` e persiste a matrícula textual na primeira operação que registra o
+usuário. A sessão e o ingresso referenciam o ID interno da API, que também
+identifica o autor nos eventos de auditoria. No cenário reproduzido, a claim
+emitida a partir do username já fornecia a matrícula que essas operações usam.
+Registros já vinculados ao mesmo
+`sub` continuam sendo reutilizados pela API.
+
+O contrato do SUAP exige `identificacao` como String. No ensaio sem o campo, o
+broker rejeitou o login antes do provisionamento. O Keycloak 26.8.2 converteu para texto um
+número JSON fornecido pelo mock. A conversão já existe na extração do ID e do
+username pelo broker. Zeros à esquerda são preservados quando a origem envia
+a String canônica.
+
+O procedimento usa dry-run, backup privado da configuração afetada na
+aplicação e verificação idempotente. A aplicação da matrícula pode ocorrer
+com o SUAP ativo e preserva a política de grupos, os clients e o IdP. Os
+procedimentos estão no [roteiro local](../../../tests/t33/HOMOLOGACAO.md) e
+no [guia de produção](../deploy.md#atualizar-o-preenchimento-da-matrícula-suap).
+
+### Validação em 10/12/2026
+
+| Comando | Resultado |
+| --- | --- |
+| `python3 tests/t33/check_config.py` | 9 testes aprovados. |
+| `python3 tests/t33/test_contract_tools.py` | 22 testes aprovados, incluindo o callback TLS em loopback, a detecção de colisão e o reaproveitamento do mapper anterior. |
+| `python3 tests/t33/runtime.py` | No realm `argos` isolado, a regressão foi reproduzida com a claim já presente nos dois JWTs. A correção com SUAP ativo preencheu o atributo no primeiro login e no retorno das contas federadas. O ensaio confirmou String com zeros à esquerda, assinatura dos JWTs, backup privado, papéis, vínculos e reaplicação sem escritas. |
+| `python3 tests/t33/runtime.py --realm argos-dev` | Passou com o mesmo PostgreSQL ao migrar de 26.0.7 para 26.8.2. Preservou o ID do mapper anterior, as seis contas fictícias, seus atributos e o login local. Cobriu as contas federadas e os dois clients. |
+| `python3 tools/keycloak_t33_homologation.py --smoke-test` | Instalação, reaplicação e callback de localhost conferidos com dados sintéticos. Contêineres e rede liberados. |
+| `docker compose config --quiet` com os arquivos de desenvolvimento e produção | Os dois modelos passaram. O modelo de produção usou `.env.prod.example`. |
+| Maven com os filtros de `CurrentUserTest`, `SecurityTestJwtTest`, `SessionsApiIntegrationTest`, `HistoryAndCoordinationIntegrationTest` e `AuditIntegrationTest` | 27 testes aprovados, incluindo criação e propriedade de sessão, criação pelo coordenador, associação de participante e autoria da auditoria. |
+
+Os dois ensaios de runtime liberaram seus contêineres e redes. A
+homologação com conta institucional no ambiente habitual e a aplicação pelo
+responsável na VPS seguem pendentes.

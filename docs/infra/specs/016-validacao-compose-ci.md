@@ -453,7 +453,7 @@ Comando executado na raiz: `python3 /tmp/test-t40-compose-ci.py`. Retorno do exe
 
 ### Arquivos modificados
 
-`.github/workflows/infra-ci.yml`, `README.md`, `docs/specs/016-validacao-compose-ci.md` e a linha da #16 em `docs/specs/README.md`.
+`.github/workflows/infra-ci.yml`, `README.md`, `docs/infra/specs/016-validacao-compose-ci.md` e a linha da #16 em `docs/infra/specs/README.md`.
 
 ### Pendências
 
@@ -527,7 +527,7 @@ BASH
 
 O workflow também verifica `nginx -t` nas duas configurações, `bash -n`,
 `shellcheck` e a preparação/runtime sintético T33. Para estes últimos, consultar
-[tests/t33/README.md](../../tests/t33/README.md). JSONs do provider são validados
+[tests/t33/README.md](../../../tests/t33/README.md). JSONs do provider são validados
 além dos realms. O job mantém seu nome e possui timeout de 20 minutos.
 
 ### CA-07 — procedimento externo, sem merge
