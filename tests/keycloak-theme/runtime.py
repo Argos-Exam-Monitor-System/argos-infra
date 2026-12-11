@@ -224,13 +224,36 @@ def main():
                     client['redirectUris'] = ['http://localhost:5173/sessoes']
                     client['webOrigins'] = ['http://localhost:5173']
                     client['attributes']['post.logout.redirect.uris'] = 'http://localhost:5173/login'
+            # PR #82: o tema segue realm.password, independentemente do nome do realm.
+            # Não incluir contas no JSON versionado de produção: somente na fixture
+            # descartável, com a mesma senha aleatória do ensaio de desenvolvimento.
+            require(not prod.get('users'), 'Realm versionado de produção contém usuários')
+            prod['users'] = [fixture['users'][0]]
             admin.request('POST', '/realms', prod)
-            html = fetch(auth_url(base, 'argos'))
-            require('kc-form-login' not in Page(html).ids and 'show-local-login' not in Page(html).ids, 'Produção expõe opção local')
+            page = Page(fetch(auth_url(base, 'argos')))
+            require('kc-form-login' in page.ids and 'show-local-login' in page.ids,
+                    'Produção com fluxo de senha não oferece formulário nativo')
+            require('social-suap' not in page.ids, 'SUAP ausente não deve oferecer link ativo')
+            require(page.ids['kc-form-login']['action'].startswith(base),
+                    'Formulário de produção não usa contexto nativo')
             admin.request('POST', '/realms/argos/identity-provider/instances', provider())
-            html = fetch(auth_url(base, 'argos'))
-            require('social-suap' in Page(html).ids and 'kc-form-login' not in Page(html).ids, 'Escolha institucional incorreta')
-            # A proteção é do fluxo T33, não de esconder campos na interface.
+            page = Page(fetch(auth_url(base, 'argos')))
+            require('social-suap' in page.ids and '/broker/suap/' in page.ids['social-suap']['href'],
+                    'Escolha institucional não usa broker nativo')
+            require('kc-form-login' in page.ids and 'show-local-login' in page.ids,
+                    'SUAP habilitado removeu a alternativa de senha')
+            require(page.ids['kc-form-login']['action'].startswith(base),
+                    'Formulário de produção não usa contexto nativo')
+            for client, redirect, expected in (('argos-dashboard', 'http://localhost:5173/sessoes', 300),
+                                               ('argos-client', 'http://127.0.0.1:18123/callback', 18000)):
+                tokens = login(base, 'argos', client, fixture['users'][0]['email'], password, redirect)
+                claims = json.loads(base64.urlsafe_b64decode(tokens['access_token'].split('.')[1] + '=='))
+                require(claims['azp'] == client and claims['exp'] - claims['iat'] == expected,
+                        'Contrato de token de produção alterado')
+            record('production-local-email-pkce', status='PASS', clients=2, suap_choice=True,
+                   dashboard_lifespan=300, native_lifespan=18000, synthetic_only=True)
+            # A proteção de um fluxo explicitamente institucional REQUIRED continua
+            # sendo exercitada em separado; o tema não decide a política de acesso.
             flow = 'theme-institutional-test'
             admin.request('POST', '/realms/argos/authentication/flows', dict(alias=flow, providerId='basic-flow', topLevel=True, builtIn=False))
             admin.request('POST', f'/realms/argos/authentication/flows/{flow}/executions/execution', dict(provider='identity-provider-redirector'))
