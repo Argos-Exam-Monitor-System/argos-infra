@@ -130,6 +130,7 @@ Spec 015 do argos-client (`CLI-015-P-08`), entrega 2 da T32. O agente de tela, n
 | --- | --- | --- |
 | `participant_disconnected` / `participant_reconnected` | 15 s sem heartbeat (alerta, `data` `{"last_seen_at"}`); volta (registro, `data` `{}`) (`014-Q-10`) | T15, T54 |
 | `participant_left` | Saída voluntária confirmada (`PT-PD-05`) | T14 |
+| `participant_removed` | Retirada manual confirmada pelo professor dono (`1112-retirada`): registro, `data` `{"removed_by": "<id interno do professor>"}`, sem sequência/HMAC. Distingue-se de saída voluntária; SSE `participante`, `kind: removed`, estado `ended` | T14, T21, T26 |
 | `simultaneous_connection` | O mesmo aluno em dois clientes | T54 |
 | `windows_user_mismatch` | Usuário do Windows diferente do usuário do SUAP | T14 |
 | `computer_switch_authorized` | Troca de computador aprovada | T54 |
