@@ -37,8 +37,12 @@ Status permitidos: AGUARDANDO ESPECIFICAÇÃO, RASCUNHO, APROVADA, EM IMPLEMENTA
 | [#51](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/51) | T56 | Deploy automático por release | [SPEC-051](051-deploy-automatico-por-release.md) | EM TESTES | #12, #24 | Deploy por release validado na dashboard (`v0.0.0`); faltam CA-03 e CA-05, o `deploy.yml` na `main` do backend e do evidence e o PR #54 |
 | [#29](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/29) | T55 | Realm: validade dos tokens e realm de produção | [SPEC-029](029-realms-validade-tokens-producao.md) | EM TESTES | #6 | Realms em keycloak/realms conforme INF-I8, 18000/36000 e URLs parametrizadas; revalidação em tests/t55/RESULTADOS-POS-MERGE.md; inatividade >30 min, domínio T50, Compose definitivo T34, CI remoto e revisão pendentes |
 
+| [#89](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/89) | Correção CI | Regressão do tema Keycloak | [SPEC-089](089-ci-tema-keycloak-login-local.md) | EM TESTES | PR #82, #14 | CI nas duas versões e revisão humana pendentes; divergência de política a conciliar |
+
 Issues abertas não fornecem evidência suficiente para distinguir implementação, testes ou revisão: não se infere progresso da ausência de labels. Fechadas sem evidência técnica suficiente não receberam spec retrospectiva.
 
 Personalização aprovada em 08/12/2026, com issue a associar pela equipe:
 [tema de login Keycloak](RASCUNHO-tema-login-keycloak.md), EM REVISÃO. Alternativa
-local exclusiva do desenvolvimento; política institucional de produção preservada.
+local originalmente exclusiva do desenvolvimento; o PR #82 alterou a condição
+do tema. A [SPEC-089](089-ci-tema-keycloak-login-local.md) registra a regressão
+e a divergência de política, sem alterar a configuração real.
